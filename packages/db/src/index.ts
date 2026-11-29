@@ -50,6 +50,7 @@ export type {
   ImportProposal,
   ImportRunRow,
   KeywordProposalRun,
+  DossierRow,
   MasterCvRow,
   OfferRow,
   OfferRatingRow,

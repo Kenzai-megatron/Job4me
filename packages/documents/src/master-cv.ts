@@ -69,16 +69,22 @@ interface Element extends CvElement {
   build: () => CvEntry | DocumentLine;
 }
 
+type Experience = CvProfile['experiences'][number];
+
+/** The current position first, then from the most recent to the oldest. */
+export function byRecency(a: Experience, b: Experience): number {
+  return (
+    Number(b.current) - Number(a.current) ||
+    (b.endMonth ?? b.startMonth ?? '').localeCompare(a.endMonth ?? a.startMonth ?? '') ||
+    (b.startMonth ?? '').localeCompare(a.startMonth ?? '')
+  );
+}
+
 /** Every element of the profile a CV of this language can show, in the default order. */
 function elementsOf(profile: CvProfile, language: DocumentLanguage): Element[] {
   const labels = labelsOf(language);
   const elements: Element[] = [];
-  const experiences = [...profile.experiences].sort(
-    (a, b) =>
-      Number(b.current) - Number(a.current) ||
-      (b.endMonth ?? b.startMonth ?? '').localeCompare(a.endMonth ?? a.startMonth ?? '') ||
-      (b.startMonth ?? '').localeCompare(a.startMonth ?? ''),
-  );
+  const experiences = [...profile.experiences].sort(byRecency);
   experiences.forEach((experience, rank) => {
     const key = `experience:${experience.id}`;
     const period = experience.startMonth
@@ -306,7 +312,7 @@ export function buildMasterCv(
     title: line('title', profile.targetJob.title, [
       { kind: 'target_job', id: profile.targetJob.id },
     ]),
-    // Written by Mehdi himself: his own words, never checked against the facts.
+    // Mehdi's own words: never checked against the facts.
     summary: summary
       ? { key: 'summary', text: summary, sources: [], origin: 'manual', check: null }
       : null,

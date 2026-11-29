@@ -1,0 +1,283 @@
+import {
+  cvContentSchema,
+  documentContentSchema,
+  type DocumentTemplate,
+  type Dossier,
+  dossierCreateSchema,
+  dossierListQuerySchema,
+  dossierListSchema,
+  dossierSchema,
+  dossierSummarySchema,
+  masterCvLayoutSchema,
+  type Offer,
+  profileIdParamsSchema,
+} from '@job4me/contracts';
+import {
+  adaptLayout,
+  buildLetter,
+  buildMail,
+  buildMasterCv,
+  EMPTY_LAYOUT,
+} from '@job4me/documents';
+import {
+  and,
+  asc,
+  desc,
+  type DossierRow,
+  eq,
+  type MasterCvRow,
+  recordAudit,
+  schema,
+  type Transaction,
+  withUser,
+} from '@job4me/db';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { brusselsDate, cvProfileOf, masterCvRow, practicalOf, versionOf } from './store';
+import type { AppDeps } from '../../context';
+import { HttpError } from '../../errors';
+import { requireSession } from '../auth/guards';
+import { loadOffers } from '../collect/offers';
+
+// The dossier of an offer without AI (phase 4 plan, section 5; ADR 0020): « Préparer le
+// dossier » builds the CV adapted to the offer (order only), the letter and the mail from their
+// templates, each a document with its first version. One dossier per offer; it keeps the offer's
+// title and employer, and outlives the offer's purge. Every query filters on the signed-in
+// account and runs under row-level security for it (ADR 0011).
+
+const KINDS = ['cv', 'letter', 'mail'] as const;
+
+function summaryOf(row: DossierRow) {
+  return dossierSummarySchema.parse({
+    id: row.id,
+    offerId: row.offerId,
+    offerTitle: row.offerTitle,
+    offerCompany: row.offerCompany,
+    status: row.status,
+    language: row.language,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
+}
+
+async function dossierRow(tx: Transaction, userId: string, id: string) {
+  const [row] = await tx
+    .select()
+    .from(schema.dossiers)
+    .where(and(eq(schema.dossiers.id, id), eq(schema.dossiers.userId, userId)));
+  return row ?? null;
+}
+
+async function dossierOfOffer(tx: Transaction, userId: string, offerId: string) {
+  const [row] = await tx
+    .select()
+    .from(schema.dossiers)
+    .where(and(eq(schema.dossiers.offerId, offerId), eq(schema.dossiers.userId, userId)));
+  return row ?? null;
+}
+
+/** The dossier with the current version of its three documents. */
+async function loadDossier(tx: Transaction, userId: string, row: DossierRow): Promise<Dossier> {
+  const documents = await tx
+    .select()
+    .from(schema.documents)
+    .where(and(eq(schema.documents.dossierId, row.id), eq(schema.documents.userId, userId)));
+  const part = async (kind: (typeof KINDS)[number]) => {
+    const document = documents.find((item) => item.kind === kind);
+    if (!document) throw new HttpError(404, 'not_found');
+    const version = await versionOf(tx, userId, document.id, document.currentVersion);
+    if (!version) throw new HttpError(404, 'not_found');
+    return {
+      documentId: document.id,
+      version: {
+        number: version.number,
+        origin: version.origin,
+        createdAt: version.createdAt.toISOString(),
+      },
+      content: version.content,
+    };
+  };
+  const cv = await part('cv');
+  return dossierSchema.parse({
+    ...summaryOf(row),
+    masterCvId: row.masterCvId,
+    targetJob: cvContentSchema.parse(cv.content).title.text,
+    relevance: row.relevance,
+    cv,
+    letter: await part('letter'),
+    mail: await part('mail'),
+  });
+}
+
+/**
+ * Where the dossier starts: the master CV asked for; else the target job the score recognised in
+ * the offer's title, with its master CV if there is one; else the first master CV; else the
+ * first target job, without a master CV.
+ */
+async function startingPoint(
+  tx: Transaction,
+  userId: string,
+  offer: Offer,
+  asked: string | undefined,
+): Promise<{ masterCv: MasterCvRow | null; targetJobId: string | null }> {
+  if (asked) {
+    const row = await masterCvRow(tx, userId, asked);
+    if (!row) throw new HttpError(404, 'not_found');
+    return { masterCv: row, targetJobId: row.targetJobId };
+  }
+  const jobs = await tx
+    .select({ id: schema.targetJobs.id, title: schema.targetJobs.title })
+    .from(schema.targetJobs)
+    .where(eq(schema.targetJobs.userId, userId))
+    .orderBy(asc(schema.targetJobs.createdAt), asc(schema.targetJobs.id));
+  const cvs = await tx
+    .select()
+    .from(schema.masterCvs)
+    .where(eq(schema.masterCvs.userId, userId))
+    .orderBy(asc(schema.masterCvs.createdAt), asc(schema.masterCvs.id));
+  const factor = offer.score?.factors.find((item) => item.kind === 'title');
+  const match =
+    factor?.kind === 'title' && factor.strength === 'target' ? factor.match?.toLowerCase() : null;
+  const recognised = match ? jobs.find((job) => job.title.toLowerCase() === match) : undefined;
+  if (recognised) {
+    return {
+      masterCv: cvs.find((cv) => cv.targetJobId === recognised.id) ?? null,
+      targetJobId: recognised.id,
+    };
+  }
+  const [first] = cvs;
+  if (first) return { masterCv: first, targetJobId: first.targetJobId };
+  return { masterCv: null, targetJobId: jobs[0]?.id ?? null };
+}
+
+export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
+  return async (app) => {
+    app.post(
+      '/api/offers/:id/dossier',
+      {
+        schema: {
+          params: profileIdParamsSchema,
+          body: dossierCreateSchema,
+          response: { 200: dossierSchema },
+        },
+      },
+      async (request) => {
+        const { userId } = requireSession(request);
+        return withUser(deps.db, userId, async (tx) => {
+          const [offer] = await loadOffers(tx, userId, [request.params.id]);
+          if (!offer) throw new HttpError(404, 'not_found');
+          const existing = await dossierOfOffer(tx, userId, offer.id);
+          if (existing) return loadDossier(tx, userId, existing);
+          const { masterCv, targetJobId } = await startingPoint(
+            tx,
+            userId,
+            offer,
+            request.body.masterCvId,
+          );
+          if (!targetJobId) throw new HttpError(400, 'dossier_needs_target_job');
+          const profile = await cvProfileOf(tx, userId, targetJobId);
+          if (!profile) throw new HttpError(404, 'not_found');
+          const layout = masterCv ? masterCvLayoutSchema.parse(masterCv.layout) : EMPTY_LAYOUT;
+          const template = (masterCv?.template ?? 'classic') as DocumentTemplate;
+          const adapted = adaptLayout(
+            profile,
+            layout,
+            [offer.title, offer.description ?? ''].join('\n'),
+          );
+          const cv = buildMasterCv(profile, adapted.layout, { language: 'fr', template });
+          // Collected titles and employers have no length of their own: the documents' lines do.
+          const offerTitle = offer.title.trim().slice(0, 300) || '—';
+          const offerCompany = offer.company?.trim().slice(0, 200) || null;
+          const input = {
+            profile,
+            practical: await practicalOf(tx, userId),
+            offer: { title: offerTitle, company: offerCompany },
+            cv,
+            adapted,
+            today: brusselsDate(),
+          };
+          const contents = { cv, letter: buildLetter(input), mail: buildMail(input) };
+          const [row] = await tx
+            .insert(schema.dossiers)
+            .values({
+              userId,
+              offerId: offer.id,
+              offerTitle,
+              offerCompany,
+              masterCvId: masterCv?.id ?? null,
+              language: 'fr',
+              status: 'draft',
+              relevance: { facts: adapted.facts.length, skills: adapted.skills.length },
+            })
+            .onConflictDoNothing({ target: schema.dossiers.offerId })
+            .returning();
+          if (!row) {
+            // Prepared at the same moment by another request: that one stands.
+            const other = await dossierOfOffer(tx, userId, offer.id);
+            if (!other) throw new HttpError(404, 'not_found');
+            return loadDossier(tx, userId, other);
+          }
+          for (const kind of KINDS) {
+            const [document] = await tx
+              .insert(schema.documents)
+              .values({ userId, dossierId: row.id, kind, currentVersion: 1 })
+              .returning();
+            await tx.insert(schema.documentVersions).values({
+              userId,
+              documentId: document!.id,
+              number: 1,
+              origin: kind === 'cv' ? 'profile' : 'template',
+              content: documentContentSchema.parse(contents[kind]) as Record<string, unknown>,
+            });
+          }
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'dossier.created',
+            outcome: 'success',
+            targetType: 'dossier',
+            targetId: row.id,
+            requestId: request.id,
+            metadata: {},
+          });
+          return loadDossier(tx, userId, row);
+        });
+      },
+    );
+
+    app.get(
+      '/api/dossiers',
+      { schema: { querystring: dossierListQuerySchema, response: { 200: dossierListSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const { offerId } = request.query;
+        return withUser(deps.db, userId, async (tx) => {
+          const rows = await tx
+            .select()
+            .from(schema.dossiers)
+            .where(
+              and(
+                eq(schema.dossiers.userId, userId),
+                ...(offerId ? [eq(schema.dossiers.offerId, offerId)] : []),
+              ),
+            )
+            .orderBy(desc(schema.dossiers.updatedAt), desc(schema.dossiers.id))
+            .limit(200);
+          return { dossiers: rows.map(summaryOf) };
+        });
+      },
+    );
+
+    app.get(
+      '/api/dossiers/:id',
+      { schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        return withUser(deps.db, userId, async (tx) => {
+          const row = await dossierRow(tx, userId, request.params.id);
+          if (!row) throw new HttpError(404, 'not_found');
+          return loadDossier(tx, userId, row);
+        });
+      },
+    );
+  };
+}

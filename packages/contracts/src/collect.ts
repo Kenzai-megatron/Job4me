@@ -411,7 +411,7 @@ const optionalField = (max: number) =>
     .transform((value) => (value === '' ? null : value));
 
 /**
- * An offer Mehdi adds himself: the link is stored, never opened by the server (threat 1). The
+ * An offer Mehdi adds by hand: the link is stored, never opened by the server (threat 1). The
  * configuration caps the text further (collect.manual.maxTextChars).
  */
 export const manualOfferInputSchema = z.object({

@@ -1,5 +1,4 @@
 import {
-  type CvContent,
   type CvElement,
   cvSectionKinds,
   documentTemplates,
@@ -22,47 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import { documentVersionsQuery, masterCvQuery } from '../../api/documents';
 import { errorMessage } from '../../components/errors';
-
-/** The CV as it reads, before its PDF and DOCX (lot 2): every line from the profile. */
-function CvPreview({ content }: { content: CvContent }) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="text-xl font-bold">{content.title.text}</p>
-        {content.summary ? <p className="text-sm">{content.summary.text}</p> : null}
-      </div>
-      {content.sections.map((section) => (
-        <section key={section.kind} aria-label={t(`documents.sections.${section.kind}`)}>
-          <h3 className="mb-2 border-b border-line pb-1 text-sm font-semibold uppercase tracking-wide">
-            {t(`documents.sections.${section.kind}`)}
-          </h3>
-          <ul className="flex flex-col gap-2">
-            {section.entries.map((entry) => (
-              <li key={entry.key} className="flex flex-col gap-1">
-                {entry.heading.text ? (
-                  <p className="font-semibold">
-                    {entry.heading.text}
-                    {entry.meta ? (
-                      <span className="font-normal text-muted">{` · ${entry.meta}`}</span>
-                    ) : null}
-                  </p>
-                ) : null}
-                {entry.lines.length > 0 ? (
-                  <ul className="list-disc ps-5 text-sm">
-                    {entry.lines.map((line) => (
-                      <li key={line.key}>{line.text}</li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
+import { CvPreview, Downloads } from './preview';
 
 /** One element of the profile: shown or not, moved up or down among its siblings. */
 function ElementRow({
@@ -308,18 +267,11 @@ function Editor({
           <h2 id="master-cv-preview" className="text-lg font-semibold">
             {t('documents.previewTitle', { version: cv.version.number })}
           </h2>
-          <div className="flex flex-wrap gap-3">
-            {(['pdf', 'docx'] as const).map((format) => (
-              <a
-                key={format}
-                href={`/api/documents/${cv.documentId}/export?format=${format}&version=${cv.version.number}`}
-                download
-                className="inline-flex min-h-11 items-center rounded-md border border-line-strong px-4 font-semibold text-accent hover:bg-accent-soft"
-              >
-                {t(`documents.download.${format}`)}
-              </a>
-            ))}
-          </div>
+          <Downloads
+            documentId={cv.documentId}
+            version={cv.version.number}
+            labels={{ pdf: t('documents.download.pdf'), docx: t('documents.download.docx') }}
+          />
           <p className="text-sm text-muted">{t('documents.downloadHint')}</p>
           <CvPreview content={cv.content} />
         </div>

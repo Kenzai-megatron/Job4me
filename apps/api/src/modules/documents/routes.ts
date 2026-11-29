@@ -3,8 +3,6 @@ import {
   cvContentSchema,
   documentContentSchema,
   documentExportQuerySchema,
-  type Identity,
-  identitySchema,
   documentVersionParamsSchema,
   documentVersionSchema,
   documentVersionsResponseSchema,
@@ -18,7 +16,7 @@ import {
   profileIdParamsSchema,
   type VersionOrigin,
 } from '@job4me/contracts';
-import { buildMasterCv, type CvProfile, cvElements, EMPTY_LAYOUT } from '@job4me/documents';
+import { buildMasterCv, cvElements, EMPTY_LAYOUT } from '@job4me/documents';
 import {
   and,
   asc,
@@ -30,12 +28,14 @@ import {
   type Transaction,
   withUser,
 } from '@job4me/db';
-import { aadFor, decrypt } from '@job4me/security';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { isDeepStrictEqual } from 'node:util';
 import { renderCvDocx } from './render/docx';
-import { headerOf } from './render/header';
+import { headerOf, letterDate } from './render/header';
+import { renderLetterDocx } from './render/letter-docx';
+import { renderLetterPdf } from './render/letter-pdf';
 import { renderCvPdf } from './render/pdf';
+import { cvProfileOf, disposition, identityOf, masterCvRow, MEDIA_TYPES, versionOf } from './store';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
@@ -44,125 +44,6 @@ import { requireSession } from '../auth/guards';
 // from the profile without AI; Mehdi orders and hides its elements. Each change that alters the
 // CV adds a version; a version is never rewritten. Every query filters on the signed-in account
 // and runs under row-level security for it (ADR 0011).
-
-/** What a CV may draw on: the profile of the account, the target job it aims at. */
-async function cvProfileOf(
-  tx: Transaction,
-  userId: string,
-  targetJobId: string,
-): Promise<CvProfile | null> {
-  const [targetJob] = await tx
-    .select({ id: schema.targetJobs.id, title: schema.targetJobs.title })
-    .from(schema.targetJobs)
-    .where(and(eq(schema.targetJobs.id, targetJobId), eq(schema.targetJobs.userId, userId)));
-  if (!targetJob) return null;
-  return {
-    targetJob,
-    experiences: await tx
-      .select({
-        id: schema.experiences.id,
-        title: schema.experiences.title,
-        employer: schema.experiences.employer,
-        location: schema.experiences.location,
-        startMonth: schema.experiences.startMonth,
-        endMonth: schema.experiences.endMonth,
-        current: schema.experiences.current,
-        description: schema.experiences.description,
-      })
-      .from(schema.experiences)
-      .where(eq(schema.experiences.userId, userId))
-      .orderBy(asc(schema.experiences.createdAt), asc(schema.experiences.id)),
-    facts: await tx
-      .select({
-        id: schema.facts.id,
-        text: schema.facts.text,
-        experienceId: schema.facts.experienceId,
-      })
-      .from(schema.facts)
-      .where(eq(schema.facts.userId, userId))
-      .orderBy(asc(schema.facts.createdAt), asc(schema.facts.id)),
-    skills: await tx
-      .select({
-        id: schema.skills.id,
-        name: schema.skills.name,
-        level: schema.skills.level,
-        years: schema.skills.years,
-      })
-      .from(schema.skills)
-      .where(eq(schema.skills.userId, userId))
-      .orderBy(asc(schema.skills.createdAt), asc(schema.skills.id)),
-    languages: await tx
-      .select({
-        id: schema.languageLevels.id,
-        language: schema.languageLevels.language,
-        overall: schema.languageLevels.overall,
-      })
-      .from(schema.languageLevels)
-      .where(eq(schema.languageLevels.userId, userId))
-      .orderBy(asc(schema.languageLevels.language)),
-    educations: await tx
-      .select({
-        id: schema.educations.id,
-        degree: schema.educations.degree,
-        institution: schema.educations.institution,
-        year: schema.educations.year,
-      })
-      .from(schema.educations)
-      .where(eq(schema.educations.userId, userId))
-      .orderBy(asc(schema.educations.createdAt), asc(schema.educations.id)),
-    certifications: await tx
-      .select({
-        id: schema.certifications.id,
-        name: schema.certifications.name,
-        issuer: schema.certifications.issuer,
-        year: schema.certifications.year,
-      })
-      .from(schema.certifications)
-      .where(eq(schema.certifications.userId, userId))
-      .orderBy(asc(schema.certifications.createdAt), asc(schema.certifications.id)),
-  };
-}
-
-const NO_IDENTITY: Identity = {
-  fullName: null,
-  email: null,
-  phone: null,
-  commune: null,
-  drivingLicences: [],
-  transport: [],
-};
-
-const MEDIA_TYPES = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-} as const;
-
-/** « CV - Comptable.pdf », with a plain ASCII fallback for the old browsers. */
-function disposition(title: string, format: keyof typeof MEDIA_TYPES): string {
-  const clean = [...title]
-    .map((char) => ((char.codePointAt(0) ?? 0) < 32 || '\\/:*?"<>|'.includes(char) ? ' ' : char))
-    .join('')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const name = `CV - ${clean || 'document'}.${format}`;
-  const ascii = name
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^\x20-\x7e]|"/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
-}
-
-async function masterCvRow(
-  tx: Transaction,
-  userId: string,
-  id: string,
-): Promise<MasterCvRow | null> {
-  const [row] = await tx
-    .select()
-    .from(schema.masterCvs)
-    .where(and(eq(schema.masterCvs.id, id), eq(schema.masterCvs.userId, userId)));
-  return row ?? null;
-}
 
 async function cvDocumentOf(tx: Transaction, userId: string, masterCvId: string, lock = false) {
   const query = tx
@@ -176,20 +57,6 @@ async function cvDocumentOf(tx: Transaction, userId: string, masterCvId: string,
       ),
     );
   const [row] = lock ? await query.for('update') : await query;
-  return row ?? null;
-}
-
-async function versionOf(tx: Transaction, userId: string, documentId: string, number: number) {
-  const [row] = await tx
-    .select()
-    .from(schema.documentVersions)
-    .where(
-      and(
-        eq(schema.documentVersions.documentId, documentId),
-        eq(schema.documentVersions.userId, userId),
-        eq(schema.documentVersions.number, number),
-      ),
-    );
   return row ?? null;
 }
 
@@ -502,7 +369,7 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const { userId } = requireSession(request);
         const { format, version } = request.query;
-        const { content, identity } = await withUser(deps.db, userId, async (tx) => {
+        const { content, identity, name } = await withUser(deps.db, userId, async (tx) => {
           const [document] = await tx
             .select()
             .from(schema.documents)
@@ -513,33 +380,42 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           const row = await versionOf(tx, userId, document.id, version ?? document.currentVersion);
           if (!row) throw new HttpError(404, 'not_found');
           const parsed = documentContentSchema.parse(row.content);
-          // Letters and mails are rendered from lot 3, with their dossiers.
-          if (parsed.kind !== 'cv') throw new HttpError(404, 'not_found');
-          const [secret] = await tx
-            .select({ ciphertext: schema.profileIdentities.ciphertext })
-            .from(schema.profileIdentities)
-            .where(eq(schema.profileIdentities.userId, userId));
-          const plain = secret
-            ? identitySchema.parse(
-                JSON.parse(
-                  decrypt(
-                    deps.keys.identity,
-                    secret.ciphertext,
-                    aadFor('profile_identity', 'ciphertext', userId),
-                  ).toString('utf8'),
-                ),
-              )
-            : NO_IDENTITY;
-          return { content: parsed, identity: plain };
+          // A mail is copied into Mehdi's mailbox, never downloaded.
+          if (parsed.kind === 'mail') throw new HttpError(404, 'not_found');
+          let file = parsed.kind === 'cv' ? `CV - ${parsed.title.text}` : 'Lettre';
+          if (document.dossierId) {
+            const [dossier] = await tx
+              .select({ offerTitle: schema.dossiers.offerTitle })
+              .from(schema.dossiers)
+              .where(
+                and(eq(schema.dossiers.id, document.dossierId), eq(schema.dossiers.userId, userId)),
+              );
+            if (!dossier) throw new HttpError(404, 'not_found');
+            file = `${parsed.kind === 'cv' ? 'CV' : 'Lettre'} - ${dossier.offerTitle}`;
+          }
+          return { content: parsed, identity: await identityOf(tx, deps, userId), name: file };
         });
-        const header = headerOf(identity, content);
-        const bytes =
-          format === 'pdf'
-            ? await renderCvPdf(content, header)
-            : await renderCvDocx(content, header);
+        let bytes: Buffer;
+        if (content.kind === 'cv') {
+          const header = headerOf(identity, {
+            licences: content.header.licences,
+            language: content.language,
+          });
+          bytes =
+            format === 'pdf'
+              ? await renderCvPdf(content, header)
+              : await renderCvDocx(content, header);
+        } else {
+          const header = headerOf(identity, { licences: false, language: content.language });
+          const dated = letterDate(identity.commune, new Date());
+          bytes =
+            format === 'pdf'
+              ? await renderLetterPdf(content, header, dated)
+              : await renderLetterDocx(content, header, dated);
+        }
         return reply
           .header('content-type', MEDIA_TYPES[format])
-          .header('content-disposition', disposition(content.title.text, format))
+          .header('content-disposition', disposition(name, format))
           .header('cache-control', 'no-store')
           .send(bytes);
       },

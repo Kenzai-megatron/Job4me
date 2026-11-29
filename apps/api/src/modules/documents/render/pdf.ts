@@ -18,11 +18,11 @@ import type { DocumentHeader } from './header';
 // than 9 points, none in a colour close to the page: recruitment software reads all of it, and
 // so does the reader.
 
-const INK = '#1a1a1a';
-const MUTED = '#4b5563';
+export const INK = '#1a1a1a';
+export const MUTED = '#4b5563';
 const LINE = '#d1d5db';
 /** The accent of the « Modern » template: the deep blue of Job4me. */
-const ACCENT = '#1e3a8a';
+export const ACCENT = '#1e3a8a';
 
 const styles = StyleSheet.create({
   page: {
@@ -70,7 +70,7 @@ interface SpanStyle {
  * A text in its runs, each letter in a family that has it, all in the span's style. The spans
  * are spread as separate children of their line, so they need no key.
  */
-function spans(value: string, style: SpanStyle = {}): Array<string | ReactElement> {
+export function spans(value: string, style: SpanStyle = {}): Array<string | ReactElement> {
   const plain = style.fontWeight === undefined && style.color === undefined;
   return runs(value).map((part) =>
     part.family === LATIN && plain
@@ -84,7 +84,7 @@ function spans(value: string, style: SpanStyle = {}): Array<string | ReactElemen
 }
 
 /** A line of text in its runs. */
-function text(value: string, style?: TextProps['style']): ReactElement {
+export function text(value: string, style?: TextProps['style']): ReactElement {
   return h(Text, style ? { style } : {}, ...spans(value));
 }
 

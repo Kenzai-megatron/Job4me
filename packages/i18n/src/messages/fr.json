@@ -251,6 +251,7 @@
     "file_protected": "Ce fichier est protégé par un mot de passe : enregistrez-en une copie sans protection.",
     "file_macros": "Les documents Word à macros ne sont pas acceptés : enregistrez-le en .docx.",
     "keywords_need_target_job": "Ajoutez d'abord au moins un métier visé.",
+    "dossier_needs_target_job": "Ajoutez d’abord un métier cible dans votre profil : le CV du dossier en part.",
     "already_decided": "Cette proposition a déjà été traitée.",
     "source_unknown": "Cette source n'existe pas sur ce serveur.",
     "source_commercial_mode": "En mode commercial, les sources réservées à l'usage personnel restent coupées.",
@@ -896,11 +897,17 @@
       "gap": "Écart avec le score : {{gap}} points",
       "saved": "Note enregistrée.",
       "removed": "Note retirée."
+    },
+    "dossier": {
+      "title": "Dossier de candidature",
+      "intro": "Le CV adapté à cette offre, la lettre et le mail, écrits sans IA à partir de votre profil.",
+      "prepare": "Préparer le dossier",
+      "open": "Ouvrir le dossier"
     }
   },
   "documents": {
     "title": "Documents",
-    "intro": "Vos CV maîtres, un par métier cible, construits à partir de votre profil sans IA. Les dossiers adaptés à chaque offre arrivent ensuite.",
+    "intro": "Vos CV maîtres, un par métier cible, et les dossiers préparés pour vos offres, sans IA.",
     "masterTitle": "CV maîtres",
     "masterIntro": "Chaque ligne vient de votre profil. Vous choisissez ce qui y figure et dans quel ordre.",
     "noTargetJob": "Aucun métier cible pour l’instant :",
@@ -954,6 +961,46 @@
       "manual": "modifiée à la main",
       "template": "modèle sans IA",
       "claude": "rédigée par Claude"
+    },
+    "dossiersTitle": "Dossiers de candidature",
+    "dossiersIntro": "Un dossier par offre : CV adapté, lettre et mail. Préparez-le depuis la fiche d’une offre.",
+    "noDossier": "Aucun dossier pour l’instant.",
+    "openDossier": "Ouvrir le dossier « {{title}} »",
+    "statuses": {
+      "draft": "Brouillon",
+      "ready": "Prêt"
+    },
+    "dossier": {
+      "title": "Dossier : {{title}}",
+      "preparedAt": "préparé le {{date}}",
+      "hint": "Rédigé sans IA à partir de votre profil : chaque phrase reprend un de vos faits, tel quel. Relisez et retouchez avant l’envoi.",
+      "toOffer": "Voir l’offre",
+      "offerGone": "L’offre a été purgée ; le dossier en garde l’intitulé et l’employeur.",
+      "cvTitle": "CV adapté : {{job}}",
+      "relevance": "Mis en tête parce que l’annonce les cite : {{facts}}, {{skills}}. Rien n’est réécrit.",
+      "relevanceNone": "L’annonce ne cite aucune de vos réalisations ni compétences : le CV garde l’ordre du CV maître.",
+      "facts_zero": "aucune réalisation",
+      "facts_one": "{{count}} réalisation",
+      "facts_other": "{{count}} réalisations",
+      "skills_zero": "aucune compétence",
+      "skills_one": "{{count}} compétence",
+      "skills_other": "{{count}} compétences",
+      "letterTitle": "Lettre de motivation",
+      "letterWords_one": "{{count}} mot · modèle sans IA, à retoucher avant l’envoi.",
+      "letterWords_other": "{{count}} mots · modèle sans IA, à retoucher avant l’envoi.",
+      "mailTitle": "Mail au recruteur",
+      "mailWords_one": "{{count}} mot · à coller dans votre messagerie, le CV et la lettre en pièces jointes.",
+      "mailWords_other": "{{count}} mots · à coller dans votre messagerie, le CV et la lettre en pièces jointes.",
+      "subject": "Objet",
+      "subjectLine": "Objet : {{subject}}",
+      "copySubject": "Copier l’objet",
+      "copyMail": "Copier le message",
+      "download": {
+        "cvPdf": "CV en PDF",
+        "cvDocx": "CV en DOCX",
+        "letterPdf": "Lettre en PDF",
+        "letterDocx": "Lettre en DOCX"
+      }
     }
   }
 }
