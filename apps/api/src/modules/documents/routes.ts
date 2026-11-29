@@ -2,6 +2,9 @@ import {
   type CvContent,
   cvContentSchema,
   documentContentSchema,
+  documentExportQuerySchema,
+  type Identity,
+  identitySchema,
   documentVersionParamsSchema,
   documentVersionSchema,
   documentVersionsResponseSchema,
@@ -27,8 +30,12 @@ import {
   type Transaction,
   withUser,
 } from '@job4me/db';
+import { aadFor, decrypt } from '@job4me/security';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { isDeepStrictEqual } from 'node:util';
+import { renderCvDocx } from './render/docx';
+import { headerOf } from './render/header';
+import { renderCvPdf } from './render/pdf';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
@@ -114,6 +121,35 @@ async function cvProfileOf(
       .where(eq(schema.certifications.userId, userId))
       .orderBy(asc(schema.certifications.createdAt), asc(schema.certifications.id)),
   };
+}
+
+const NO_IDENTITY: Identity = {
+  fullName: null,
+  email: null,
+  phone: null,
+  commune: null,
+  drivingLicences: [],
+  transport: [],
+};
+
+const MEDIA_TYPES = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+} as const;
+
+/** « CV - Comptable.pdf », with a plain ASCII fallback for the old browsers. */
+function disposition(title: string, format: keyof typeof MEDIA_TYPES): string {
+  const clean = [...title]
+    .map((char) => ((char.codePointAt(0) ?? 0) < 32 || '\\/:*?"<>|'.includes(char) ? ' ' : char))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const name = `CV - ${clean || 'document'}.${format}`;
+  const ascii = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\x20-\x7e]|"/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
 async function masterCvRow(
@@ -447,6 +483,65 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             })),
           });
         });
+      },
+    );
+
+    // PDF or DOCX of a version (ADR 0020): rendered at each download, never stored; the
+    // identity, decrypted only for the header, is never written into the document.
+    app.get(
+      '/api/documents/:id/export',
+      {
+        config: {
+          rateLimit: {
+            max: deps.config.settings.documents.exportsPerMinute,
+            timeWindow: '1 minute',
+          },
+        },
+        schema: { params: profileIdParamsSchema, querystring: documentExportQuerySchema },
+      },
+      async (request, reply) => {
+        const { userId } = requireSession(request);
+        const { format, version } = request.query;
+        const { content, identity } = await withUser(deps.db, userId, async (tx) => {
+          const [document] = await tx
+            .select()
+            .from(schema.documents)
+            .where(
+              and(eq(schema.documents.id, request.params.id), eq(schema.documents.userId, userId)),
+            );
+          if (!document) throw new HttpError(404, 'not_found');
+          const row = await versionOf(tx, userId, document.id, version ?? document.currentVersion);
+          if (!row) throw new HttpError(404, 'not_found');
+          const parsed = documentContentSchema.parse(row.content);
+          // Letters and mails are rendered from lot 3, with their dossiers.
+          if (parsed.kind !== 'cv') throw new HttpError(404, 'not_found');
+          const [secret] = await tx
+            .select({ ciphertext: schema.profileIdentities.ciphertext })
+            .from(schema.profileIdentities)
+            .where(eq(schema.profileIdentities.userId, userId));
+          const plain = secret
+            ? identitySchema.parse(
+                JSON.parse(
+                  decrypt(
+                    deps.keys.identity,
+                    secret.ciphertext,
+                    aadFor('profile_identity', 'ciphertext', userId),
+                  ).toString('utf8'),
+                ),
+              )
+            : NO_IDENTITY;
+          return { content: parsed, identity: plain };
+        });
+        const header = headerOf(identity, content);
+        const bytes =
+          format === 'pdf'
+            ? await renderCvPdf(content, header)
+            : await renderCvDocx(content, header);
+        return reply
+          .header('content-type', MEDIA_TYPES[format])
+          .header('content-disposition', disposition(content.title.text, format))
+          .header('cache-control', 'no-store')
+          .send(bytes);
       },
     );
 

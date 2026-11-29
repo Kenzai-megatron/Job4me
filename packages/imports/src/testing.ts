@@ -174,3 +174,39 @@ export function patchCentralDirectory(
   }
   return copy;
 }
+
+/**
+ * Every piece of text of a PDF with its font size in points: what the tests of the exported
+ * documents check (nothing hidden, nothing too small). Read like the extractor reads a CV.
+ */
+export async function pdfTextItems(
+  bytes: Uint8Array,
+): Promise<Array<{ text: string; size: number; page: number }>> {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({
+    data: new Uint8Array(bytes),
+    disableFontFace: true,
+    useSystemFonts: false,
+    enableXfa: false,
+    useWasm: false,
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    verbosity: 0,
+  });
+  const document = await task.promise;
+  const items: Array<{ text: string; size: number; page: number }> = [];
+  try {
+    for (let number = 1; number <= document.numPages; number += 1) {
+      const page = await document.getPage(number);
+      const content = await page.getTextContent();
+      for (const item of content.items) {
+        if (!('str' in item) || item.str.trim() === '') continue;
+        const [a = 0, b = 0] = item.transform as number[];
+        items.push({ text: item.str, size: Math.hypot(a, b), page: number });
+      }
+    }
+  } finally {
+    await task.destroy();
+  }
+  return items;
+}

@@ -1,4 +1,4 @@
-import type { DocumentLanguage } from '@job4me/contracts';
+import type { CvSectionKind, DocumentLanguage } from '@job4me/contracts';
 
 // The words a document writes around the facts of the profile, in the document's language: level
 // names, language names, « today ». Never a fact: they only say how a fact is measured.
@@ -8,6 +8,10 @@ interface Labels {
   languages: Record<string, string>;
   today: string;
   years: (count: number) => string;
+  /** The standard headings of a CV's sections, as recruitment software expects them. */
+  headings: Record<CvSectionKind, string>;
+  /** « Permis B » from the categories of the identity. */
+  licences: (categories: readonly string[]) => string;
 }
 
 const FR: Labels = {
@@ -32,6 +36,15 @@ const FR: Labels = {
   },
   today: 'aujourd’hui',
   years: (count) => `${String(count).replace('.', ',')} ${count < 2 ? 'an' : 'ans'}`,
+  headings: {
+    experience: 'Expérience',
+    achievements: 'Réalisations',
+    skills: 'Compétences',
+    languages: 'Langues',
+    education: 'Formation',
+    certifications: 'Certifications',
+  },
+  licences: (categories) => `Permis ${categories.join(', ')}`,
 };
 
 const NL: Labels = {
@@ -56,6 +69,15 @@ const NL: Labels = {
   },
   today: 'heden',
   years: (count) => `${String(count).replace('.', ',')} jaar`,
+  headings: {
+    experience: 'Werkervaring',
+    achievements: 'Realisaties',
+    skills: 'Vaardigheden',
+    languages: 'Talen',
+    education: 'Opleiding',
+    certifications: 'Certificaten',
+  },
+  licences: (categories) => `Rijbewijs ${categories.join(', ')}`,
 };
 
 const EN: Labels = {
@@ -80,6 +102,15 @@ const EN: Labels = {
   },
   today: 'present',
   years: (count) => `${count} ${count === 1 ? 'year' : 'years'}`,
+  headings: {
+    experience: 'Experience',
+    achievements: 'Achievements',
+    skills: 'Skills',
+    languages: 'Languages',
+    education: 'Education',
+    certifications: 'Certifications',
+  },
+  licences: (categories) => `Driving licence ${categories.join(', ')}`,
 };
 
 export function labelsOf(language: DocumentLanguage): Labels {

@@ -70,7 +70,7 @@ test('adds an offer by hand, then tests the sources', async ({ page }) => {
     'aria-pressed',
     'true',
   );
-  await page.getByRole('button', { name: 'Écartée (0)' }).click();
+  await page.getByRole('button', { name: 'Écartées (0)' }).click();
   await expect(
     page.getByText("Aucune offre écartée : le filtre n'a rien mis de côté."),
   ).toBeVisible();

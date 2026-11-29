@@ -380,6 +380,11 @@ export const settingsSchema = z
         motivations: z.number().int().min(0).max(100),
       }),
     }),
+    /** Application documents (phase 4 plan; ADR 0020): rendered on demand, bounded. */
+    documents: z.object({
+      /** PDF and DOCX exports per minute and account: each one is a rendering. */
+      exportsPerMinute: z.number().int().min(1).max(600),
+    }),
     /** Geography (ADR 0017; docs/SOURCES.md, section 1.7). */
     geo: z.object({
       /** Road distance from the straight line: 1.25 on average in Belgium. */

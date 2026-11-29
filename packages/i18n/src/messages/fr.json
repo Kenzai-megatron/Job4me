@@ -783,8 +783,10 @@
       "label": "Offres gardées ou écartées",
       "kept": "Gardées",
       "excluded": "Écartées",
+      "keptCount_zero": "Gardées (0)",
       "keptCount_one": "Gardée ({{count}})",
       "keptCount_other": "Gardées ({{count}})",
+      "excludedCount_zero": "Écartées (0)",
       "excludedCount_one": "Écartée ({{count}})",
       "excludedCount_other": "Écartées ({{count}})",
       "hint": "Le filtre écarte sans IA ce qui est certain : employeur exclu, annonce trop ancienne, lieu au-delà du rayon (sauf télétravail accepté), langue ou contrat donnés par la source et exclus par votre profil. Un lieu inconnu reste gardé, une offre ajoutée à la main aussi."
@@ -922,6 +924,7 @@
     },
     "summary": "Accroche (facultative)",
     "summaryHint": "Vos mots, en tête du CV : 600 caractères au plus.",
+    "licences": "Afficher mon permis de conduire dans l’en-tête",
     "sections": {
       "experience": "Expérience",
       "achievements": "Autres réalisations",
@@ -938,6 +941,11 @@
     "saved": "Version {{version}} enregistrée.",
     "unchanged": "Rien n’a changé : pas de nouvelle version.",
     "previewTitle": "Aperçu de la version {{version}}",
+    "download": {
+      "pdf": "Télécharger en PDF",
+      "docx": "Télécharger en DOCX"
+    },
+    "downloadHint": "Vos coordonnées s’ajoutent en en-tête au téléchargement ; elles ne sont jamais envoyées à l’IA.",
     "versionsTitle": "Versions",
     "versionLine": "Version {{version}} · {{date}} · {{origin}}",
     "origins": {
