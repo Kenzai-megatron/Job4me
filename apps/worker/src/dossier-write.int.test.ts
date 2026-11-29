@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { loadConfig, type Settings } from '@job4me/config';
 import {
+  cvContentSchema,
   documentContentSchema,
   type LetterContent,
   letterContentSchema,
@@ -20,6 +21,7 @@ import { createLogger } from '@job4me/logger';
 import { aadFor, deriveKey, encrypt } from '@job4me/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiService } from './ai/service';
+import { TRANSLATION_PROMPT } from './ai/translation';
 import { WRITING_PROMPT } from './ai/writing';
 import { writeDossier } from './jobs/dossier-write';
 
@@ -244,7 +246,7 @@ function service(transport: ReturnType<typeof fakeClaude> | null) {
 
 const write = (
   transport: ReturnType<typeof fakeClaude> | null,
-  job: { userId: string; dossierId: string },
+  job: { userId: string; dossierId: string; language?: 'fr' | 'nl' | 'en' },
 ) => writeDossier({ db: handle.db, ai: service(transport), settings, logger }, job);
 
 async function current(userId: string, documentId: string) {
@@ -360,5 +362,51 @@ describe('the writing of a dossier by Claude', () => {
     await write(claude, job);
     expect(claude.sent).toEqual([]);
     expect((await current(job.userId, job.letterId)).number).toBe(1);
+  });
+
+  it('writes in Dutch and translates the CV line by line, a changed number blocked', async () => {
+    const job = await dossier();
+    const claude = fakeClaude((request) => {
+      if (request.system === TRANSLATION_PROMPT) {
+        const lines = [...request.user.matchAll(/^(t\d+) : (.*)$/gmu)];
+        return {
+          answer: {
+            lines: lines.map((match) => ({
+              id: match[1]!,
+              text: match[2]!.includes('3 000')
+                ? match[2]!.replace('3 000', '4 000')
+                : `${match[2]!} (nl)`,
+            })),
+          },
+        };
+      }
+      if (request.model === settings.ai.documents.writing.model) return { answer: WRITTEN };
+      return judged(request);
+    });
+    await write(claude, { userId: job.userId, dossierId: job.dossierId, language: 'nl' });
+
+    const letter = letterContentSchema.parse((await current(job.userId, job.letterId)).content);
+    expect(letter.language).toBe('nl');
+    expect(letter.paragraphs[0]?.lines[0]?.text).toBe('Geachte heer, mevrouw,');
+    const cvId = await withUser(handle.db, job.userId, async (tx) => {
+      const [document] = await tx
+        .select()
+        .from(schema.documents)
+        .where(and(eq(schema.documents.dossierId, job.dossierId), eq(schema.documents.kind, 'cv')));
+      return document!.id;
+    });
+    const version = await current(job.userId, cvId);
+    expect(version).toMatchObject({ number: 2, origin: 'claude' });
+    const cv = cvContentSchema.parse(version.content);
+    expect(cv.language).toBe('nl');
+    expect(cv.title).toMatchObject({
+      text: 'Comptable (nl)',
+      origin: 'claude',
+      check: { status: 'ok' },
+    });
+    const fact = cv.sections
+      .flatMap((section) => section.entries.flatMap((entry) => entry.lines))
+      .find((line) => line.key.startsWith('fact:'));
+    expect(fact?.check).toMatchObject({ status: 'blocked', reason: 'number', detail: '4000' });
   });
 });

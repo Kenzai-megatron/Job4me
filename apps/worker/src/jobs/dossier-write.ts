@@ -1,7 +1,9 @@
 import type { Settings } from '@job4me/config';
 import {
   type AiErrorCode,
+  type CvContent,
   cvContentSchema,
+  type DocumentLanguage,
   type DossierWriteJob,
   letterContentSchema,
   mailContentSchema,
@@ -21,6 +23,16 @@ import {
 } from '@job4me/db';
 import type { Logger } from '@job4me/logger';
 import type { AiService } from '../ai/service';
+import {
+  checkTranslation,
+  TRANSLATION_PROMPT,
+  TRANSLATION_REVIEW_PROMPT,
+  translatedCv,
+  translationAnswerSchema,
+  translationItems,
+  translationReviewMessage,
+  translationUserMessage,
+} from '../ai/translation';
 import {
   applyReview,
   REVIEW_PROMPT,
@@ -127,6 +139,7 @@ async function contextOf(deps: DossierWriteDeps, userId: string, dossierId: stri
       practical: await loadPractical(tx, userId),
       hidden: new Set(hidden),
       offer,
+      cv: { documentId: cv.documentId, content: cvContent },
       letter: {
         documentId: letter.documentId,
         template: letterContentSchema.parse(letter.content),
@@ -134,6 +147,89 @@ async function contextOf(deps: DossierWriteDeps, userId: string, dossierId: stri
       mail: { documentId: mail.documentId, template: mailContentSchema.parse(mail.content) },
     };
   });
+}
+
+/** Every line of a CV that a check can block. */
+function cvLines(cv: CvContent) {
+  return [
+    cv.title,
+    ...(cv.summary ? [cv.summary] : []),
+    ...cv.sections.flatMap((section) =>
+      section.entries.flatMap((entry) => [entry.heading, ...entry.lines]),
+    ),
+  ];
+}
+
+/**
+ * The CV of the dossier in the letter's language (decision D3), when it is not French and the
+ * CV is not in it yet: translated line by line, each line checked, then reviewed by Claude Haiku.
+ * Null when there is nothing to translate or the translation failed: the CV stays as it is.
+ */
+async function translateCv(
+  deps: DossierWriteDeps,
+  userId: string,
+  cv: CvContent,
+  language: DocumentLanguage,
+): Promise<CvContent | null> {
+  if (language === 'fr' || cv.language === language) return null;
+  const settings = deps.settings.ai.documents;
+  const items = translationItems(cv);
+  const result = await deps.ai.run({
+    usage: 'document_writing',
+    userId,
+    model: settings.translation.model,
+    maxTokens: settings.translation.maxTokens,
+    effort: settings.translation.effort,
+    fallbacks: false,
+    system: TRANSLATION_PROMPT,
+    user: translationUserMessage(items, language),
+    schema: translationAnswerSchema(items.map((item) => item.id)),
+  });
+  if (!result.ok) return null;
+  const translations = new Map(result.value.lines.map((line) => [line.id, line.text]));
+  const checks = new Map(
+    items.map((item) => [
+      item.id,
+      checkTranslation(item.text, translations.get(item.id) ?? '', language),
+    ]),
+  );
+  // Claude Haiku compares with the original what the deterministic check let through; dates and
+  // levels (meta) need no more than their numbers.
+  const pairs = items
+    .filter((item) => item.place.kind !== 'meta' && checks.get(item.id)?.status === 'ok')
+    .map((item, index) => ({ id: `r${index + 1}`, item }));
+  if (pairs.length > 0) {
+    const review = await deps.ai.run({
+      usage: 'document_check',
+      userId,
+      model: settings.check.model,
+      maxTokens: settings.check.maxTokens,
+      effort: settings.check.effort,
+      fallbacks: false,
+      system: TRANSLATION_REVIEW_PROMPT,
+      user: translationReviewMessage(
+        pairs.map((pair) => ({
+          id: pair.id,
+          original: pair.item.text,
+          translated: translations.get(pair.item.id) ?? '',
+        })),
+      ),
+      schema: reviewAnswerSchema(pairs.map((pair) => pair.id)),
+    });
+    const verdicts = new Map(
+      (review.ok ? review.value.verdicts : []).map((verdict) => [verdict.id, verdict]),
+    );
+    for (const pair of pairs) {
+      const verdict = verdicts.get(pair.id);
+      checks.set(
+        pair.item.id,
+        verdict?.supported
+          ? { status: 'ok', reason: null, detail: null }
+          : { status: 'blocked', reason: 'review', detail: verdict?.reason?.slice(0, 200) ?? null },
+      );
+    }
+  }
+  return cvContentSchema.parse(translatedCv(cv, items, translations, checks, language));
 }
 
 export async function writeDossier(deps: DossierWriteDeps, job: DossierWriteJob): Promise<void> {
@@ -247,12 +343,20 @@ export async function writeDossier(deps: DossierWriteDeps, job: DossierWriteJob)
       ...documents.mail,
       lines: applyReview(documents.mail.lines, reviewIds, review),
     });
-    const lines = [...letter.paragraphs.flatMap((paragraph) => paragraph.lines), ...mail.lines];
+    const cv = await translateCv(deps, userId, context.cv.content, language);
+    const lines = [
+      ...letter.paragraphs.flatMap((paragraph) => paragraph.lines),
+      ...mail.lines,
+      ...(cv ? cvLines(cv) : []),
+    ];
     const blockedCount = lines.filter((line) => line.check?.status === 'blocked').length;
 
     await withUser(deps.db, userId, async (tx) => {
       await appendDocumentVersion(tx, userId, context.letter.documentId, letter, 'claude');
       await appendDocumentVersion(tx, userId, context.mail.documentId, mail, 'claude');
+      if (cv) {
+        await appendDocumentVersion(tx, userId, context.cv.documentId, cv, 'claude');
+      }
       await tx
         .update(dossiers)
         .set({

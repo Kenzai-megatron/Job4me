@@ -151,6 +151,11 @@ ai:
       model: claude-haiku-5-5
       maxTokens: 4000
       effort: low
+    # The CV translated with the letter when it is written in Dutch or English: about 2 cents.
+    translation:
+      model: claude-sonnet-5-5
+      maxTokens: 8000
+      effort: low
   structuring:
     pollIntervalMs: 3000
     # A structuring still running after this long is taken again (the worker stopped).

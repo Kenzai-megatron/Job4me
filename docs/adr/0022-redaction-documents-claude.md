@@ -19,3 +19,16 @@
 - **Formules** : la salutation, le remerciement, la politesse, les pièces jointes et l'objet de la lettre et du mail sont écrits par le modèle dans la langue choisie, sans genre. La lettre exportée met son objet et sa date dans cette langue (« Betreft: », « Subject: », « Schaerbeek, 29 november 2026 »).
 - **Contrôle** : les majuscules qui ne disent rien du candidat sont admises selon la langue : le « I » anglais, les mois et jours anglais, les noms de langues. Les chiffres restent vérifiés contre les faits.
 - **Limite** : sans IA, le dossier reste en français. Le CV adapté reste lui aussi en français pour l'instant ; l'écran le dit. Sa traduction, phrase par phrase et contrôlée, viendra dans un lot suivant.
+
+## Mise en œuvre (lot 4d de la phase 4, 29/11/2026) : traduction du CV
+
+- **Quand** : une rédaction en néerlandais ou en anglais traduit aussi le CV du dossier, s'il n'est pas déjà dans cette langue. Le modèle et ses jetons sont réglés dans la configuration (`ai.documents.translation`, Claude Sonnet 5.5, environ 2 centimes). La dépense compte comme « rédaction des documents », la relecture comme « contrôle des documents ».
+- **Comment** : chaque texte du CV part sous un identifiant (t1, t2…) : titre, accroche, intitulés, dates et niveaux, réalisations. Claude rend une traduction par identifiant, ni plus ni moins (schéma vérifié). Les noms d'employeurs, d'écoles, de lieux, d'outils et de certifications restent tels quels. Chaque ligne garde sa clé et ses sources ; le gabarit écrit les titres des sections dans la langue du CV.
+- **Contrôle** (ADR 0021), sur chaque ligne traduite :
+  - mêmes chiffres dans les deux sens ;
+  - aucun nom propre absent de l'original (les mots de la langue mis à part) ;
+  - relecture par Claude Haiku : « la traduction dit-elle la même chose, sans rien ajouter ? ».
+  
+  Une ligne qui échoue reste visible, bloquée, et le CV de Claude ne se télécharge pas tant qu'elle le reste. Le CV sans IA, en français, reste téléchargeable. Une ligne de date ou de niveau dont les chiffres changent garde son original.
+- **Correction à la main** : les lignes du CV d'un dossier se corrigent comme celles de la lettre (« Corriger le CV ») ; retirer un intitulé retire son entrée. Un CV maître se corrige toujours dans le profil.
+- **Échec de la traduction** : la lettre et le mail sont rédigés quand même, le CV reste en français et l'écran le dit.

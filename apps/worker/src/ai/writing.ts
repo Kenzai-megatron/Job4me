@@ -226,7 +226,7 @@ export const writingAnswerSchema = z.object({
 export type WritingAnswer = z.infer<typeof writingAnswerSchema>;
 
 /** Lower case, no accents, other characters a space, padded: whole words compare. */
-function normalized(text: string): string {
+export function normalized(text: string): string {
   return ` ${text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -236,13 +236,13 @@ function normalized(text: string): string {
 }
 
 /** The numbers of a text: « 3 000 » as 3000, « 5,5 » as 5.5. */
-function numbersOf(text: string): string[] {
+export function numbersOf(text: string): string[] {
   const joined = text.replace(/(\d)\s(?=\d{3}\b)/gu, '$1');
   return [...joined.matchAll(/\d+(?:[.,]\d+)?/gu)].map((match) => match[0].replace(',', '.'));
 }
 
 /** Words written with a capital or in capitals, the first word of the sentence aside. */
-function namesOf(text: string, allowed: ReadonlySet<string>): string[] {
+export function namesOf(text: string, allowed: ReadonlySet<string>): string[] {
   const words = [...text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}+#]*/gu)].map((match) => match[0]);
   return words.slice(1).filter((word) => /\p{Lu}/u.test(word) && !allowed.has(word));
 }
@@ -252,7 +252,7 @@ function namesOf(text: string, allowed: ReadonlySet<string>): string[] {
  * English « I », the months and weekdays of English, the names of languages (a level is still
  * a fact: its number is checked).
  */
-const NAME_ALLOWED: Record<DocumentLanguage, ReadonlySet<string>> = (() => {
+export const NAME_ALLOWED: Record<DocumentLanguage, ReadonlySet<string>> = (() => {
   const english = [
     'I',
     ...'January February March April May June July August September October November December'.split(

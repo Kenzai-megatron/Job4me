@@ -1008,11 +1008,13 @@
         "letterPdf": "Lettre en PDF",
         "letterDocx": "Lettre en DOCX",
         "templatePdf": "Version sans IA en PDF",
-        "templateDocx": "Version sans IA en DOCX"
+        "templateDocx": "Version sans IA en DOCX",
+        "cvTemplatePdf": "CV sans IA en PDF",
+        "cvTemplateDocx": "CV sans IA en DOCX"
       },
       "writing": {
         "title": "Rédaction par Claude",
-        "intro": "Claude rédige la lettre et le mail à partir de vos faits, sans vos coordonnées ; chaque phrase est ensuite contrôlée, et celle qui dit plus que vos faits est bloquée. Quelques centimes, dans vos plafonds.",
+        "intro": "Claude rédige la lettre et le mail à partir de vos faits, sans vos coordonnées, et traduit le CV si la langue n’est pas le français ; chaque phrase est ensuite contrôlée, et celle qui dit plus que vos faits est bloquée. Quelques centimes, dans vos plafonds.",
         "action": "Rédiger avec Claude",
         "again": "Rédiger à nouveau",
         "running": "Rédaction en cours…",
@@ -1030,7 +1032,8 @@
           "nl": "Néerlandais",
           "en": "Anglais"
         },
-        "offerLanguage": "Annonce rédigée en {{language}} : la lettre et le mail le seront aussi, sauf si vous choisissez une autre langue. Le CV reste en français pour l’instant."
+        "offerLanguage": "Annonce rédigée en {{language}} : la lettre, le mail et le CV le seront aussi, sauf si vous choisissez une autre langue.",
+        "cvNotTranslated": "Le CV n’a pas pu être traduit : il reste en français. Relancez la rédaction pour réessayer."
       },
       "blocked": {
         "label": "Bloquée : {{reason}}",
@@ -1045,7 +1048,9 @@
           "name": "« {{detail}} » ne figure ni dans ses faits ni dans l’annonce.",
           "review": "le contrôle juge qu’elle ajoute quelque chose : {{detail}}.",
           "notReviewed": "le contrôle n’a pas pu se faire ; elle reste bloquée par prudence."
-        }
+        },
+        "cv_one": "{{count}} ligne du CV est bloquée par le contrôle : le CV de Claude ne se télécharge pas tant qu’elle le reste. Corrigez-la, ou téléchargez le CV sans IA.",
+        "cv_other": "{{count}} lignes du CV sont bloquées par le contrôle : le CV de Claude ne se télécharge pas tant qu’elles le restent. Corrigez-les, ou téléchargez le CV sans IA."
       },
       "edit": {
         "letter": "Corriger la lettre",
@@ -1058,7 +1063,8 @@
         "editLine": "Modifier « {{start}} »",
         "removeLine": "Retirer « {{start}} »",
         "save": "Enregistrer",
-        "cancel": "Annuler"
+        "cancel": "Annuler",
+        "cv": "Corriger le CV"
       },
       "ready": {
         "title": "Statut du dossier",

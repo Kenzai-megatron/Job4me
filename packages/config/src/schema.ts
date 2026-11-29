@@ -227,6 +227,8 @@ export const settingsSchema = z
           offerChars: z.number().int().min(200).max(10_000),
         }),
         check: aiTaskSchema,
+        /** The CV of the dossier translated into the language of the letter (decision D3). */
+        translation: aiTaskSchema,
       }),
       structuring: z.object({
         pollIntervalMs: z.number().int().min(500).max(60_000),
