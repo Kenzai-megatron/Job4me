@@ -9,6 +9,7 @@ import { api } from '../../api/client';
 import { dossierQuery } from '../../api/documents';
 import { identityQuery } from '../../api/profile';
 import { errorMessage } from '../../components/errors';
+import { DocumentVersions } from './DocumentVersions';
 import { LineEditor } from './LineEditor';
 import {
   blockedLines,
@@ -23,6 +24,57 @@ import {
 
 const pending = (dossier: Dossier | undefined) =>
   dossier?.writing.status === 'queued' || dossier?.writing.status === 'running';
+
+/**
+ * « Marquer prêt » (phase 4 plan, section 6): refused while a line stays blocked or the CV runs
+ * over two pages; any change takes the dossier back to draft.
+ */
+function ReadySection({ dossier }: { dossier: Dossier }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = dossier.status === 'ready';
+
+  const toggle = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api.post<Dossier>(
+        `/api/dossiers/${dossier.id}/${ready ? 'draft' : 'ready'}`,
+        {},
+      );
+      queryClient.setQueryData(dossierQuery(dossier.id).queryKey, updated);
+      await queryClient.invalidateQueries({ queryKey: ['documents', 'dossiers'] });
+    } catch (caught) {
+      setError(errorMessage(t, caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card aria-labelledby="dossier-ready-title">
+      <div className="flex flex-col gap-3">
+        <h2 id="dossier-ready-title" className="text-lg font-semibold">
+          {t('documents.dossier.ready.title')}
+        </h2>
+        <p className="text-sm">
+          {ready ? t('documents.dossier.ready.readyHint') : t('documents.dossier.ready.draftHint')}
+        </p>
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        <Button
+          className="self-start"
+          {...(ready ? { variant: 'secondary' as const } : {})}
+          loading={busy}
+          onClick={() => void toggle()}
+        >
+          {ready ? t('documents.dossier.ready.unmark') : t('documents.dossier.ready.mark')}
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
 /**
  * The writing by Claude (ADR 0022), on demand: the letter and the mail from the facts of the
@@ -207,6 +259,12 @@ export function DossierPage() {
                       }}
                     />
                     <CvPreview content={dossier.cv.content} />
+                    <DocumentVersions
+                      documentId={dossier.cv.documentId}
+                      current={dossier.cv.version.number}
+                      content={dossier.cv.content}
+                      onRestored={reload}
+                    />
                   </div>
                 </Card>
 
@@ -270,6 +328,12 @@ export function DossierPage() {
                     ) : (
                       <LetterPreview content={dossier.letter.content} />
                     )}
+                    <DocumentVersions
+                      documentId={dossier.letter.documentId}
+                      current={dossier.letter.version.number}
+                      content={dossier.letter.content}
+                      onRestored={reload}
+                    />
                   </div>
                 </Card>
 
@@ -310,6 +374,12 @@ export function DossierPage() {
                     ) : (
                       <MailPreview content={dossier.mail.content} name={signature} />
                     )}
+                    <DocumentVersions
+                      documentId={dossier.mail.documentId}
+                      current={dossier.mail.version.number}
+                      content={dossier.mail.content}
+                      onRestored={reload}
+                    />
                     {mailBlocked === 0 ? (
                       <div className="flex flex-wrap gap-3">
                         <CopyButton
@@ -321,6 +391,8 @@ export function DossierPage() {
                     ) : null}
                   </div>
                 </Card>
+
+                <ReadySection dossier={dossier} />
               </>
             );
           })()

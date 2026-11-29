@@ -134,6 +134,13 @@
       "when": 1795973537543,
       "tag": "0018_dossier_offer_language",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795974047599,
+      "tag": "0019_version_restored",
+      "breakpoints": true
     }
   ]
 }

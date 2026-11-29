@@ -254,6 +254,8 @@
     "dossier_needs_target_job": "Ajoutez d’abord un métier cible dans votre profil : le CV du dossier en part.",
     "document_blocked": "Ce document contient une phrase bloquée par le contrôle : il ne se télécharge pas tel quel.",
     "version_conflict": "Le document a changé entre-temps : la page est rechargée, recommencez votre correction.",
+    "dossier_blocked": "Une phrase reste bloquée par le contrôle : corrigez-la ou retirez-la avant de marquer le dossier prêt.",
+    "cv_too_long": "Le CV dépasse deux pages : masquez des éléments dans son CV maître avant de marquer le dossier prêt.",
     "already_decided": "Cette proposition a déjà été traitée.",
     "source_unknown": "Cette source n'existe pas sur ce serveur.",
     "source_commercial_mode": "En mode commercial, les sources réservées à l'usage personnel restent coupées.",
@@ -964,7 +966,8 @@
       "layout": "vos choix",
       "manual": "modifiée à la main",
       "template": "modèle sans IA",
-      "claude": "rédigée par Claude"
+      "claude": "rédigée par Claude",
+      "restored": "rétablie"
     },
     "dossiersTitle": "Dossiers de candidature",
     "dossiersIntro": "Un dossier par offre : CV adapté, lettre et mail. Préparez-le depuis la fiche d’une offre.",
@@ -1056,7 +1059,28 @@
         "removeLine": "Retirer « {{start}} »",
         "save": "Enregistrer",
         "cancel": "Annuler"
+      },
+      "ready": {
+        "title": "Statut du dossier",
+        "mark": "Marquer prêt",
+        "unmark": "Repasser en brouillon",
+        "draftHint": "Brouillon : relisez le CV, la lettre et le mail, puis marquez le dossier prêt. Il faut qu’aucune phrase ne soit bloquée et que le CV tienne en deux pages.",
+        "readyHint": "Prêt : vous avez relu le dossier. Toute modification le repasse en brouillon."
       }
+    },
+    "versions": {
+      "title_one": "{{count}} version",
+      "title_other": "{{count}} versions",
+      "current": "version courante",
+      "compare": "Comparer",
+      "compareLabel": "Comparer la version {{version}} avec la version courante",
+      "restore": "Rétablir",
+      "restoreLabel": "Rétablir la version {{version}}",
+      "same": "Aucune différence avec la version courante.",
+      "added": "Ajoutée depuis :",
+      "removed": "Retirée depuis :",
+      "changed": "Modifiée :",
+      "fromTo": "« {{before}} » devenu « {{after}} »"
     }
   }
 }

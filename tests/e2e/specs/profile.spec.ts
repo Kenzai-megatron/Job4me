@@ -189,6 +189,20 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   await expect(page.getByRole('region', { name: 'Lettre de motivation' })).toContainText(
     'Bonjour,',
   );
+  // Marked ready, then version 1 compared and brought back: the dossier goes back to draft.
+  const status = page.getByRole('region', { name: 'Statut du dossier' });
+  await status.getByRole('button', { name: 'Marquer prêt' }).click();
+  await expect(status.getByRole('button', { name: 'Repasser en brouillon' })).toBeVisible();
+  const letterCard = page.getByRole('region', { name: 'Lettre de motivation' });
+  await letterCard.getByText('2 versions').click();
+  await letterCard
+    .getByRole('button', { name: 'Comparer la version 1 avec la version courante' })
+    .click();
+  await expect(letterCard).toContainText('« Madame, Monsieur, » devenu « Bonjour, »');
+  await expectAccessible(page);
+  await letterCard.getByRole('button', { name: 'Rétablir la version 1' }).click();
+  await expect(letterCard.getByText('3 versions')).toBeVisible();
+  await expect(status.getByRole('button', { name: 'Marquer prêt' })).toBeVisible();
   // The writing by Claude, on demand: queued here; on the stack, without a key, it says so.
   const writing = page.getByRole('region', { name: 'Rédaction par Claude' });
   await writing.getByRole('button', { name: 'Rédiger avec Claude' }).click();

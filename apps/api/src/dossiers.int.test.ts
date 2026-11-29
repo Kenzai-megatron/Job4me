@@ -469,4 +469,115 @@ describe('dossiers', () => {
     expect(text).toMatch(/Schaerbeek, \d{1,2} [a-z]+ \d{4}/u);
     expect(text).not.toContain('Objet');
   });
+
+  it('is ready only without a blocked line, goes back to draft on any change, brings a version back', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-ready');
+    await profileOf(userId);
+    const offerId = await offerOf(browser, userId, null);
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    const letterId = dossier.letter.documentId;
+
+    const ready = await browser.post(`/api/dossiers/${dossier.id}/ready`, {});
+    expect(ready.statusCode).toBe(200);
+    expect(ready.json<Dossier>().status).toBe('ready');
+    // A correction takes it back to draft.
+    await browser.send('PUT', `/api/documents/${letterId}/lines`, {
+      version: 1,
+      key: 'greeting',
+      text: 'Bonjour,',
+    });
+    expect((await browser.get(`/api/dossiers/${dossier.id}`)).json<Dossier>().status).toBe('draft');
+
+    // A version with a blocked line: never ready.
+    const blocked = {
+      ...dossier.letter.content,
+      paragraphs: [
+        ...dossier.letter.content.paragraphs,
+        {
+          key: 'body1',
+          lines: [
+            {
+              key: 'line:1-1',
+              text: 'J’ai mené un audit sous SAP.',
+              sources: [],
+              origin: 'claude',
+              check: { status: 'blocked', reason: 'name', detail: 'SAP' },
+            },
+          ],
+        },
+      ],
+    };
+    await withUser(ctx.deps.db, userId, (tx) =>
+      appendDocumentVersion(tx, userId, letterId, blocked, 'claude'),
+    );
+    const refused = await browser.post(`/api/dossiers/${dossier.id}/ready`, {});
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'dossier_blocked' });
+
+    // Version 2 (the corrected one) brought back: a new version, origin « restored ».
+    const restored = await browser.post(`/api/documents/${letterId}/restore`, {
+      version: 3,
+      from: 2,
+    });
+    expect(restored.statusCode).toBe(200);
+    const version = restored.json<DocumentVersion>();
+    expect(version).toMatchObject({ number: 4, origin: 'restored' });
+    const second = (
+      await browser.get(`/api/documents/${letterId}/versions/2`)
+    ).json<DocumentVersion>();
+    expect(version.content).toEqual(second.content);
+    expect((await browser.post(`/api/dossiers/${dossier.id}/ready`, {})).statusCode).toBe(200);
+    const draft = await browser.post(`/api/dossiers/${dossier.id}/draft`, {});
+    expect(draft.json<Dossier>().status).toBe('draft');
+
+    // On an older version, or for a master CV: refused.
+    expect(
+      (await browser.post(`/api/documents/${letterId}/restore`, { version: 3, from: 1 }))
+        .statusCode,
+    ).toBe(409);
+    const jobs = await withUser(ctx.deps.db, userId, (tx) =>
+      tx.select().from(schema.targetJobs).where(eq(schema.targetJobs.userId, userId)),
+    );
+    const master = (
+      await browser.post('/api/master-cvs', { targetJobId: jobs[0]!.id })
+    ).json<MasterCv>();
+    expect(
+      (await browser.post(`/api/documents/${master.documentId}/restore`, { version: 1, from: 1 }))
+        .statusCode,
+    ).toBe(404);
+  });
+
+  it('is never ready with a CV of more than two pages', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-long');
+    const { jobs } = await profileOf(userId);
+    await withUser(ctx.deps.db, userId, async (tx) => {
+      const experiences = await tx
+        .insert(schema.experiences)
+        .values(
+          [1, 2, 3].map((n) => ({
+            userId,
+            title: `Poste ${n}`,
+            employer: `Employeur ${n}`,
+            startMonth: `201${n}-01`,
+            endMonth: `201${n}-12`,
+          })),
+        )
+        .returning();
+      await tx.insert(schema.facts).values(
+        experiences.flatMap((experience) =>
+          Array.from({ length: 25 }, (_, n) => ({
+            userId,
+            experienceId: experience.id,
+            text: `Réalisation ${n + 1} : un travail décrit en détail, sur assez de mots pour occuper toute une ligne du CV, et même davantage.`,
+          })),
+        ),
+      );
+    });
+    expect(jobs).toHaveLength(2);
+    const offerId = await offerOf(browser, userId, null);
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    const refused = await browser.post(`/api/dossiers/${dossier.id}/ready`, {});
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'cv_too_long' });
+  });
 });

@@ -5,6 +5,7 @@ import {
   documentContentSchema,
   type DocumentLine,
   documentLineEditSchema,
+  documentRestoreSchema,
   documentExportQuerySchema,
   documentVersionParamsSchema,
   documentVersionSchema,
@@ -528,6 +529,66 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             metadata: { removed: text === null },
           });
           const saved = await versionOf(tx, userId, document.id, number ?? 0);
+          if (!saved) throw new HttpError(404, 'not_found');
+          return documentVersionSchema.parse({
+            documentId: document.id,
+            number: saved.number,
+            origin: saved.origin,
+            createdAt: saved.createdAt.toISOString(),
+            content: saved.content,
+          });
+        });
+      },
+    );
+
+    // An earlier version of a dossier's document brought back (phase 4 plan, section 7): a new
+    // version with its content, origin « rétablie ». A master CV is rebuilt from its choices.
+    app.post(
+      '/api/documents/:id/restore',
+      {
+        schema: {
+          params: profileIdParamsSchema,
+          body: documentRestoreSchema,
+          response: { 200: documentVersionSchema },
+        },
+      },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const { version, from } = request.body;
+        return withUser(deps.db, userId, async (tx) => {
+          const [document] = await tx
+            .select()
+            .from(schema.documents)
+            .where(
+              and(eq(schema.documents.id, request.params.id), eq(schema.documents.userId, userId)),
+            )
+            .for('update');
+          if (!document?.dossierId) throw new HttpError(404, 'not_found');
+          if (document.currentVersion !== version) throw new HttpError(409, 'version_conflict');
+          const source = await versionOf(tx, userId, document.id, from);
+          if (!source) throw new HttpError(404, 'not_found');
+          let number = document.currentVersion;
+          if (from !== version) {
+            number =
+              (await appendDocumentVersion(
+                tx,
+                userId,
+                document.id,
+                documentContentSchema.parse(source.content),
+                'restored',
+              )) ?? number;
+            await recordAudit(tx, {
+              actorType: 'user',
+              actorUserId: userId,
+              action: 'document.version_restored',
+              outcome: 'success',
+              targetType: 'document',
+              targetId: document.id,
+              requestId: request.id,
+              metadata: { from },
+            });
+          }
+          const saved = await versionOf(tx, userId, document.id, number);
           if (!saved) throw new HttpError(404, 'not_found');
           return documentVersionSchema.parse({
             documentId: document.id,

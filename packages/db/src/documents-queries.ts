@@ -94,8 +94,8 @@ export async function loadPractical(tx: Transaction, userId: string) {
 
 /**
  * Adds a version to a document, already validated by the caller: the document's row is locked,
- * so that two writers never take the same number. Returns the new number, or null when the
- * document is not the account's.
+ * so that two writers never take the same number; the dossier it belongs to, if any, goes back
+ * to draft. Returns the new number, or null when the document is not the account's.
  */
 export async function appendDocumentVersion(
   tx: Transaction,
@@ -105,7 +105,7 @@ export async function appendDocumentVersion(
   origin: string,
 ): Promise<number | null> {
   const [document] = await tx
-    .select({ id: schema.documents.id })
+    .select({ id: schema.documents.id, dossierId: schema.documents.dossierId })
     .from(schema.documents)
     .where(and(eq(schema.documents.id, documentId), eq(schema.documents.userId, userId)))
     .for('update');
@@ -127,5 +127,12 @@ export async function appendDocumentVersion(
     .update(schema.documents)
     .set({ currentVersion: number, updatedAt: new Date() })
     .where(eq(schema.documents.id, documentId));
+  // A dossier marked ready goes back to draft when one of its documents changes.
+  if (document.dossierId) {
+    await tx
+      .update(schema.dossiers)
+      .set({ status: 'draft', updatedAt: new Date() })
+      .where(and(eq(schema.dossiers.id, document.dossierId), eq(schema.dossiers.userId, userId)));
+  }
   return number;
 }
