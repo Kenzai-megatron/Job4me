@@ -119,7 +119,7 @@ export const documentVersions = pgTable(
     check('document_version_number_check', sql`${t.number} >= 1`),
     check(
       'document_version_origin_check',
-      sql`${t.origin} in ('profile', 'layout', 'manual', 'template', 'claude')`,
+      sql`${t.origin} in ('profile', 'layout', 'manual', 'template', 'claude', 'restored')`,
     ),
     ownerPolicy('document_version'),
   ],

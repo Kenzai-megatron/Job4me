@@ -141,7 +141,15 @@ export const documentContentSchema = z.discriminatedUnion('kind', [
 export type DocumentContent = z.infer<typeof documentContentSchema>;
 
 /** Why a version was made: built from the profile, Mehdi's choices, a hand edit, Claude… */
-export const versionOrigins = ['profile', 'layout', 'manual', 'template', 'claude'] as const;
+export const versionOrigins = [
+  'profile',
+  'layout',
+  'manual',
+  'template',
+  'claude',
+  // An earlier version brought back by Mehdi (phase 4 plan, section 7).
+  'restored',
+] as const;
 export type VersionOrigin = (typeof versionOrigins)[number];
 
 export const documentVersionSummarySchema = z.object({
@@ -299,6 +307,12 @@ export const documentLineEditSchema = z.object({
   text: z.string().trim().min(1).max(1200).nullable(),
 });
 export type DocumentLineEdit = z.infer<typeof documentLineEditSchema>;
+
+/** An earlier version brought back, on the version it was read from. */
+export const documentRestoreSchema = z.object({
+  version: z.number().int().min(1),
+  from: z.number().int().min(1),
+});
 
 /** « Rédiger avec Claude »: in the language of the announcement, unless Mehdi chooses another. */
 export const dossierWriteSchema = z.object({ language: z.enum(documentLanguages).optional() });

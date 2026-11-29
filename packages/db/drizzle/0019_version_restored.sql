@@ -1,0 +1,2 @@
+ALTER TABLE "document_version" DROP CONSTRAINT "document_version_origin_check";--> statement-breakpoint
+ALTER TABLE "document_version" ADD CONSTRAINT "document_version_origin_check" CHECK ("document_version"."origin" in ('profile', 'layout', 'manual', 'template', 'claude', 'restored'));

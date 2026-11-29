@@ -159,3 +159,8 @@ export async function renderCvPdf(content: CvContent, header: DocumentHeader): P
   registerFonts();
   return renderToBuffer(cvDocument(content, header) as Parameters<typeof renderToBuffer>[0]);
 }
+
+/** The pages of a PDF we rendered: its page objects (react-pdf writes them uncompressed). */
+export function countPages(bytes: Buffer): number {
+  return (bytes.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
+}

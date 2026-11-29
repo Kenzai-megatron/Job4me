@@ -35,7 +35,16 @@ import {
   withUser,
 } from '@job4me/db';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { brusselsDate, cvProfileOf, masterCvRow, practicalOf, versionOf } from './store';
+import { headerOf } from './render/header';
+import { countPages, renderCvPdf } from './render/pdf';
+import {
+  brusselsDate,
+  cvProfileOf,
+  identityOf,
+  masterCvRow,
+  practicalOf,
+  versionOf,
+} from './store';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
@@ -306,6 +315,77 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           await queue.send(QUEUES.dossierWrite, { userId, dossierId: dossier.id, language });
         }
         return dossier;
+      },
+    );
+
+    // « Marquer prêt » (phase 4 plan, section 6): never while a line stays blocked, nor with a CV
+    // of more than two pages. Any new version takes the dossier back to draft.
+    app.post(
+      '/api/dossiers/:id/ready',
+      { schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        return withUser(deps.db, userId, async (tx) => {
+          const row = await dossierRow(tx, userId, request.params.id);
+          if (!row) throw new HttpError(404, 'not_found');
+          const dossier = await loadDossier(tx, userId, row);
+          const cv = dossier.cv.content;
+          const lines = [
+            cv.title,
+            ...(cv.summary ? [cv.summary] : []),
+            ...cv.sections.flatMap((section) =>
+              section.entries.flatMap((entry) => [entry.heading, ...entry.lines]),
+            ),
+            dossier.letter.content.subject,
+            ...(dossier.letter.content.recipient ? [dossier.letter.content.recipient] : []),
+            ...dossier.letter.content.paragraphs.flatMap((paragraph) => paragraph.lines),
+            dossier.mail.content.subject,
+            ...dossier.mail.content.lines,
+          ];
+          if (lines.some((line) => line.check?.status === 'blocked')) {
+            throw new HttpError(409, 'dossier_blocked');
+          }
+          const identity = await identityOf(tx, deps, userId);
+          const pdf = await renderCvPdf(
+            cv,
+            headerOf(identity, { licences: cv.header.licences, language: cv.language }),
+          );
+          if (countPages(pdf) > 2) throw new HttpError(409, 'cv_too_long');
+          const [updated] = await tx
+            .update(schema.dossiers)
+            .set({ status: 'ready', updatedAt: new Date() })
+            .where(and(eq(schema.dossiers.id, row.id), eq(schema.dossiers.userId, userId)))
+            .returning();
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'dossier.ready',
+            outcome: 'success',
+            targetType: 'dossier',
+            targetId: row.id,
+            requestId: request.id,
+            metadata: {},
+          });
+          return loadDossier(tx, userId, updated!);
+        });
+      },
+    );
+
+    app.post(
+      '/api/dossiers/:id/draft',
+      { schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        return withUser(deps.db, userId, async (tx) => {
+          const row = await dossierRow(tx, userId, request.params.id);
+          if (!row) throw new HttpError(404, 'not_found');
+          const [updated] = await tx
+            .update(schema.dossiers)
+            .set({ status: 'draft', updatedAt: new Date() })
+            .where(and(eq(schema.dossiers.id, row.id), eq(schema.dossiers.userId, userId)))
+            .returning();
+          return loadDossier(tx, userId, updated!);
+        });
       },
     );
 
