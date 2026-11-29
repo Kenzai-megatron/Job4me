@@ -141,6 +141,13 @@
       "when": 1795974047599,
       "tag": "0019_version_restored",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795994480630,
+      "tag": "0020_applications",
+      "breakpoints": true
     }
   ]
 }

@@ -33,6 +33,8 @@ describe('migrations', () => {
     );
     expect(rows.map((row) => row.tablename)).toEqual([
       'ai_call',
+      'application',
+      'application_event',
       'audit_log',
       'auth_challenge',
       'auth_throttle',
@@ -111,6 +113,8 @@ describe('migrations', () => {
       'dossier',
       'document',
       'document_version',
+      'application',
+      'application_event',
     ]) {
       expect(guarded).toContain(table);
     }

@@ -1,0 +1,91 @@
+import { z } from 'zod';
+
+// The applications (phase 5 plan, sections 3 and 6; ADR 0025): one per offer, from its dossier,
+// its statuses those of the specification (section 7), each change kept in its history.
+
+/** The statuses of an application, in the order of its life. */
+export const applicationStatuses = [
+  'to_review',
+  'ready',
+  'awaiting_approval',
+  'scheduled',
+  'sending',
+  'to_verify',
+  'sent',
+  'followed_up',
+  'replied',
+  'interview',
+  'rejected',
+  'offer',
+  'archived',
+] as const;
+export type ApplicationStatus = (typeof applicationStatuses)[number];
+
+/** By mail from Mehdi's mailbox (lot 3), or through a site where Mehdi applies by hand. */
+export const applicationChannels = ['mail', 'site'] as const;
+export type ApplicationChannel = (typeof applicationChannels)[number];
+
+/** Who made a change: Mehdi, a rule, or the sending service. */
+export const applicationActors = ['user', 'rule', 'service'] as const;
+
+/**
+ * The changes Mehdi makes by hand: a site application marked sent, then what came of it. The
+ * sending statuses (approval, scheduled, sending) belong to the send service (lot 3).
+ */
+export const manualTransitions: Readonly<Record<ApplicationStatus, readonly ApplicationStatus[]>> =
+  {
+    to_review: ['ready', 'archived'],
+    ready: ['sent', 'archived'],
+    awaiting_approval: ['archived'],
+    scheduled: [],
+    sending: [],
+    to_verify: ['sent', 'ready'],
+    sent: ['followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived'],
+    followed_up: ['replied', 'interview', 'rejected', 'offer', 'archived'],
+    replied: ['interview', 'rejected', 'offer', 'archived'],
+    interview: ['rejected', 'offer', 'archived'],
+    rejected: ['archived'],
+    offer: ['archived'],
+    archived: [],
+  };
+
+export const applicationEventSchema = z.object({
+  fromStatus: z.enum(applicationStatuses).nullable(),
+  toStatus: z.enum(applicationStatuses),
+  actor: z.enum(applicationActors),
+  note: z.string().nullable(),
+  at: z.string(),
+});
+export type ApplicationEvent = z.infer<typeof applicationEventSchema>;
+
+export const applicationSummarySchema = z.object({
+  id: z.uuid(),
+  offerId: z.uuid().nullable(),
+  dossierId: z.uuid().nullable(),
+  offerTitle: z.string(),
+  offerCompany: z.string().nullable(),
+  channel: z.enum(applicationChannels),
+  status: z.enum(applicationStatuses),
+  /** The announcement's link, to apply on its site (kept when the offer is purged). */
+  applyUrl: z.string().nullable(),
+  sentAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type ApplicationSummary = z.infer<typeof applicationSummarySchema>;
+
+export const applicationListSchema = z.object({ applications: z.array(applicationSummarySchema) });
+export type ApplicationList = z.infer<typeof applicationListSchema>;
+
+export const applicationSchema = applicationSummarySchema.extend({
+  events: z.array(applicationEventSchema),
+  /** The statuses Mehdi may move it to by hand. */
+  next: z.array(z.enum(applicationStatuses)),
+});
+export type Application = z.infer<typeof applicationSchema>;
+
+/** A change of status by hand, with an optional note (« entretien le 3 décembre »). */
+export const applicationStatusChangeSchema = z.object({
+  status: z.enum(applicationStatuses),
+  note: z.string().trim().max(500).nullable().default(null),
+});

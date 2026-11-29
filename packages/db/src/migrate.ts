@@ -104,9 +104,12 @@ async function applyGrants(client: pg.Client): Promise<void> {
       await client.query(`REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON "${table}" FROM ${role}`);
     }
   }
-  // A version of a document is written once (ADR 0020): its document going takes it along.
-  if (await exists('document_version')) {
-    await client.query(`REVOKE UPDATE, DELETE, TRUNCATE ON "document_version" FROM ${role}`);
+  // A version of a document is written once (ADR 0020), and so is a change of an application's
+  // status (ADR 0025): the document or the application going takes them along.
+  for (const table of ['document_version', 'application_event']) {
+    if (await exists(table)) {
+      await client.query(`REVOKE UPDATE, DELETE, TRUNCATE ON "${table}" FROM ${role}`);
+    }
   }
 }
 
