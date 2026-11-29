@@ -247,20 +247,8 @@ export async function writeDossier(deps: DossierWriteDeps, job: DossierWriteJob)
     const blockedCount = lines.filter((line) => line.check?.status === 'blocked').length;
 
     await withUser(deps.db, userId, async (tx) => {
-      await appendDocumentVersion(
-        tx,
-        userId,
-        context.letter.documentId,
-        letter as Record<string, unknown>,
-        'claude',
-      );
-      await appendDocumentVersion(
-        tx,
-        userId,
-        context.mail.documentId,
-        mail as Record<string, unknown>,
-        'claude',
-      );
+      await appendDocumentVersion(tx, userId, context.letter.documentId, letter, 'claude');
+      await appendDocumentVersion(tx, userId, context.mail.documentId, mail, 'claude');
       await tx
         .update(dossiers)
         .set({

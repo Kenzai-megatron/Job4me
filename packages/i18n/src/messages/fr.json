@@ -252,6 +252,7 @@
     "file_macros": "Les documents Word à macros ne sont pas acceptés : enregistrez-le en .docx.",
     "keywords_need_target_job": "Ajoutez d'abord au moins un métier visé.",
     "dossier_needs_target_job": "Ajoutez d’abord un métier cible dans votre profil : le CV du dossier en part.",
+    "document_blocked": "Ce document contient une phrase bloquée par le contrôle : il ne se télécharge pas tel quel.",
     "already_decided": "Cette proposition a déjà été traitée.",
     "source_unknown": "Cette source n'existe pas sur ce serveur.",
     "source_commercial_mode": "En mode commercial, les sources réservées à l'usage personnel restent coupées.",
@@ -568,7 +569,9 @@
       "keywords": "Proposition de mots-clés",
       "scoring_quick": "Notation rapide des offres",
       "scoring_detailed": "Analyse détaillée des offres",
-      "scoring_benchmark": "Mesure du jeu de référence"
+      "scoring_benchmark": "Mesure du jeu de référence",
+      "document_writing": "Rédaction des documents",
+      "document_check": "Contrôle des documents"
     },
     "statuses": {
       "succeeded": "réussi",
@@ -999,7 +1002,39 @@
         "cvPdf": "CV en PDF",
         "cvDocx": "CV en DOCX",
         "letterPdf": "Lettre en PDF",
-        "letterDocx": "Lettre en DOCX"
+        "letterDocx": "Lettre en DOCX",
+        "templatePdf": "Version sans IA en PDF",
+        "templateDocx": "Version sans IA en DOCX"
+      },
+      "writing": {
+        "title": "Rédaction par Claude",
+        "intro": "Claude rédige la lettre et le mail à partir de vos faits, sans vos coordonnées ; chaque phrase est ensuite contrôlée, et celle qui dit plus que vos faits est bloquée. Quelques centimes, dans vos plafonds.",
+        "action": "Rédiger avec Claude",
+        "again": "Rédiger à nouveau",
+        "running": "Rédaction en cours…",
+        "done": "Lettre et mail rédigés par Claude, chaque phrase contrôlée.",
+        "failed": {
+          "ai_disabled": "L’IA n’est pas configurée sur ce serveur : la lettre et le mail sans IA restent disponibles.",
+          "ai_cap_reached": "Le plafond de dépense de l’IA est atteint (Paramètres > IA) : la lettre et le mail sans IA restent disponibles.",
+          "ai_refused": "Claude a refusé cette rédaction : la lettre et le mail sans IA restent disponibles.",
+          "ai_invalid_output": "La réponse de Claude n’était pas exploitable : réessayez plus tard.",
+          "ai_failed": "La rédaction a échoué : réessayez plus tard."
+        }
+      },
+      "blocked": {
+        "label": "Bloquée : {{reason}}",
+        "letter_one": "{{count}} phrase est bloquée par le contrôle : la lettre de Claude ne se télécharge pas tant qu’elle le reste. Relancez la rédaction, ou téléchargez la version sans IA.",
+        "letter_other": "{{count}} phrases sont bloquées par le contrôle : la lettre de Claude ne se télécharge pas tant qu’elles le restent. Relancez la rédaction, ou téléchargez la version sans IA.",
+        "mail_one": "{{count}} phrase est bloquée par le contrôle : le mail ne se copie pas tant qu’elle le reste. Relancez la rédaction.",
+        "mail_other": "{{count}} phrases sont bloquées par le contrôle : le mail ne se copie pas tant qu’elles le restent. Relancez la rédaction.",
+        "reasons": {
+          "no_source": "elle ne cite aucun fait de votre profil.",
+          "unknown_source": "elle cite un fait qui n’existe pas ({{detail}}).",
+          "number": "le chiffre « {{detail}} » ne figure pas dans ses faits.",
+          "name": "« {{detail}} » ne figure ni dans ses faits ni dans l’annonce.",
+          "review": "le contrôle juge qu’elle ajoute quelque chose : {{detail}}.",
+          "notReviewed": "le contrôle n’a pas pu se faire ; elle reste bloquée par prudence."
+        }
       }
     }
   }

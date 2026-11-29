@@ -27,3 +27,17 @@ Statut : acceptée le 24/11/2026 (plan de la phase 4, décision D2).
 
 - Les documents sans IA ne passent pas par le contrôle : chaque ligne y est un fait du profil cité tel quel (origine « profil ») ou une phrase du modèle qui l'enchâsse avec sa source (origine « modèle »).
 - Les formules de la lettre et du mail (salutation, remerciement, formule de politesse, annonce des pièces jointes) sont les seules lignes sans source : elles ne disent rien du candidat, elles sont écrites par le modèle et ne le seront jamais par l'IA. Le contrôle du lot 4 les reconnaîtra à leur origine.
+
+## Mise en œuvre (lot 4a de la phase 4, 29/11/2026)
+
+- **Contrôle déterministe** de chaque phrase de Claude :
+  - au moins un fait cité, sinon la raison est « aucune source » ;
+  - chaque fait cité existe, sinon « fait inconnu » ;
+  - chaque nombre de la phrase figure dans ses faits (« 3 000 » compte pour 3000 ; l'annonce compte aussi quand la phrase cite l'offre), sinon « chiffre » ;
+  - chaque mot écrit avec une majuscule, hors premier mot, figure dans ses faits ou dans l'annonce (intitulé, employeur, lieu, texte), sinon « nom ».
+- **Contrôle par Claude Haiku 5.5** des phrases qui passent : une réponse par phrase, ni plus ni moins (schéma vérifié), « dans le doute, non ». Une phrase jugée en trop est bloquée avec la raison donnée. Si le contrôle n'a pas pu se faire (IA coupée, plafond, échec), les phrases de Claude restent bloquées.
+- **Effet d'une phrase bloquée** : elle reste visible à l'écran, avec sa raison en toutes lettres. Le document qui la contient ne s'exporte pas (l'API répond « document bloqué »), et le mail ne se copie pas. La version sans IA reste téléchargeable. La modification à la main viendra au lot 4b ; le passage à « prêt », au lot 5.
+- **Tests** :
+  - unitaires : aucune source, fait inconnu, chiffre inventé, outil inventé, verdicts de Haiku, contrôle impossible ;
+  - intégration du worker, sur un transport simulé : un outil absent du profil et une qualité ajoutée sont bloqués, le contrôle en panne bloque tout, et l'identité n'est jamais envoyée ;
+  - API : l'export est refusé tant qu'une phrase est bloquée.

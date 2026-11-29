@@ -227,7 +227,7 @@ function normalized(text: string): string {
 
 /** The numbers of a text: « 3 000 » as 3000, « 5,5 » as 5.5. */
 function numbersOf(text: string): string[] {
-  const joined = text.replace(/(\d)[\s  ](?=\d{3}\b)/gu, '$1');
+  const joined = text.replace(/(\d)\s(?=\d{3}\b)/gu, '$1');
   return [...joined.matchAll(/\d+(?:[.,]\d+)?/gu)].map((match) => match[0].replace(',', '.'));
 }
 
