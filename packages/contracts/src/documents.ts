@@ -260,6 +260,8 @@ export const dossierSummarySchema = z.object({
   offerCompany: z.string().nullable(),
   status: z.enum(dossierStatuses),
   language: z.enum(documentLanguages),
+  /** The language the announcement is written in, the default one of the writing (D3). */
+  offerLanguage: z.enum(documentLanguages),
   writing: dossierWritingSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -297,6 +299,9 @@ export const documentLineEditSchema = z.object({
   text: z.string().trim().min(1).max(1200).nullable(),
 });
 export type DocumentLineEdit = z.infer<typeof documentLineEditSchema>;
+
+/** « Rédiger avec Claude »: in the language of the announcement, unless Mehdi chooses another. */
+export const dossierWriteSchema = z.object({ language: z.enum(documentLanguages).optional() });
 
 /** « Préparer le dossier »: from the master CV of the target job the offer matches, or another. */
 export const dossierCreateSchema = z.object({ masterCvId: z.uuid().optional() });

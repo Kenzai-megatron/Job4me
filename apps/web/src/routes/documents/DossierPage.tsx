@@ -1,6 +1,6 @@
-import type { Dossier } from '@job4me/contracts';
+import { type DocumentLanguage, documentLanguages, type Dossier } from '@job4me/contracts';
 import { formatDateTime } from '@job4me/i18n';
-import { Alert, Button, Card, Spinner } from '@job4me/ui';
+import { Alert, Button, Card, SelectField, Spinner } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -33,6 +33,8 @@ function WritingSection({ dossier }: { dossier: Dossier }) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The language of the announcement by default (decision D3); Mehdi may choose another.
+  const [language, setLanguage] = useState<DocumentLanguage>(dossier.offerLanguage);
   const writing = dossier.writing;
   const written = dossier.letter.version.origin === 'claude';
 
@@ -40,7 +42,7 @@ function WritingSection({ dossier }: { dossier: Dossier }) {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api.post<Dossier>(`/api/dossiers/${dossier.id}/write`, {});
+      const updated = await api.post<Dossier>(`/api/dossiers/${dossier.id}/write`, { language });
       queryClient.setQueryData(dossierQuery(dossier.id).queryKey, updated);
     } catch (caught) {
       setError(errorMessage(t, caught));
@@ -72,6 +74,23 @@ function WritingSection({ dossier }: { dossier: Dossier }) {
             {written && writing.status === 'idle' ? (
               <p className="text-sm">{t('documents.dossier.writing.done')}</p>
             ) : null}
+            {dossier.offerLanguage !== 'fr' ? (
+              <p className="text-sm">
+                {t('documents.dossier.writing.offerLanguage', {
+                  language: t(`documents.dossier.writing.languages.${dossier.offerLanguage}`),
+                })}
+              </p>
+            ) : null}
+            <SelectField
+              label={t('documents.dossier.writing.language')}
+              value={language}
+              onChange={(event) => setLanguage(event.target.value as DocumentLanguage)}
+              options={documentLanguages.map((code) => ({
+                value: code,
+                label: t(`documents.dossier.writing.languages.${code}`),
+              }))}
+              className="w-full max-w-xs"
+            />
             <Button className="self-start" loading={busy} onClick={() => void write()}>
               {written
                 ? t('documents.dossier.writing.again')

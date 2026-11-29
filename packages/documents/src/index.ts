@@ -1,3 +1,4 @@
+export { detectLanguage } from './language';
 export { labelsOf } from './labels';
 export {
   buildLetter,

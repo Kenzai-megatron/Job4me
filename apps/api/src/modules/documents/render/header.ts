@@ -29,16 +29,14 @@ export function headerOf(
   };
 }
 
-/** « Bruxelles, le 1er décembre 2026 », the day of the export in Brussels. */
-export function letterDate(commune: string | null, now: Date): string {
-  const date = new Intl.DateTimeFormat('fr-BE', {
+/** « Bruxelles, le 1er décembre 2026 », the day of the export in Brussels, in the letter's language. */
+export function letterDate(commune: string | null, now: Date, language: DocumentLanguage): string {
+  const formulas = labelsOf(language).formulas;
+  const date = new Intl.DateTimeFormat(formulas.locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'Europe/Brussels',
-  })
-    .format(now)
-    .replace(/^1 /u, '1er ');
-  const place = commune?.trim();
-  return place ? `${place}, le ${date}` : `Le ${date}`;
+  }).format(now);
+  return formulas.dateLine(commune?.trim() || null, date);
 }

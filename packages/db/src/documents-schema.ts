@@ -53,6 +53,8 @@ export const dossiers = pgTable(
     /** The master CV the adapted CV started from. */
     masterCvId: uuid('master_cv_id').references(() => masterCvs.id, { onDelete: 'set null' }),
     language: text('language').notNull().default('fr'),
+    /** The language the announcement is written in (decision D3). */
+    offerLanguage: text('offer_language').notNull().default('fr'),
     status: text('status').notNull().default('draft'),
     /** What moved up in the adapted CV because the offer asks for it: { facts, skills }. */
     relevance: jsonb('relevance').$type<{ facts: number; skills: number }>().notNull(),
@@ -66,6 +68,7 @@ export const dossiers = pgTable(
     uniqueIndex('dossier_offer_idx').on(t.offerId),
     index('dossier_user_idx').on(t.userId),
     check('dossier_language_check', sql`${t.language} in ('fr', 'nl', 'en')`),
+    check('dossier_offer_language_check', sql`${t.offerLanguage} in ('fr', 'nl', 'en')`),
     check('dossier_status_check', sql`${t.status} in ('draft', 'ready')`),
     check('dossier_offer_title_check', sql`char_length(${t.offerTitle}) between 1 and 300`),
     check(

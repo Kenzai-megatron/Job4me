@@ -302,7 +302,9 @@ describe('dossiers', () => {
     expect(asked.statusCode).toBe(200);
     expect(asked.json<Dossier>().writing.status).toBe('queued');
     const jobs = () => queued.filter((job) => job.name === 'dossier_write');
-    expect(jobs()).toEqual([{ name: 'dossier_write', data: { userId, dossierId: dossier.id } }]);
+    expect(jobs()).toEqual([
+      { name: 'dossier_write', data: { userId, dossierId: dossier.id, language: 'fr' } },
+    ]);
     // Asked again while pending: the same writing, no second call.
     expect((await browser.post(`/api/dossiers/${dossier.id}/write`, {})).statusCode).toBe(200);
     expect(jobs()).toHaveLength(1);
@@ -426,5 +428,45 @@ describe('dossiers', () => {
       (await bob.browser.send('PUT', path, { version: 4, key: 'greeting', text: 'Bonjour,' }))
         .statusCode,
     ).toBe(404);
+  });
+
+  it('detects the language of the announcement, writes in it unless asked, exports in it', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-language');
+    await browser.send('PUT', '/api/profile/identity', identity);
+    await profileOf(userId);
+    const added = await browser.post('/api/offers', {
+      title: 'Boekhouder',
+      company: 'Voorbeeld NV',
+      text: 'Voor onze klant zoeken wij een boekhouder met ervaring in de afsluitingen. Je werkt in een klein team.',
+    });
+    const { offer } = added.json<ManualOfferResponse>();
+    const dossier = (await browser.post(`/api/offers/${offer.id}/dossier`, {})).json<Dossier>();
+    // Without AI, the documents stay in French: only Claude translates the facts.
+    expect(dossier).toMatchObject({ language: 'fr', offerLanguage: 'nl' });
+    await browser.post(`/api/dossiers/${dossier.id}/write`, {});
+    expect(queued.at(-1)).toEqual({
+      name: 'dossier_write',
+      data: { userId, dossierId: dossier.id, language: 'nl' },
+    });
+
+    // A Dutch letter downloads with its subject label and its date in Dutch.
+    const dutch = {
+      ...dossier.letter.content,
+      language: 'nl',
+      subject: {
+        ...dossier.letter.content.subject,
+        text: 'Sollicitatie voor de functie ‘Boekhouder’',
+      },
+    };
+    await withUser(ctx.deps.db, userId, (tx) =>
+      appendDocumentVersion(tx, userId, dossier.letter.documentId, dutch, 'claude'),
+    );
+    const pdf = await browser.get(`/api/documents/${dossier.letter.documentId}/export?format=pdf`);
+    expect(pdf.statusCode).toBe(200);
+    const { document } = await extractImport('cv_pdf', pdf.rawPayload, limits);
+    const text = (document.kind === 'text' ? document.text : '').replace(/\s+/gu, ' ');
+    expect(text).toContain('Betreft: Sollicitatie voor de functie ‘Boekhouder’');
+    expect(text).toMatch(/Schaerbeek, \d{1,2} [a-z]+ \d{4}/u);
+    expect(text).not.toContain('Objet');
   });
 });

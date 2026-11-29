@@ -138,6 +138,7 @@ async function contextOf(deps: DossierWriteDeps, userId: string, dossierId: stri
 
 export async function writeDossier(deps: DossierWriteDeps, job: DossierWriteJob): Promise<void> {
   const { userId, dossierId } = job;
+  const language = job.language ?? 'fr';
   const dossiers = schema.dossiers;
   const [started] = await withUser(deps.db, userId, (tx) =>
     tx
@@ -183,17 +184,20 @@ export async function writeDossier(deps: DossierWriteDeps, job: DossierWriteJob)
       effort: settings.writing.effort,
       fallbacks: settings.writing.fallbacks,
       system: WRITING_PROMPT,
-      user: writingUserMessage(facts, context.offer, settings.writing.offerChars),
+      user: writingUserMessage(facts, context.offer, settings.writing.offerChars, language),
       schema: writingAnswerSchema,
     });
     if (!written.ok) {
       await fail(written.error);
       return;
     }
-    const documents = writtenDocuments(written.value, facts, context.offer, {
-      letter: context.letter.template,
-      mail: context.mail.template,
-    });
+    const documents = writtenDocuments(
+      written.value,
+      facts,
+      context.offer,
+      { letter: context.letter.template, mail: context.mail.template },
+      language,
+    );
 
     // Claude Haiku reviews the lines the deterministic check let through. The keys of the
     // letter's lines (line:1-1…) and of the mail's (line:0-1…) never meet: one map serves both.
@@ -256,6 +260,7 @@ export async function writeDossier(deps: DossierWriteDeps, job: DossierWriteJob)
           writingError: null,
           writingAt: new Date(),
           updatedAt: new Date(),
+          language,
         })
         .where(and(eq(dossiers.id, dossierId), eq(dossiers.userId, userId)));
       await recordAudit(tx, {
