@@ -322,7 +322,17 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
     // of more than two pages. Any new version takes the dossier back to draft.
     app.post(
       '/api/dossiers/:id/ready',
-      { schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } } },
+      {
+        // It renders the CV to count its pages, like an export: the same limit (security review
+        // of phase 4, finding 1).
+        config: {
+          rateLimit: {
+            max: deps.config.settings.documents.exportsPerMinute,
+            timeWindow: '1 minute',
+          },
+        },
+        schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } },
+      },
       async (request) => {
         const { userId } = requireSession(request);
         return withUser(deps.db, userId, async (tx) => {
@@ -384,6 +394,16 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             .set({ status: 'draft', updatedAt: new Date() })
             .where(and(eq(schema.dossiers.id, row.id), eq(schema.dossiers.userId, userId)))
             .returning();
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'dossier.draft',
+            outcome: 'success',
+            targetType: 'dossier',
+            targetId: row.id,
+            requestId: request.id,
+            metadata: {},
+          });
           return loadDossier(tx, userId, updated!);
         });
       },

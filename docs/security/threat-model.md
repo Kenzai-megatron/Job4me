@@ -80,6 +80,16 @@ Les tests cités tournent dans la CI : `unit`, `integration` (PostgreSQL 18), `e
 | 48 | Fichier GeoNames altéré | fichier dérivé versionné avec son empreinte, vérifiée par la migration ; régénérable par `pnpm geonames` ; localités en lecture seule pour l'application ; attribution | `migrate.int` : « refuse a file that does not match its fingerprint (threat 8) », « are loaded once from the versioned GeoNames file, read only for the application » ; `geonames` : « writes a file with its attribution, whose fingerprint follows its content » |
 | 49 | Notification qui en dirait trop, ou qui reviendrait sans cesse | le message ne porte que le nombre d'offres, jamais leur contenu ; chaque offre nommée une fois ; jamais une offre ajoutée à la main | `claude-scoring.int` : « tells the phone once of the fresh offers of 80 or more, never an offer added by hand » |
 | 50 | Texte d'offre très long qui ralentirait le worker (caviardage) | texte borné à 10 000 caractères avant caviardage ; caviardage calculé seulement quand Claude lit l'offre | `claude-context` : « reads a long unbroken text in bounded time, and only what a prompt may carry » |
+| 51 | Invention dans un document (une réalisation, un chiffre, un outil que Mehdi n'a pas) | chaque phrase de Claude cite ses faits par identifiants ; contrôle déterministe (source, faits connus, chiffres, noms) puis relecture par Claude Haiku ; une phrase non relue reste bloquée ; export refusé et « prêt » impossible tant qu'une ligne est bloquée (ADR 0021) | `writing` : « the deterministic check » ; `dossier-write.int` : « adds a version of the letter and of the mail, every sentence checked, the doubtful ones blocked », « keeps Claude’s lines blocked when the review could not run » ; `dossiers.int` : « queues the writing by Claude once, and never exports a line the check blocks », « is ready only without a blocked line… » |
+| 52 | Consignes glissées dans une annonce, lue par Claude pour rédiger | consignes en tête ; annonce entre balises, chevrons neutralisés, sans e-mail, téléphone ni lien, coupée à 2 000 caractères ; aucun outil ; sortie au schéma ; le contrôle de la ligne 51 s'applique quoi que dise l'annonce | `writing` : « sends the announcement as data: no contact, no link, no tag of its own » |
+| 53 | Identité ou coordonnées envoyées à Anthropic par la rédaction | identité jamais lue pour l'IA (chiffrée à part) ; faits sous identifiants ; coordonnées insérées par le gabarit à l'export seulement ; ce que le CV maître masque n'est pas envoyé | `dossier-write.int` : l'identité n'apparaît dans aucune requête ; `writing` : « leaves out what the master CV hides » ; `dossiers.int` : aucune coordonnée dans les documents d'un dossier |
+| 54 | Texte caché pour tromper un logiciel de recrutement | gabarits sans texte invisible ni minuscule ; aucune donnée hors du JSON de la version | `documents.int` et `dossiers.int` : texte extrait du PDF dans l'ordre, aucune police sous 9 points |
+| 55 | Dossier, version ou export d'un autre compte | `user_id` et RLS sur `master_cv`, `dossier`, `document` et `document_version` ; chaque route vérifie le compte ; versions jamais réécrites (droits retirés) | `dossiers.int` : « keeps each dossier to its account », correction, rédaction et retour à une version refusés à un autre compte ; `migrate.int` : RLS des tables |
+| 56 | Dérive des coûts de la rédaction | rédaction et traduction sur demande seulement ; plafonds de l'ADR 0009 avant chaque appel ; une rédaction à la fois par dossier ; demandes par heure dans la configuration ; file sans nouvel essai | `dossier-write.int` : « never writes a dossier whose writing was not asked for », « tells why when Claude could not write, and changes no document » ; `dossiers.int` : rédaction mise en file une seule fois |
+| 57 | Saturation par le rendu (export, « prêt ») | longueurs bornées dans le JSON ; exports et « prêt » limités par minute (configuration) ; rendu de notre seul JSON | `documents.int` : format inconnu refusé ; `dossiers.int` : CV de plus de deux pages refusé |
+| 58 | Dépendance de rendu compromise (`@react-pdf/renderer`, `docx`) | versions épinglées, publiées depuis au moins 7 jours ; polices épinglées avec leur empreinte ; jamais de fichier venu d'ailleurs à rendre | CI `security` : audit des dépendances, SBOM |
+| 59 | Traduction qui change le sens d'une ligne du CV | une traduction par identifiant (schéma vérifié) ; mêmes chiffres dans les deux sens, aucun nom absent de l'original ; relecture par Claude Haiku ; ligne bloquée sinon ; une date dont les chiffres changent garde son original | `translation` : « blocks a translation that changes a number or adds a name » ; `dossier-write.int` : « writes in Dutch and translates the CV line by line, a changed number blocked » |
+| 60 | Correction de Mehdi perdue ou écrasée | chaque correction crée une version ; une correction sur une version qui n'est plus la courante est refusée ; retour à une version possible | `dossiers.int` : « corrects a line by hand… » (version périmée refusée), « …brings a version back » |
 
 ## Risques acceptés pour la phase 0
 
@@ -114,6 +124,15 @@ Détail et raisons dans la [revue de sécurité de la phase 3](review-phase-3.md
 - **Une annonce piégée peut gonfler sa propre note** : le lot suspect ne détecte qu'une manipulation de tout un lot. Aucun envoi en phase 3 ; la phase 5 ne devra jamais envoyer sur la seule foi d'un score de Claude.
 - **Plafonds de l'IA non atomiques** (risque de la phase 1, étendu) : la notation, les mots-clés et la structuration d'un CV peuvent passer le contrôle en même temps ; l'écart reste borné au pire cas de quelques appels.
 - **Notes de Mehdi dans l'étalon** (accepté par Mehdi le 24/11/2026) : quand Claude note, jusqu'à cinq offres notées partent avec leur note et son mot d'explication.
+
+## Risques acceptés pour la phase 4
+
+Détail et raisons dans la [revue de sécurité de la phase 4](review-phase-4.md).
+
+- **Contrôle anti-invention imparfait** : un nombre écrit en lettres ou un outil écrit en minuscules échappe au contrôle déterministe ; la relecture par Claude Haiku et la relecture de Mehdi avant « prêt » le rattrapent. Aucun envoi en phase 4.
+- **Phrases corrigées à la main jamais contrôlées** : ce sont les mots de Mehdi (ADR 0021).
+- **Motivations envoyées à Anthropic** quand Claude rédige : texte de Mehdi, sans identité (ADR 0022).
+- **Plafonds de l'IA non atomiques** (risque de la phase 1, étendu à la rédaction) : écart borné au pire cas de quelques appels.
 
 ## Phase 2 (collecte), en cours
 
