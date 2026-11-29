@@ -9,6 +9,7 @@ import { api } from '../../api/client';
 import { dossierQuery } from '../../api/documents';
 import { identityQuery } from '../../api/profile';
 import { errorMessage } from '../../components/errors';
+import { LineEditor } from './LineEditor';
 import {
   blockedLines,
   CopyButton,
@@ -100,6 +101,10 @@ export function DossierPage() {
   // The name signs the copied mail: read in Mehdi's own browser, never sent to the AI.
   const identity = useQuery(identityQuery);
   const dossier = query.data;
+  const queryClient = useQueryClient();
+  // One document corrected at a time, its lines in place of its preview.
+  const [correcting, setCorrecting] = useState<'letter' | 'mail' | null>(null);
+  const reload = () => queryClient.invalidateQueries({ queryKey: dossierQuery(id).queryKey });
 
   return (
     <div className="flex flex-col gap-6">
@@ -218,7 +223,34 @@ export function DossierPage() {
                       }
                     />
                     <p className="text-sm text-muted">{t('documents.downloadHint')}</p>
-                    <LetterPreview content={dossier.letter.content} />
+                    <Button
+                      variant="secondary"
+                      className="self-start"
+                      onClick={() => setCorrecting(correcting === 'letter' ? null : 'letter')}
+                    >
+                      {correcting === 'letter'
+                        ? t('documents.dossier.edit.close')
+                        : t('documents.dossier.edit.letter')}
+                    </Button>
+                    {correcting === 'letter' ? (
+                      <LineEditor
+                        documentId={dossier.letter.documentId}
+                        version={dossier.letter.version.number}
+                        lines={[
+                          dossier.letter.content.subject,
+                          ...(dossier.letter.content.recipient
+                            ? [dossier.letter.content.recipient]
+                            : []),
+                          ...dossier.letter.content.paragraphs.flatMap(
+                            (paragraph) => paragraph.lines,
+                          ),
+                        ]}
+                        fixed={[dossier.letter.content.subject.key]}
+                        onSaved={reload}
+                      />
+                    ) : (
+                      <LetterPreview content={dossier.letter.content} />
+                    )}
                   </div>
                 </Card>
 
@@ -239,7 +271,26 @@ export function DossierPage() {
                         {t('documents.dossier.blocked.mail', { count: mailBlocked })}
                       </Alert>
                     ) : null}
-                    <MailPreview content={dossier.mail.content} name={signature} />
+                    <Button
+                      variant="secondary"
+                      className="self-start"
+                      onClick={() => setCorrecting(correcting === 'mail' ? null : 'mail')}
+                    >
+                      {correcting === 'mail'
+                        ? t('documents.dossier.edit.close')
+                        : t('documents.dossier.edit.mail')}
+                    </Button>
+                    {correcting === 'mail' ? (
+                      <LineEditor
+                        documentId={dossier.mail.documentId}
+                        version={dossier.mail.version.number}
+                        lines={[dossier.mail.content.subject, ...dossier.mail.content.lines]}
+                        fixed={[dossier.mail.content.subject.key]}
+                        onSaved={reload}
+                      />
+                    ) : (
+                      <MailPreview content={dossier.mail.content} name={signature} />
+                    )}
                     {mailBlocked === 0 ? (
                       <div className="flex flex-wrap gap-3">
                         <CopyButton

@@ -31,6 +31,7 @@ export const errorCodes = [
   'keywords_need_target_job',
   'dossier_needs_target_job',
   'document_blocked',
+  'version_conflict',
   'already_decided',
   'import_in_progress',
   'source_unknown',

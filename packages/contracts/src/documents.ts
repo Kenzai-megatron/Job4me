@@ -287,5 +287,16 @@ export const dossierSchema = dossierSummarySchema.extend({
 });
 export type Dossier = z.infer<typeof dossierSchema>;
 
+/**
+ * A line corrected by hand (ADR 0021): its new text, or null to take it out, on the version it
+ * was read from. Mehdi's own words: marked « à la main », never checked, never blocked.
+ */
+export const documentLineEditSchema = z.object({
+  version: z.number().int().min(1),
+  key,
+  text: z.string().trim().min(1).max(1200).nullable(),
+});
+export type DocumentLineEdit = z.infer<typeof documentLineEditSchema>;
+
 /** « Préparer le dossier »: from the master CV of the target job the offer matches, or another. */
 export const dossierCreateSchema = z.object({ masterCvId: z.uuid().optional() });

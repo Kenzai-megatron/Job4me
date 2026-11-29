@@ -41,3 +41,10 @@ Statut : acceptée le 24/11/2026 (plan de la phase 4, décision D2).
   - unitaires : aucune source, fait inconnu, chiffre inventé, outil inventé, verdicts de Haiku, contrôle impossible ;
   - intégration du worker, sur un transport simulé : un outil absent du profil et une qualité ajoutée sont bloqués, le contrôle en panne bloque tout, et l'identité n'est jamais envoyée ;
   - API : l'export est refusé tant qu'une phrase est bloquée.
+
+## Mise en œuvre (lot 4b de la phase 4, 29/11/2026) : correction à la main
+
+- **« Corriger la lettre » et « Corriger le mail »** sur la page du dossier : chaque phrase, avec sa raison quand elle est bloquée, se modifie ou se retire (`PUT /api/documents/:id/lines`). L'objet se modifie mais ne se retire pas. Le CV se corrige dans le profil, d'où il vient.
+- **Les mots de Mehdi** remplacent la phrase : elle garde ses sources pour la traçabilité, passe en origine « à la main » et n'est ni contrôlée ni bloquée. Une lettre dont la dernière phrase bloquée est corrigée ou retirée se télécharge de nouveau.
+- **Chaque correction crée une version.** Une correction faite sur une version qui n'est plus la courante est refusée (« version_conflict ») ; l'écran recharge le document.
+- **Tests** : intégration (phrase bloquée corrigée puis export accepté, version périmée refusée, phrase retirée avec son paragraphe, objet non retirable, CV non corrigeable ici, autre compte refusé) et bout en bout (salutation corrigée, accessibilité de l'éditeur).

@@ -1,7 +1,10 @@
 import {
   type CvContent,
   cvContentSchema,
+  type DocumentContent,
   documentContentSchema,
+  type DocumentLine,
+  documentLineEditSchema,
   documentExportQuerySchema,
   documentVersionParamsSchema,
   documentVersionSchema,
@@ -19,6 +22,7 @@ import {
 import { buildMasterCv, cvElements, EMPTY_LAYOUT } from '@job4me/documents';
 import {
   and,
+  appendDocumentVersion,
   asc,
   desc,
   eq,
@@ -429,6 +433,110 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           .header('content-disposition', disposition(name, format))
           .header('cache-control', 'no-store')
           .send(bytes);
+      },
+    );
+
+    // A line of a letter or a mail corrected by hand (ADR 0021): a new version where the line is
+    // Mehdi's own words, marked « à la main », never checked, never blocked. The CV comes from the
+    // profile: it is corrected there. A correction made on an older version is refused.
+    app.put(
+      '/api/documents/:id/lines',
+      {
+        schema: {
+          params: profileIdParamsSchema,
+          body: documentLineEditSchema,
+          response: { 200: documentVersionSchema },
+        },
+      },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const { version, key, text } = request.body;
+        return withUser(deps.db, userId, async (tx) => {
+          const [document] = await tx
+            .select()
+            .from(schema.documents)
+            .where(
+              and(eq(schema.documents.id, request.params.id), eq(schema.documents.userId, userId)),
+            )
+            .for('update');
+          if (!document) throw new HttpError(404, 'not_found');
+          if (document.currentVersion !== version) throw new HttpError(409, 'version_conflict');
+          const current = await versionOf(tx, userId, document.id, document.currentVersion);
+          if (!current) throw new HttpError(404, 'not_found');
+          const content = documentContentSchema.parse(current.content);
+          let hits = 0;
+          const corrected = (line: DocumentLine): DocumentLine => ({
+            ...line,
+            text: text ?? line.text,
+            origin: 'manual',
+            check: null,
+          });
+          const apply = (lines: readonly DocumentLine[]) =>
+            lines.flatMap((line) => {
+              if (line.key !== key) return [line];
+              hits += 1;
+              return text === null ? [] : [corrected(line)];
+            });
+          let next: DocumentContent;
+          let header: boolean;
+          if (content.kind === 'letter') {
+            const subject = content.subject.key === key;
+            const recipient = content.recipient?.key === key;
+            if (subject && text === null) throw new HttpError(400, 'validation_error');
+            header = subject || recipient;
+            next = {
+              ...content,
+              subject: subject ? corrected(content.subject) : content.subject,
+              recipient:
+                recipient && content.recipient
+                  ? text === null
+                    ? null
+                    : corrected(content.recipient)
+                  : content.recipient,
+              paragraphs: content.paragraphs
+                .map((paragraph) => ({ ...paragraph, lines: apply(paragraph.lines) }))
+                .filter((paragraph) => paragraph.lines.length > 0),
+            };
+          } else if (content.kind === 'mail') {
+            const subject = content.subject.key === key;
+            if (subject && text === null) throw new HttpError(400, 'validation_error');
+            header = subject;
+            next = {
+              ...content,
+              subject: subject ? corrected(content.subject) : content.subject,
+              lines: apply(content.lines),
+            };
+          } else {
+            throw new HttpError(404, 'not_found');
+          }
+          if (!header && hits === 0) throw new HttpError(404, 'not_found');
+          const number = await appendDocumentVersion(
+            tx,
+            userId,
+            document.id,
+            documentContentSchema.parse(next),
+            'manual',
+          );
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'document.line_corrected',
+            outcome: 'success',
+            targetType: 'document',
+            targetId: document.id,
+            requestId: request.id,
+            metadata: { removed: text === null },
+          });
+          const saved = await versionOf(tx, userId, document.id, number ?? 0);
+          if (!saved) throw new HttpError(404, 'not_found');
+          return documentVersionSchema.parse({
+            documentId: document.id,
+            number: saved.number,
+            origin: saved.origin,
+            createdAt: saved.createdAt.toISOString(),
+            content: saved.content,
+          });
+        });
       },
     );
 

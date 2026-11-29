@@ -1,4 +1,11 @@
-import type { Dossier, DossierList, ManualOfferResponse, MasterCv } from '@job4me/contracts';
+import type {
+  DocumentVersion,
+  Dossier,
+  DossierList,
+  LetterContent,
+  ManualOfferResponse,
+  MasterCv,
+} from '@job4me/contracts';
 import { and, appendDocumentVersion, eq, schema, withUser } from '@job4me/db';
 import { extractImport } from '@job4me/imports/extract';
 import { pdfTextItems } from '@job4me/imports/testing';
@@ -335,5 +342,89 @@ describe('dossiers', () => {
 
     const bob = await signedInBrowser(ctx, 'dossier-write-bob');
     expect((await bob.browser.post(`/api/dossiers/${dossier.id}/write`, {})).statusCode).toBe(404);
+  });
+
+  it('corrects a line by hand: a new version, the line Mehdi’s own, never blocked', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-edit');
+    await profileOf(userId);
+    const offerId = await offerOf(browser, userId, null);
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    const letterId = dossier.letter.documentId;
+    // A version written by Claude, one of its lines blocked (as the worker leaves it).
+    const written = {
+      ...dossier.letter.content,
+      paragraphs: [
+        ...dossier.letter.content.paragraphs,
+        {
+          key: 'body1',
+          lines: [
+            {
+              key: 'line:1-1',
+              text: 'J’ai mené un audit sous SAP.',
+              sources: [],
+              origin: 'claude',
+              check: { status: 'blocked', reason: 'name', detail: 'SAP' },
+            },
+          ],
+        },
+      ],
+    };
+    await withUser(ctx.deps.db, userId, (tx) =>
+      appendDocumentVersion(tx, userId, letterId, written, 'claude'),
+    );
+    const path = `/api/documents/${letterId}/lines`;
+
+    const corrected = await browser.send('PUT', path, {
+      version: 2,
+      key: 'line:1-1',
+      text: 'J’ai découvert SAP lors d’une formation.',
+    });
+    expect(corrected.statusCode).toBe(200);
+    const version = corrected.json<DocumentVersion>();
+    expect(version).toMatchObject({ number: 3, origin: 'manual' });
+    const lines = (version.content as LetterContent).paragraphs.flatMap((p) => p.lines);
+    expect(lines.find((line) => line.key === 'line:1-1')).toMatchObject({
+      text: 'J’ai découvert SAP lors d’une formation.',
+      origin: 'manual',
+      check: null,
+    });
+    // Nothing blocked any more: the letter downloads again.
+    expect((await browser.get(`/api/documents/${letterId}/export?format=pdf`)).statusCode).toBe(
+      200,
+    );
+    // A correction made on an older version is refused.
+    const stale = await browser.send('PUT', path, { version: 2, key: 'line:1-1', text: 'Autre.' });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ error: 'version_conflict' });
+
+    // Taken out: its paragraph goes with it.
+    const removed = (
+      await browser.send('PUT', path, { version: 3, key: 'line:1-1', text: null })
+    ).json<DocumentVersion>();
+    expect(removed.number).toBe(4);
+    const after = (removed.content as LetterContent).paragraphs;
+    expect(after.some((paragraph) => paragraph.key === 'body1')).toBe(false);
+
+    // The subject stays; the CV is corrected in the profile; nobody else corrects it.
+    expect(
+      (await browser.send('PUT', path, { version: 4, key: 'subject', text: null })).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await browser.send('PUT', `/api/documents/${dossier.cv.documentId}/lines`, {
+          version: 1,
+          key: 'title',
+          text: 'Autre titre',
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (await browser.send('PUT', path, { version: 4, key: 'nothing', text: 'x' })).statusCode,
+    ).toBe(404);
+    const bob = await signedInBrowser(ctx, 'dossier-edit-bob');
+    expect(
+      (await bob.browser.send('PUT', path, { version: 4, key: 'greeting', text: 'Bonjour,' }))
+        .statusCode,
+    ).toBe(404);
   });
 });
