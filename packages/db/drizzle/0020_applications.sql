@@ -31,7 +31,7 @@ CREATE TABLE "application" (
 	"gmail_message_id" text,
 	"gmail_thread_id" text,
 	CONSTRAINT "application_channel_check" CHECK ("application"."channel" in ('mail', 'site')),
-	CONSTRAINT "application_status_check" CHECK (status in ('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')),
+	CONSTRAINT "application_status_check" CHECK ("application"."status" in ('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')),
 	CONSTRAINT "application_offer_title_check" CHECK (char_length("application"."offer_title") between 1 and 300)
 );
 --> statement-breakpoint

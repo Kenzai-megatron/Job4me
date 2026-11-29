@@ -7,8 +7,6 @@ import { at, common, ownerPolicy } from './profile-schema';
 // Phase 5 applications (plan, sections 3 and 6; ADR 0025): one per dossier, its history apart.
 // Every table belongs to one account (user_id and row-level security, ADR 0011).
 
-const STATUSES = `('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')`;
-
 /** The application of an offer: it keeps the offer's title and employer after its purge. */
 export const applications = pgTable(
   'application',
@@ -34,7 +32,10 @@ export const applications = pgTable(
     uniqueIndex('application_dossier_idx').on(t.dossierId),
     index('application_user_status_idx').on(t.userId, t.status),
     check('application_channel_check', sql`${t.channel} in ('mail', 'site')`),
-    check('application_status_check', sql.raw(`status in ${STATUSES}`)),
+    check(
+      'application_status_check',
+      sql`${t.status} in ('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')`,
+    ),
     check('application_offer_title_check', sql`char_length(${t.offerTitle}) between 1 and 300`),
     ownerPolicy('application'),
   ],

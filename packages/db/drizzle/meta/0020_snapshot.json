@@ -6235,7 +6235,7 @@
         },
         "application_status_check": {
           "name": "application_status_check",
-          "value": "status in ('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')"
+          "value": "\"application\".\"status\" in ('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')"
         },
         "application_offer_title_check": {
           "name": "application_offer_title_check",
