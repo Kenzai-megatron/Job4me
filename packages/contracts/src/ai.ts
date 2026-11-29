@@ -13,6 +13,9 @@ export const aiUsages = [
   'scoring_detailed',
   // The measure of the reference set, asked for from the home machine (plan, section 9).
   'scoring_benchmark',
+  // Phase 4 (ADR 0022 and 0021): the letter and the mail written on demand, then checked.
+  'document_writing',
+  'document_check',
 ] as const;
 export type AiUsage = (typeof aiUsages)[number];
 

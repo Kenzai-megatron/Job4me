@@ -229,6 +229,9 @@ importers:
       '@job4me/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@job4me/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@job4me/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

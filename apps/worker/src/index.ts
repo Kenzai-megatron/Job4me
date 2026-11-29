@@ -3,6 +3,7 @@ import { loadConfig, loadSecrets } from '@job4me/config';
 import {
   type CollectPassJob,
   type KeywordsProposeJob,
+  type DossierWriteJob,
   type OffersAiScoreJob,
   type OffersScreenJob,
   type PushTestJob,
@@ -22,6 +23,7 @@ import { screenOffers, screenProfileOf } from './collect/screen';
 import { scoreOffers, scoringContextOf } from './collect/scoring';
 import { purgeCollection, schedulePasses } from './collect/schedule';
 import { alertTopOffers } from './collect/top-offers';
+import { writeDossier } from './jobs/dossier-write';
 import { proposeKeywords } from './jobs/keywords';
 import { purgeExpired, purgeImports } from './jobs/purge';
 import { sendTestNotification } from './jobs/push-test';
@@ -115,6 +117,15 @@ async function main(): Promise<void> {
       await scoreWithClaude(scoringDeps, job.data.userId);
       await topOffers(job.data.userId);
     }
+  });
+  // The letter and the mail of a dossier written by Claude, then checked (ADR 0022 and 0021):
+  // asked for by Mehdi, never run twice by the queue (a call is paid for once).
+  await ensureQueue(boss, QUEUES.dossierWrite, {
+    expireInSeconds: Math.ceil(config.settings.ai.documents.writing.staleAfterMs / 1000),
+    retryLimit: 0,
+  });
+  await boss.work<DossierWriteJob>(QUEUES.dossierWrite, async (jobs) => {
+    for (const job of jobs) await writeDossier(scoringDeps, job.data);
   });
   // The measure of the reference set (phase 3 plan, section 9), asked for from the home machine.
   await ensureQueue(boss, QUEUES.scoringBenchmark, {

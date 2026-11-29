@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { offers } from './collect-schema';
-import { common, ownerPolicy, targetJobs } from './profile-schema';
+import { at, common, ownerPolicy, targetJobs } from './profile-schema';
 
 // Phase 4 documents (plan, section 3; ADR 0020): master CVs, documents and their versions. Every
 // table belongs to one account (user_id and row-level security, ADR 0011). A version is written
@@ -56,6 +56,11 @@ export const dossiers = pgTable(
     status: text('status').notNull().default('draft'),
     /** What moved up in the adapted CV because the offer asks for it: { facts, skills }. */
     relevance: jsonb('relevance').$type<{ facts: number; skills: number }>().notNull(),
+    /** The writing by Claude (ADR 0022): idle, queued, running or failed, with its reason. */
+    writingStatus: text('writing_status').notNull().default('idle'),
+    writingError: text('writing_error'),
+    /** When the writing was asked for, or when it last ended. */
+    writingAt: at('writing_at'),
   },
   (t) => [
     uniqueIndex('dossier_offer_idx').on(t.offerId),
@@ -63,6 +68,10 @@ export const dossiers = pgTable(
     check('dossier_language_check', sql`${t.language} in ('fr', 'nl', 'en')`),
     check('dossier_status_check', sql`${t.status} in ('draft', 'ready')`),
     check('dossier_offer_title_check', sql`char_length(${t.offerTitle}) between 1 and 300`),
+    check(
+      'dossier_writing_status_check',
+      sql`${t.writingStatus} in ('idle', 'queued', 'running', 'failed')`,
+    ),
     ownerPolicy('dossier'),
   ],
 );

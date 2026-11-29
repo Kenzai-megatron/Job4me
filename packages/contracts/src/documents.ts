@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aiErrorCodes } from './ai';
 
 // Application documents (phase 4 plan, sections 3 to 7; ADR 0020 and 0021). One JSON per version
 // of a document, the only source of its PDF and DOCX; every line keeps the facts of the profile
@@ -242,6 +243,16 @@ export type MasterCvUpdate = z.infer<typeof masterCvUpdateSchema>;
 export const dossierStatuses = ['draft', 'ready'] as const;
 export type DossierStatus = (typeof dossierStatuses)[number];
 
+/** The writing by Claude (ADR 0022): asked for, under way, done (idle), or failed with its reason. */
+export const dossierWritingStatuses = ['idle', 'queued', 'running', 'failed'] as const;
+export const dossierWritingSchema = z.object({
+  status: z.enum(dossierWritingStatuses),
+  error: z.enum(aiErrorCodes).nullable(),
+  /** When it was asked for, or when it last ended. */
+  at: z.string().nullable(),
+});
+export type DossierWriting = z.infer<typeof dossierWritingSchema>;
+
 export const dossierSummarySchema = z.object({
   id: z.uuid(),
   offerId: z.uuid().nullable(),
@@ -249,6 +260,7 @@ export const dossierSummarySchema = z.object({
   offerCompany: z.string().nullable(),
   status: z.enum(dossierStatuses),
   language: z.enum(documentLanguages),
+  writing: dossierWritingSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 });

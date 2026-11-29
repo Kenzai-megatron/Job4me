@@ -11,6 +11,7 @@ import {
   masterCvLayoutSchema,
   type Offer,
   profileIdParamsSchema,
+  QUEUES,
 } from '@job4me/contracts';
 import {
   adaptLayout,
@@ -54,6 +55,11 @@ function summaryOf(row: DossierRow) {
     offerCompany: row.offerCompany,
     status: row.status,
     language: row.language,
+    writing: {
+      status: row.writingStatus,
+      error: row.writingError,
+      at: row.writingAt?.toISOString() ?? null,
+    },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });
@@ -241,6 +247,54 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           });
           return loadDossier(tx, userId, row);
         });
+      },
+    );
+
+    // The letter and the mail written by Claude (ADR 0022), on demand: one writing at a time per
+    // dossier; a pending one is returned instead of a second call. The worker checks every line.
+    app.post(
+      '/api/dossiers/:id/write',
+      {
+        config: {
+          rateLimit: {
+            max: deps.config.settings.ai.documents.writing.requestsPerHour,
+            timeWindow: '1 hour',
+          },
+        },
+        schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } },
+      },
+      async (request) => {
+        const { userId } = requireSession(request);
+        if (!deps.queue) throw new HttpError(503, 'internal_error');
+        const queue = deps.queue;
+        const staleAfter = deps.config.settings.ai.documents.writing.staleAfterMs;
+        const { dossier, queued } = await withUser(deps.db, userId, async (tx) => {
+          const row = await dossierRow(tx, userId, request.params.id);
+          if (!row) throw new HttpError(404, 'not_found');
+          const pending =
+            (row.writingStatus === 'queued' || row.writingStatus === 'running') &&
+            row.writingAt !== null &&
+            row.writingAt.getTime() > Date.now() - staleAfter;
+          if (pending) return { dossier: await loadDossier(tx, userId, row), queued: false };
+          const [updated] = await tx
+            .update(schema.dossiers)
+            .set({ writingStatus: 'queued', writingError: null, writingAt: new Date() })
+            .where(and(eq(schema.dossiers.id, row.id), eq(schema.dossiers.userId, userId)))
+            .returning();
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'dossier.writing_requested',
+            outcome: 'success',
+            targetType: 'dossier',
+            targetId: row.id,
+            requestId: request.id,
+            metadata: {},
+          });
+          return { dossier: await loadDossier(tx, userId, updated!), queued: true };
+        });
+        if (queued) await queue.send(QUEUES.dossierWrite, { userId, dossierId: dossier.id });
+        return dossier;
       },
     );
 

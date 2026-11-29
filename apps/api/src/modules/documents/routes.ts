@@ -382,6 +382,17 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           const parsed = documentContentSchema.parse(row.content);
           // A mail is copied into Mehdi's mailbox, never downloaded.
           if (parsed.kind === 'mail') throw new HttpError(404, 'not_found');
+          // A line the anti-invention check blocks never leaves in a file (ADR 0021): the
+          // version without AI stays downloadable.
+          const lines =
+            parsed.kind === 'cv'
+              ? parsed.sections.flatMap((section) =>
+                  section.entries.flatMap((entry) => [entry.heading, ...entry.lines]),
+                )
+              : parsed.paragraphs.flatMap((paragraph) => paragraph.lines);
+          if (lines.some((line) => line.check?.status === 'blocked')) {
+            throw new HttpError(409, 'document_blocked');
+          }
           let file = parsed.kind === 'cv' ? `CV - ${parsed.title.text}` : 'Lettre';
           if (document.dossierId) {
             const [dossier] = await tx
