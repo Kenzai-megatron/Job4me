@@ -391,10 +391,18 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           // version without AI stays downloadable.
           const lines =
             parsed.kind === 'cv'
-              ? parsed.sections.flatMap((section) =>
-                  section.entries.flatMap((entry) => [entry.heading, ...entry.lines]),
-                )
-              : parsed.paragraphs.flatMap((paragraph) => paragraph.lines);
+              ? [
+                  parsed.title,
+                  ...(parsed.summary ? [parsed.summary] : []),
+                  ...parsed.sections.flatMap((section) =>
+                    section.entries.flatMap((entry) => [entry.heading, ...entry.lines]),
+                  ),
+                ]
+              : [
+                  parsed.subject,
+                  ...(parsed.recipient ? [parsed.recipient] : []),
+                  ...parsed.paragraphs.flatMap((paragraph) => paragraph.lines),
+                ];
           if (lines.some((line) => line.check?.status === 'blocked')) {
             throw new HttpError(409, 'document_blocked');
           }
@@ -437,9 +445,9 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // A line of a letter or a mail corrected by hand (ADR 0021): a new version where the line is
-    // Mehdi's own words, marked « à la main », never checked, never blocked. The CV comes from the
-    // profile: it is corrected there. A correction made on an older version is refused.
+    // A line of a letter, a mail or a dossier's CV corrected by hand (ADR 0021): a new version
+    // where the line is Mehdi's own words, marked « à la main », never checked, never blocked. A
+    // master CV comes from the profile: it is corrected there. An older version is refused.
     app.put(
       '/api/documents/:id/lines',
       {
@@ -506,6 +514,36 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               ...content,
               subject: subject ? corrected(content.subject) : content.subject,
               lines: apply(content.lines),
+            };
+          } else if (document.dossierId) {
+            // The CV of a dossier, a copy that Claude may have translated; a master CV comes
+            // from the profile and is corrected there.
+            const title = content.title.key === key;
+            const summary = content.summary?.key === key;
+            if (title && text === null) throw new HttpError(400, 'validation_error');
+            header = title || summary;
+            next = {
+              ...content,
+              title: title ? corrected(content.title) : content.title,
+              summary:
+                summary && content.summary
+                  ? text === null
+                    ? null
+                    : corrected(content.summary)
+                  : content.summary,
+              sections: content.sections
+                .map((section) => ({
+                  ...section,
+                  entries: section.entries.flatMap((entry) => {
+                    if (entry.heading.key !== key || !entry.heading.text) {
+                      return [{ ...entry, lines: apply(entry.lines) }];
+                    }
+                    hits += 1;
+                    // Taking out a heading takes out its entry.
+                    return text === null ? [] : [{ ...entry, heading: corrected(entry.heading) }];
+                  }),
+                }))
+                .filter((section) => section.entries.length > 0),
             };
           } else {
             throw new HttpError(404, 'not_found');

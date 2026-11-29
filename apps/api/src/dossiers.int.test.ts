@@ -407,13 +407,26 @@ describe('dossiers', () => {
     const after = (removed.content as LetterContent).paragraphs;
     expect(after.some((paragraph) => paragraph.key === 'body1')).toBe(false);
 
-    // The subject stays; the CV is corrected in the profile; nobody else corrects it.
+    // The subject stays; a dossier's CV is corrected here, a master CV in the profile.
     expect(
       (await browser.send('PUT', path, { version: 4, key: 'subject', text: null })).statusCode,
     ).toBe(400);
+    const cvTitle = await browser.send('PUT', `/api/documents/${dossier.cv.documentId}/lines`, {
+      version: 1,
+      key: 'title',
+      text: 'Comptable confirmé',
+    });
+    expect(cvTitle.statusCode).toBe(200);
+    expect(cvTitle.json<DocumentVersion>()).toMatchObject({ number: 2, origin: 'manual' });
+    const jobs = await withUser(ctx.deps.db, userId, (tx) =>
+      tx.select().from(schema.targetJobs).where(eq(schema.targetJobs.userId, userId)),
+    );
+    const master = (
+      await browser.post('/api/master-cvs', { targetJobId: jobs[0]!.id })
+    ).json<MasterCv>();
     expect(
       (
-        await browser.send('PUT', `/api/documents/${dossier.cv.documentId}/lines`, {
+        await browser.send('PUT', `/api/documents/${master.documentId}/lines`, {
           version: 1,
           key: 'title',
           text: 'Autre titre',

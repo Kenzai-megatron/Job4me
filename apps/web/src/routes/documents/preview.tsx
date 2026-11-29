@@ -19,8 +19,14 @@ export function CvPreview({ content }: { content: CvContent }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <p className="text-xl font-bold">{content.title.text}</p>
-        {content.summary ? <p className="text-sm">{content.summary.text}</p> : null}
+        <p className="text-xl font-bold">
+          <LineText line={content.title} />
+        </p>
+        {content.summary ? (
+          <p className="text-sm">
+            <LineText line={content.summary} />
+          </p>
+        ) : null}
       </div>
       {content.sections.map((section) => (
         <section key={section.kind} aria-label={t(`documents.sections.${section.kind}`)}>
@@ -32,7 +38,7 @@ export function CvPreview({ content }: { content: CvContent }) {
               <li key={entry.key} className="flex flex-col gap-1">
                 {entry.heading.text ? (
                   <p className="font-semibold">
-                    {entry.heading.text}
+                    <LineText line={entry.heading} />
                     {entry.meta ? (
                       <span className="font-normal text-muted">{` · ${entry.meta}`}</span>
                     ) : null}
@@ -41,7 +47,9 @@ export function CvPreview({ content }: { content: CvContent }) {
                 {entry.lines.length > 0 ? (
                   <ul className="list-disc ps-5 text-sm">
                     {entry.lines.map((line) => (
-                      <li key={line.key}>{line.text}</li>
+                      <li key={line.key}>
+                        <LineText line={line} />
+                      </li>
                     ))}
                   </ul>
                 ) : null}

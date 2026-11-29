@@ -126,6 +126,9 @@ function WritingSection({ dossier }: { dossier: Dossier }) {
             {written && writing.status === 'idle' ? (
               <p className="text-sm">{t('documents.dossier.writing.done')}</p>
             ) : null}
+            {written && dossier.cv.content.language !== dossier.letter.content.language ? (
+              <p className="text-sm">{t('documents.dossier.writing.cvNotTranslated')}</p>
+            ) : null}
             {dossier.offerLanguage !== 'fr' ? (
               <p className="text-sm">
                 {t('documents.dossier.writing.offerLanguage', {
@@ -174,7 +177,7 @@ export function DossierPage() {
   const dossier = query.data;
   const queryClient = useQueryClient();
   // One document corrected at a time, its lines in place of its preview.
-  const [correcting, setCorrecting] = useState<'letter' | 'mail' | null>(null);
+  const [correcting, setCorrecting] = useState<'cv' | 'letter' | 'mail' | null>(null);
   const reload = () => queryClient.invalidateQueries({ queryKey: dossierQuery(id).queryKey });
 
   return (
@@ -205,6 +208,18 @@ export function DossierPage() {
               dossier.letter.content.paragraphs.flatMap((paragraph) => paragraph.lines),
             ).length;
             const mailBlocked = blockedLines(dossier.mail.content.lines).length;
+            const cv = dossier.cv.content;
+            const cvLines = [
+              cv.title,
+              ...(cv.summary ? [cv.summary] : []),
+              ...cv.sections.flatMap((section) =>
+                section.entries.flatMap((entry) => [
+                  ...(entry.heading.text ? [entry.heading] : []),
+                  ...entry.lines,
+                ]),
+              ),
+            ];
+            const cvBlocked = blockedLines(cvLines).length;
             const { facts, skills } = dossier.relevance;
             return (
               <>
@@ -250,15 +265,47 @@ export function DossierPage() {
                           })
                         : t('documents.dossier.relevanceNone')}
                     </p>
+                    {cvBlocked > 0 ? (
+                      <Alert tone="info">
+                        {t('documents.dossier.blocked.cv', { count: cvBlocked })}
+                      </Alert>
+                    ) : null}
+                    {/* A blocked line never leaves in a file: then the version without AI. */}
                     <Downloads
                       documentId={dossier.cv.documentId}
-                      version={dossier.cv.version.number}
-                      labels={{
-                        pdf: t('documents.dossier.download.cvPdf'),
-                        docx: t('documents.dossier.download.cvDocx'),
-                      }}
+                      version={cvBlocked > 0 ? 1 : dossier.cv.version.number}
+                      labels={
+                        cvBlocked > 0
+                          ? {
+                              pdf: t('documents.dossier.download.cvTemplatePdf'),
+                              docx: t('documents.dossier.download.cvTemplateDocx'),
+                            }
+                          : {
+                              pdf: t('documents.dossier.download.cvPdf'),
+                              docx: t('documents.dossier.download.cvDocx'),
+                            }
+                      }
                     />
-                    <CvPreview content={dossier.cv.content} />
+                    <Button
+                      variant="secondary"
+                      className="self-start"
+                      onClick={() => setCorrecting(correcting === 'cv' ? null : 'cv')}
+                    >
+                      {correcting === 'cv'
+                        ? t('documents.dossier.edit.close')
+                        : t('documents.dossier.edit.cv')}
+                    </Button>
+                    {correcting === 'cv' ? (
+                      <LineEditor
+                        documentId={dossier.cv.documentId}
+                        version={dossier.cv.version.number}
+                        lines={cvLines}
+                        fixed={[cv.title.key]}
+                        onSaved={reload}
+                      />
+                    ) : (
+                      <CvPreview content={dossier.cv.content} />
+                    )}
                     <DocumentVersions
                       documentId={dossier.cv.documentId}
                       current={dossier.cv.version.number}
