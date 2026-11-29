@@ -34,6 +34,7 @@ export const errorCodes = [
   'version_conflict',
   'dossier_blocked',
   'cv_too_long',
+  'status_not_allowed',
   'already_decided',
   'import_in_progress',
   'source_unknown',

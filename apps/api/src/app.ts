@@ -29,6 +29,7 @@ import { registerSessionHook } from './modules/auth/session-hook';
 import { aiRoutes } from './modules/ai/routes';
 import { offerRoutes } from './modules/collect/offers';
 import { documentRoutes } from './modules/documents/routes';
+import { applicationRoutes } from './modules/applications/routes';
 import { dossierRoutes } from './modules/documents/dossiers';
 import { collectRoutes } from './modules/collect/routes';
 import { reviewRoutes } from './modules/imports/review';
@@ -90,6 +91,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}) {
   await app.register(offerRoutes(deps));
   await app.register(documentRoutes(deps));
   await app.register(dossierRoutes(deps));
+  await app.register(applicationRoutes(deps));
   if (!production) {
     app.get('/api/openapi.json', { schema: { hide: true } }, () => app.swagger());
   }

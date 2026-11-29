@@ -265,3 +265,4 @@ export * from './geo-schema';
 
 // Phase 4 documents: master CVs, documents and their versions (ADR 0020).
 export * from './documents-schema';
+export * from './applications-schema';

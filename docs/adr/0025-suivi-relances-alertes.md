@@ -27,3 +27,12 @@ La spécification (sections 3 et 7, et `docs/SOURCES.md`, section 2.8) prévoit 
 
 - Les sites fermés aux robots alimentent Job4me sans contournement, par les mails que Mehdi reçoit déjà.
 - La lecture seule de la boîte n'est accordée qu'au dernier lot, et seulement si Mehdi l'active.
+
+## Mise en œuvre (lot 1 de la phase 5, 29/11/2026) : candidatures sans envoi
+
+- **Une candidature par dossier** : « Suivre la candidature », sur la page du dossier (`POST /api/dossiers/:id/application`), la crée une seule fois ; une seconde demande rend la même. Elle garde l'intitulé, l'employeur et le lien de l'annonce après la purge de l'offre. Dans ce lot, le canal est « par le site » ; le mail viendra avec la file d'envoi (ADR 0024).
+- **Statut de départ** : « dossier prêt » si le dossier l'est, sinon « à examiner ». Le passage à « dossier prêt » attend que le dossier soit marqué prêt.
+- **Changements à la main** (`POST /api/applications/:id/status`) : seuls ceux permis depuis le statut courant (tableau `manualTransitions` des contrats), avec une note facultative de 500 caractères au plus. Un changement refusé rend 409 `status_not_allowed`. Une candidature par mail ne se marque jamais envoyée à la main ; les statuts d'envoi (en attente d'approbation, programmée, envoi en cours) appartiennent au service d'envoi.
+- **Historique** : chaque changement est une ligne de `application_event` (statut d'avant et d'après, auteur, note, date). Le rôle de l'application peut y ajouter une ligne, jamais en modifier ni en supprimer une (droits retirés à la migration, test d'intégration). Chaque création et chaque changement figurent aussi au journal d'audit.
+- **Écran Candidatures** : les candidatures classées par statut. La fiche donne le lien de l'annonce (http ou https seulement, ouvert dans un nouvel onglet sans référent), le dossier, les changements possibles et l'historique.
+- **Reste** : l'envoi par mail et ses règles (lots 2 et 3), la relance et le résumé de la semaine (lot 4), les alertes e-mail et les réponses des recruteurs (lot 5).

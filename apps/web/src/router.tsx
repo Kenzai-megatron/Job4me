@@ -12,10 +12,11 @@ import { AppShell } from './components/AppShell';
 import { EnrollPage } from './routes/EnrollPage';
 import { HomePage } from './routes/HomePage';
 import { LoginPage } from './routes/LoginPage';
+import { ApplicationPage } from './routes/applications/ApplicationPage';
+import { ApplicationsPage } from './routes/applications/ApplicationsPage';
 import { DocumentsPage } from './routes/documents/DocumentsPage';
 import { DossierPage } from './routes/documents/DossierPage';
 import { MasterCvPage } from './routes/documents/MasterCvPage';
-import { PlaceholderPage } from './routes/PlaceholderPage';
 import { ProfilePage } from './routes/profile/ProfilePage';
 import { SecurityPage } from './routes/settings/SecurityPage';
 import { AiPage } from './routes/settings/AiPage';
@@ -80,7 +81,12 @@ const sourcesRoute = createRoute({
 const applicationsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/applications',
-  component: () => <PlaceholderPage section="applications" phase={5} />,
+  component: ApplicationsPage,
+});
+const applicationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/applications/$applicationId',
+  component: ApplicationPage,
 });
 const documentsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -137,6 +143,7 @@ const routeTree = rootRoute.addChildren([
     offerRoute,
     sourcesRoute,
     applicationsRoute,
+    applicationRoute,
     documentsRoute,
     masterCvRoute,
     dossierRoute,

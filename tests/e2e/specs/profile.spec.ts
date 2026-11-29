@@ -220,6 +220,23 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
     page.getByRole('heading', { name: 'Dossier : Data Analyst (H/F/X)', level: 1 }),
   ).toBeVisible();
 
+  // Its application (phase 5, lot 1): the dossier ready, applied by the site, marked sent by hand.
+  await status.getByRole('button', { name: 'Marquer prêt' }).click();
+  await expect(status.getByRole('button', { name: 'Repasser en brouillon' })).toBeVisible();
+  await page.getByRole('button', { name: 'Suivre la candidature' }).click();
+  await expect(page.getByRole('heading', { name: 'Data Analyst (H/F/X)', level: 1 })).toBeVisible();
+  await expect(page.getByText('Exemple Retail · Dossier prêt · par le site')).toBeVisible();
+  await page.getByLabel('Note (facultative)').fill('Postulé sur le site de l’employeur.');
+  await page.getByRole('button', { name: 'Marquer envoyée' }).click();
+  const history = page.getByRole('region', { name: 'Historique' });
+  await expect(history.getByRole('listitem')).toHaveCount(2);
+  await expect(history.getByRole('listitem').first()).toContainText('Envoyée · par vous');
+  await expect(history).toContainText('Postulé sur le site de l’employeur.');
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'Toutes les candidatures' }).click();
+  await expect(page.getByRole('heading', { name: 'Envoyée (1)', level: 2 })).toBeVisible();
+  await expectAccessible(page);
+
   // Settings > AI: the spending against the caps, never the content of the calls.
   await page.getByRole('link', { name: 'Paramètres' }).first().click();
   await page

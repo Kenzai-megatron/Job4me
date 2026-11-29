@@ -51,6 +51,7 @@ export type {
   ImportProposal,
   ImportRunRow,
   KeywordProposalRun,
+  ApplicationRow,
   DossierRow,
   MasterCvRow,
   OfferRow,

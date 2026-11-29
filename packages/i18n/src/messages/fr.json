@@ -72,10 +72,7 @@
   },
   "placeholder": {
     "comingInPhase": "Arrive en phase {{phase}}",
-    "home": "Le reste du résumé de la semaine : actions à faire, envois programmés et quotas.",
-    "applications": "Le suivi de chaque candidature, des relances aux entretiens.",
-    "documents": "Vos CV maîtres et les dossiers adaptés à chaque offre, en PDF et en DOCX.",
-    "profile": "Votre profil, vos mots-clés et l'import de votre CV et de votre archive LinkedIn."
+    "home": "Le reste du résumé de la semaine : actions à faire, envois programmés et quotas."
   },
   "home": {
     "welcome": "Bonjour {{name}}",
@@ -260,7 +257,8 @@
     "source_unknown": "Cette source n'existe pas sur ce serveur.",
     "source_commercial_mode": "En mode commercial, les sources réservées à l'usage personnel restent coupées.",
     "offer_not_merged": "Cette offre n'a qu'une parution : il n'y a rien à séparer.",
-    "import_in_progress": "Cet import est en cours de lecture : réessayez dans un instant."
+    "import_in_progress": "Cet import est en cours de lecture : réessayez dans un instant.",
+    "status_not_allowed": "Ce changement n’est plus possible depuis le statut actuel : la page est rechargée."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
@@ -1087,6 +1085,67 @@
       "removed": "Retirée depuis :",
       "changed": "Modifiée :",
       "fromTo": "« {{before}} » devenu « {{after}} »"
+    }
+  },
+  "applications": {
+    "title": "Candidatures",
+    "intro": "Une candidature par offre, suivie depuis son dossier, de « à examiner » à « archivée ». Chaque changement est daté et gardé dans son historique.",
+    "empty": "Aucune candidature pour l’instant. Ouvrez le dossier d’une offre et choisissez « Suivre la candidature ».",
+    "group": "{{status}} ({{count}})",
+    "open": "Ouvrir",
+    "openLabel": "Ouvrir la candidature « {{title}} »",
+    "back": "Toutes les candidatures",
+    "applyLink": "Ouvrir l’annonce",
+    "toDossier": "Voir le dossier",
+    "actionsTitle": "Où en est-elle ?",
+    "draftHint": "Le dossier est encore un brouillon : marquez-le prêt depuis sa page, puis passez la candidature à « dossier prêt ».",
+    "backToDraft": "Le dossier est repassé en brouillon depuis : relisez-le et marquez-le prêt avant de postuler.",
+    "siteHint": "Postulez sur le site de l’annonce avec le CV et la lettre du dossier, puis marquez la candidature envoyée. Rien n’est rempli à votre place.",
+    "noAction": "Aucun changement à faire à la main depuis ce statut.",
+    "note": "Note (facultative)",
+    "noteHint": "Gardée dans l’historique : « entretien le 3 décembre », « réponse par téléphone ».",
+    "historyTitle": "Historique",
+    "eventLine": "{{date}} · {{status}} · {{actor}}",
+    "statuses": {
+      "to_review": "À examiner",
+      "ready": "Dossier prêt",
+      "awaiting_approval": "En attente d’approbation",
+      "scheduled": "Programmée",
+      "sending": "Envoi en cours",
+      "to_verify": "À vérifier",
+      "sent": "Envoyée",
+      "followed_up": "Relancée",
+      "replied": "Réponse reçue",
+      "interview": "Entretien",
+      "rejected": "Refus",
+      "offer": "Offre reçue",
+      "archived": "Archivée"
+    },
+    "moves": {
+      "ready": "Dossier prêt",
+      "sent": "Marquer envoyée",
+      "followed_up": "Marquer relancée",
+      "replied": "Réponse reçue",
+      "interview": "Entretien",
+      "rejected": "Refus",
+      "offer": "Offre reçue",
+      "archived": "Archiver"
+    },
+    "channels": {
+      "site": "par le site",
+      "mail": "par mail"
+    },
+    "actors": {
+      "user": "par vous",
+      "rule": "par une règle",
+      "service": "par le service d’envoi"
+    },
+    "follow": {
+      "title": "Candidature",
+      "intro": "Suivez la candidature de cette offre, de l’envoi aux entretiens. Rien ne part d’ici : vous postulez sur le site de l’annonce, puis vous la marquez envoyée.",
+      "action": "Suivre la candidature",
+      "open": "Voir la candidature",
+      "status": "Statut : {{status}}"
     }
   }
 }
