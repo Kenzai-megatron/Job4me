@@ -46,7 +46,12 @@ export interface CvProfile {
   }>;
 }
 
-export const EMPTY_LAYOUT: MasterCvLayout = { order: [], hidden: [], summary: null };
+export const EMPTY_LAYOUT: MasterCvLayout = {
+  order: [],
+  hidden: [],
+  summary: null,
+  licences: false,
+};
 
 const SKILL_RANK: Record<string, number> = { expert: 4, advanced: 3, intermediate: 2, beginner: 1 };
 const CEFR_RANK: Record<string, number> = { C2: 6, C1: 5, B2: 4, B1: 3, A2: 2, A1: 1 };
@@ -297,6 +302,7 @@ export function buildMasterCv(
     kind: 'cv',
     language: options.language,
     template: options.template,
+    header: { licences: layout.licences },
     title: line('title', profile.targetJob.title, [
       { kind: 'target_job', id: profile.targetJob.id },
     ]),

@@ -139,6 +139,15 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   );
   await expect(page.getByText(/^Version 2 · .* · vos choix$/)).toBeVisible();
   await expectAccessible(page);
+  // The PDF and the DOCX of that version, the identity inserted at the download.
+  for (const [label, file] of [
+    ['Télécharger en PDF', 'CV - Analyste de données.pdf'],
+    ['Télécharger en DOCX', 'CV - Analyste de données.docx'],
+  ] as const) {
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: label }).click();
+    expect((await download).suggestedFilename()).toBe(file);
+  }
 
   // Settings > AI: the spending against the caps, never the content of the calls.
   await page.getByRole('link', { name: 'Paramètres' }).first().click();

@@ -20,9 +20,14 @@ export default defineConfig({
     trace: 'off',
     locale: 'fr-BE',
     timezoneId: 'Europe/Brussels',
-    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH }
-      : {},
+    launchOptions: {
+      ...(process.env.PLAYWRIGHT_CHROMIUM_PATH
+        ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH }
+        : {}),
+      // Chromium on Linux names a download in the encoding of the locale: under a POSIX one, the
+      // name of a CV with an accent (« CV - Analyste de données.pdf ») falls back to « download ».
+      env: { ...process.env, LC_CTYPE: 'C.UTF-8' },
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: EXTERNAL

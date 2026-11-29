@@ -87,24 +87,27 @@ function ElementRow({
         label={element.label}
         checked={!hidden}
         onChange={onToggle}
-        className="min-w-0 flex-1"
+        className="min-w-0 flex-1 basis-48"
       />
-      <Button
-        variant="secondary"
-        disabled={first}
-        aria-label={t('documents.up', { label: element.label })}
-        onClick={() => onMove(-1)}
-      >
-        {t('documents.upShort')}
-      </Button>
-      <Button
-        variant="secondary"
-        disabled={last}
-        aria-label={t('documents.down', { label: element.label })}
-        onClick={() => onMove(1)}
-      >
-        {t('documents.downShort')}
-      </Button>
+      {/* Both buttons wrap together under the label on a narrow screen. */}
+      <div className="ms-auto flex gap-2">
+        <Button
+          variant="secondary"
+          disabled={first}
+          aria-label={t('documents.up', { label: element.label })}
+          onClick={() => onMove(-1)}
+        >
+          {t('documents.upShort')}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={last}
+          aria-label={t('documents.down', { label: element.label })}
+          onClick={() => onMove(1)}
+        >
+          {t('documents.downShort')}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -127,6 +130,7 @@ function Editor({
   );
   const [summary, setSummary] = useState(cv.layout.summary ?? '');
   const [template, setTemplate] = useState(cv.template);
+  const [licences, setLicences] = useState(cv.layout.licences);
   const [busy, setBusy] = useState<'save' | 'refresh' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byKey = new Map(cv.elements.map((element) => [element.key, element]));
@@ -171,6 +175,7 @@ function Editor({
                 order,
                 hidden: [...hidden],
                 summary: summary.trim() === '' ? null : summary.trim(),
+                licences,
               },
             })
           : await api.post<MasterCv>(`/api/master-cvs/${cv.id}/refresh`);
@@ -229,6 +234,11 @@ function Editor({
             rows={3}
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
+          />
+          <CheckboxField
+            label={t('documents.licences')}
+            checked={licences}
+            onChange={(event) => setLicences(event.target.checked)}
           />
           {cvSectionKinds.map((section) => {
             const keys = group(section, null);
@@ -298,6 +308,19 @@ function Editor({
           <h2 id="master-cv-preview" className="text-lg font-semibold">
             {t('documents.previewTitle', { version: cv.version.number })}
           </h2>
+          <div className="flex flex-wrap gap-3">
+            {(['pdf', 'docx'] as const).map((format) => (
+              <a
+                key={format}
+                href={`/api/documents/${cv.documentId}/export?format=${format}&version=${cv.version.number}`}
+                download
+                className="inline-flex min-h-11 items-center rounded-md border border-line-strong px-4 font-semibold text-accent hover:bg-accent-soft"
+              >
+                {t(`documents.download.${format}`)}
+              </a>
+            ))}
+          </div>
+          <p className="text-sm text-muted">{t('documents.downloadHint')}</p>
           <CvPreview content={cv.content} />
         </div>
       </Card>

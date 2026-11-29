@@ -90,10 +90,18 @@ export const cvSectionSchema = z.object({
 });
 export type CvSection = z.infer<typeof cvSectionSchema>;
 
+/**
+ * What the header of a CV shows of the identity, inserted at export by the template, never
+ * written in the document (phase 4 plan, section 4): the name and contact details always; the
+ * driving licences only when Mehdi says so.
+ */
+export const cvHeaderSchema = z.object({ licences: z.boolean() });
+
 export const cvContentSchema = z.object({
   kind: z.literal('cv'),
   language: z.enum(documentLanguages),
   template: z.enum(documentTemplates),
+  header: cvHeaderSchema.default({ licences: false }),
   /** The job aimed at. */
   title: documentLineSchema,
   summary: documentLineSchema.nullable(),
@@ -146,6 +154,14 @@ export const documentVersionsResponseSchema = z.object({
   versions: z.array(documentVersionSummarySchema),
 });
 export type DocumentVersionsResponse = z.infer<typeof documentVersionsResponseSchema>;
+/** A download: the format, and a version other than the current one if asked. */
+export const documentExportFormats = ['pdf', 'docx'] as const;
+export type DocumentExportFormat = (typeof documentExportFormats)[number];
+export const documentExportQuerySchema = z.object({
+  format: z.enum(documentExportFormats),
+  version: z.coerce.number().int().min(1).optional(),
+});
+
 export const documentVersionParamsSchema = z.object({
   id: z.uuid(),
   number: z.coerce.number().int().min(1),
@@ -160,8 +176,11 @@ export const masterCvLayoutSchema = z.object({
   order: z.array(key).max(500),
   hidden: z.array(key).max(500),
   summary: z.string().trim().max(600).nullable(),
+  /** The driving licences of the identity in the header. */
+  licences: z.boolean().default(false),
 });
 export type MasterCvLayout = z.infer<typeof masterCvLayoutSchema>;
+export type MasterCvLayoutInput = z.input<typeof masterCvLayoutSchema>;
 
 /** An element of the profile the master CV can show, to choose and order. */
 export const cvElementSchema = z.object({

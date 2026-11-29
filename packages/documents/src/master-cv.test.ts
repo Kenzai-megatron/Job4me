@@ -108,6 +108,7 @@ describe('the master CV', () => {
       order: [`experience:${id(10)}`, `fact:${id(21)}`, `skill:${id(32)}`],
       hidden: [`description:${id(11)}`, `skill:${id(30)}`, `fact:${id(23)}`],
       summary: '  Comptable rigoureux, à l’aise avec les clôtures.  ',
+      licences: true,
     };
     const cv = build(layout);
     const experience = cv.sections.find((section) => section.kind === 'experience')!;
@@ -122,6 +123,7 @@ describe('the master CV', () => {
     const skills = cv.sections.find((section) => section.kind === 'skills')!;
     expect(skills.entries.map((entry) => entry.heading.text)).toEqual(['SAP', 'Winbooks']);
     expect(cv.sections.some((section) => section.kind === 'achievements')).toBe(false);
+    expect(cv.header).toEqual({ licences: true });
     expect(cv.summary).toEqual({
       key: 'summary',
       text: 'Comptable rigoureux, à l’aise avec les clôtures.',

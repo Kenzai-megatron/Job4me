@@ -394,6 +394,10 @@ scoring:
     practical: 15
     sector: 10
     motivations: 10
+# Application documents (phase 4 plan; ADR 0020): PDF and DOCX rendered at each download, never
+# stored; a rendering costs a little CPU, hence a limit per account.
+documents:
+  exportsPerMinute: 30
 # Geography (phase 3 plan, section 5; ADR 0017; docs/SOURCES.md, section 1.7).
 geo:
   # Road distance = straight line × 1.25 (the Belgian average); radius: profile.defaultRadiusKm.
