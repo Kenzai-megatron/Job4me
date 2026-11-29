@@ -464,7 +464,7 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           const current = await versionOf(tx, userId, document.id, document.currentVersion);
           if (!current) throw new HttpError(404, 'not_found');
           const content = documentContentSchema.parse(current.content);
-          let found = false;
+          let hits = 0;
           const corrected = (line: DocumentLine): DocumentLine => ({
             ...line,
             text: text ?? line.text,
@@ -474,15 +474,16 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           const apply = (lines: readonly DocumentLine[]) =>
             lines.flatMap((line) => {
               if (line.key !== key) return [line];
-              found = true;
+              hits += 1;
               return text === null ? [] : [corrected(line)];
             });
           let next: DocumentContent;
+          let header: boolean;
           if (content.kind === 'letter') {
             const subject = content.subject.key === key;
             const recipient = content.recipient?.key === key;
             if (subject && text === null) throw new HttpError(400, 'validation_error');
-            found = subject || recipient;
+            header = subject || recipient;
             next = {
               ...content,
               subject: subject ? corrected(content.subject) : content.subject,
@@ -499,7 +500,7 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           } else if (content.kind === 'mail') {
             const subject = content.subject.key === key;
             if (subject && text === null) throw new HttpError(400, 'validation_error');
-            found = subject;
+            header = subject;
             next = {
               ...content,
               subject: subject ? corrected(content.subject) : content.subject,
@@ -508,12 +509,12 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           } else {
             throw new HttpError(404, 'not_found');
           }
-          if (!found) throw new HttpError(404, 'not_found');
+          if (!header && hits === 0) throw new HttpError(404, 'not_found');
           const number = await appendDocumentVersion(
             tx,
             userId,
             document.id,
-            documentContentSchema.parse(next) as Record<string, unknown>,
+            documentContentSchema.parse(next),
             'manual',
           );
           await recordAudit(tx, {

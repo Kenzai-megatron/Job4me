@@ -178,6 +178,17 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   const letter = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Lettre en PDF' }).click();
   expect((await letter).suggestedFilename()).toBe('Lettre - Data Analyst (H F X).pdf');
+  // A line corrected by hand: Mehdi's own words, a new version of the letter.
+  await page.getByRole('button', { name: 'Corriger la lettre' }).click();
+  await page.getByRole('button', { name: 'Modifier « Madame, Monsieur, »' }).click();
+  await page.getByLabel('Votre phrase').fill('Bonjour,');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('button', { name: 'Modifier « Bonjour, »' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Terminer la correction' }).click();
+  await expect(page.getByRole('region', { name: 'Lettre de motivation' })).toContainText(
+    'Bonjour,',
+  );
   // The writing by Claude, on demand: queued here; on the stack, without a key, it says so.
   const writing = page.getByRole('region', { name: 'Rédaction par Claude' });
   await writing.getByRole('button', { name: 'Rédiger avec Claude' }).click();

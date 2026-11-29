@@ -253,6 +253,7 @@
     "keywords_need_target_job": "Ajoutez d'abord au moins un métier visé.",
     "dossier_needs_target_job": "Ajoutez d’abord un métier cible dans votre profil : le CV du dossier en part.",
     "document_blocked": "Ce document contient une phrase bloquée par le contrôle : il ne se télécharge pas tel quel.",
+    "version_conflict": "Le document a changé entre-temps : la page est rechargée, recommencez votre correction.",
     "already_decided": "Cette proposition a déjà été traitée.",
     "source_unknown": "Cette source n'existe pas sur ce serveur.",
     "source_commercial_mode": "En mode commercial, les sources réservées à l'usage personnel restent coupées.",
@@ -1035,6 +1036,19 @@
           "review": "le contrôle juge qu’elle ajoute quelque chose : {{detail}}.",
           "notReviewed": "le contrôle n’a pas pu se faire ; elle reste bloquée par prudence."
         }
+      },
+      "edit": {
+        "letter": "Corriger la lettre",
+        "mail": "Corriger le mail",
+        "close": "Terminer la correction",
+        "hint": "Vos mots remplacent la phrase : ils sont marqués « à la main », sans contrôle, et chaque correction crée une version.",
+        "label": "Votre phrase",
+        "edit": "Modifier",
+        "remove": "Retirer",
+        "editLine": "Modifier « {{start}} »",
+        "removeLine": "Retirer « {{start}} »",
+        "save": "Enregistrer",
+        "cancel": "Annuler"
       }
     }
   }
