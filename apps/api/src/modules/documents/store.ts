@@ -1,6 +1,14 @@
 import { type Identity, identitySchema } from '@job4me/contracts';
 import type { CvProfile, DossierPractical } from '@job4me/documents';
-import { and, asc, eq, type MasterCvRow, schema, type Transaction } from '@job4me/db';
+import {
+  and,
+  eq,
+  loadCvProfile,
+  loadPractical,
+  type MasterCvRow,
+  schema,
+  type Transaction,
+} from '@job4me/db';
 import { aadFor, decrypt } from '@job4me/security';
 import type { AppDeps } from '../../context';
 
@@ -9,93 +17,17 @@ import type { AppDeps } from '../../context';
 // security for it (ADR 0011).
 
 /** What a CV may draw on: the profile of the account, the target job it aims at. */
-export async function cvProfileOf(
+export function cvProfileOf(
   tx: Transaction,
   userId: string,
   targetJobId: string,
 ): Promise<CvProfile | null> {
-  const [targetJob] = await tx
-    .select({ id: schema.targetJobs.id, title: schema.targetJobs.title })
-    .from(schema.targetJobs)
-    .where(and(eq(schema.targetJobs.id, targetJobId), eq(schema.targetJobs.userId, userId)));
-  if (!targetJob) return null;
-  return {
-    targetJob,
-    experiences: await tx
-      .select({
-        id: schema.experiences.id,
-        title: schema.experiences.title,
-        employer: schema.experiences.employer,
-        location: schema.experiences.location,
-        startMonth: schema.experiences.startMonth,
-        endMonth: schema.experiences.endMonth,
-        current: schema.experiences.current,
-        description: schema.experiences.description,
-      })
-      .from(schema.experiences)
-      .where(eq(schema.experiences.userId, userId))
-      .orderBy(asc(schema.experiences.createdAt), asc(schema.experiences.id)),
-    facts: await tx
-      .select({
-        id: schema.facts.id,
-        text: schema.facts.text,
-        experienceId: schema.facts.experienceId,
-      })
-      .from(schema.facts)
-      .where(eq(schema.facts.userId, userId))
-      .orderBy(asc(schema.facts.createdAt), asc(schema.facts.id)),
-    skills: await tx
-      .select({
-        id: schema.skills.id,
-        name: schema.skills.name,
-        level: schema.skills.level,
-        years: schema.skills.years,
-      })
-      .from(schema.skills)
-      .where(eq(schema.skills.userId, userId))
-      .orderBy(asc(schema.skills.createdAt), asc(schema.skills.id)),
-    languages: await tx
-      .select({
-        id: schema.languageLevels.id,
-        language: schema.languageLevels.language,
-        overall: schema.languageLevels.overall,
-      })
-      .from(schema.languageLevels)
-      .where(eq(schema.languageLevels.userId, userId))
-      .orderBy(asc(schema.languageLevels.language)),
-    educations: await tx
-      .select({
-        id: schema.educations.id,
-        degree: schema.educations.degree,
-        institution: schema.educations.institution,
-        year: schema.educations.year,
-      })
-      .from(schema.educations)
-      .where(eq(schema.educations.userId, userId))
-      .orderBy(asc(schema.educations.createdAt), asc(schema.educations.id)),
-    certifications: await tx
-      .select({
-        id: schema.certifications.id,
-        name: schema.certifications.name,
-        issuer: schema.certifications.issuer,
-        year: schema.certifications.year,
-      })
-      .from(schema.certifications)
-      .where(eq(schema.certifications.userId, userId))
-      .orderBy(asc(schema.certifications.createdAt), asc(schema.certifications.id)),
-  };
+  return loadCvProfile(tx, userId, targetJobId);
 }
 
 /** The motivations and the availability of the profile document, for the letter. */
-export async function practicalOf(tx: Transaction, userId: string): Promise<DossierPractical> {
-  const [row] = await tx
-    .select({
-      motivations: schema.profiles.motivations,
-      availableFrom: schema.profiles.availableFrom,
-    })
-    .from(schema.profiles)
-    .where(eq(schema.profiles.userId, userId));
-  return { motivations: row?.motivations ?? null, availableFrom: row?.availableFrom ?? null };
+export function practicalOf(tx: Transaction, userId: string): Promise<DossierPractical> {
+  return loadPractical(tx, userId);
 }
 
 export async function masterCvRow(

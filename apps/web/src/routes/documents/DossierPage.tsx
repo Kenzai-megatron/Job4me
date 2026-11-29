@@ -1,12 +1,87 @@
+import type { Dossier } from '@job4me/contracts';
 import { formatDateTime } from '@job4me/i18n';
-import { Alert, Card, Spinner } from '@job4me/ui';
-import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, Card, Spinner } from '@job4me/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api } from '../../api/client';
 import { dossierQuery } from '../../api/documents';
 import { identityQuery } from '../../api/profile';
 import { errorMessage } from '../../components/errors';
-import { CopyButton, CvPreview, Downloads, LetterPreview, mailText, wordCount } from './preview';
+import {
+  blockedLines,
+  CopyButton,
+  CvPreview,
+  Downloads,
+  LetterPreview,
+  MailPreview,
+  mailText,
+  wordCount,
+} from './preview';
+
+const pending = (dossier: Dossier | undefined) =>
+  dossier?.writing.status === 'queued' || dossier?.writing.status === 'running';
+
+/**
+ * The writing by Claude (ADR 0022), on demand: the letter and the mail from the facts of the
+ * profile, every sentence checked (ADR 0021). Without AI, the template versions stay.
+ */
+function WritingSection({ dossier }: { dossier: Dossier }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const writing = dossier.writing;
+  const written = dossier.letter.version.origin === 'claude';
+
+  const write = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api.post<Dossier>(`/api/dossiers/${dossier.id}/write`, {});
+      queryClient.setQueryData(dossierQuery(dossier.id).queryKey, updated);
+    } catch (caught) {
+      setError(errorMessage(t, caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card aria-labelledby="dossier-writing-title">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="dossier-writing-title" className="text-lg font-semibold">
+            {t('documents.dossier.writing.title')}
+          </h2>
+          <p className="text-sm text-muted">{t('documents.dossier.writing.intro')}</p>
+        </div>
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {writing.status === 'failed' && writing.error ? (
+          <Alert tone="error">{t(`documents.dossier.writing.failed.${writing.error}`)}</Alert>
+        ) : null}
+        {pending(dossier) ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted">
+            <Spinner />
+            {t('documents.dossier.writing.running')}
+          </p>
+        ) : (
+          <>
+            {written && writing.status === 'idle' ? (
+              <p className="text-sm">{t('documents.dossier.writing.done')}</p>
+            ) : null}
+            <Button className="self-start" loading={busy} onClick={() => void write()}>
+              {written
+                ? t('documents.dossier.writing.again')
+                : t('documents.dossier.writing.action')}
+            </Button>
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
 
 /**
  * The dossier of an offer (phase 4 plan, section 5): the CV adapted to the offer, the letter and
@@ -16,7 +91,12 @@ export function DossierPage() {
   const { t } = useTranslation();
   const { dossierId } = useParams({ strict: false });
   const id = dossierId ?? '';
-  const query = useQuery({ ...dossierQuery(id), enabled: id !== '' });
+  // While Claude writes, the dossier is read again every few seconds.
+  const query = useQuery({
+    ...dossierQuery(id),
+    enabled: id !== '',
+    refetchInterval: (state) => (pending(state.state.data) ? 2000 : false),
+  });
   // The name signs the copied mail: read in Mehdi's own browser, never sent to the AI.
   const identity = useQuery(identityQuery);
   const dossier = query.data;
@@ -43,7 +123,12 @@ export function DossierPage() {
                 paragraph.lines.map((line) => line.text),
               ),
             );
-            const mail = mailText(dossier.mail.content, identity.data?.fullName?.trim() || null);
+            const signature = identity.data?.fullName?.trim() || null;
+            const mail = mailText(dossier.mail.content, signature);
+            const letterBlocked = blockedLines(
+              dossier.letter.content.paragraphs.flatMap((paragraph) => paragraph.lines),
+            ).length;
+            const mailBlocked = blockedLines(dossier.mail.content.lines).length;
             const { facts, skills } = dossier.relevance;
             return (
               <>
@@ -101,6 +186,8 @@ export function DossierPage() {
                   </div>
                 </Card>
 
+                <WritingSection dossier={dossier} />
+
                 <Card aria-labelledby="dossier-letter-title">
                   <div className="flex flex-col gap-3">
                     <h2 id="dossier-letter-title" className="text-lg font-semibold">
@@ -109,13 +196,26 @@ export function DossierPage() {
                     <p className="text-sm text-muted">
                       {t('documents.dossier.letterWords', { count: letterWords })}
                     </p>
+                    {letterBlocked > 0 ? (
+                      <Alert tone="info">
+                        {t('documents.dossier.blocked.letter', { count: letterBlocked })}
+                      </Alert>
+                    ) : null}
+                    {/* A blocked line never leaves in a file: then the version without AI. */}
                     <Downloads
                       documentId={dossier.letter.documentId}
-                      version={dossier.letter.version.number}
-                      labels={{
-                        pdf: t('documents.dossier.download.letterPdf'),
-                        docx: t('documents.dossier.download.letterDocx'),
-                      }}
+                      version={letterBlocked > 0 ? 1 : dossier.letter.version.number}
+                      labels={
+                        letterBlocked > 0
+                          ? {
+                              pdf: t('documents.dossier.download.templatePdf'),
+                              docx: t('documents.dossier.download.templateDocx'),
+                            }
+                          : {
+                              pdf: t('documents.dossier.download.letterPdf'),
+                              docx: t('documents.dossier.download.letterDocx'),
+                            }
+                      }
                     />
                     <p className="text-sm text-muted">{t('documents.downloadHint')}</p>
                     <LetterPreview content={dossier.letter.content} />
@@ -134,16 +234,21 @@ export function DossierPage() {
                       <p className="text-sm font-semibold">{t('documents.dossier.subject')}</p>
                       <p className="text-sm">{dossier.mail.content.subject.text}</p>
                     </div>
-                    <p className="whitespace-pre-line rounded-md border border-line p-3 text-sm">
-                      {mail}
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      <CopyButton
-                        text={dossier.mail.content.subject.text}
-                        label={t('documents.dossier.copySubject')}
-                      />
-                      <CopyButton text={mail} label={t('documents.dossier.copyMail')} />
-                    </div>
+                    {mailBlocked > 0 ? (
+                      <Alert tone="info">
+                        {t('documents.dossier.blocked.mail', { count: mailBlocked })}
+                      </Alert>
+                    ) : null}
+                    <MailPreview content={dossier.mail.content} name={signature} />
+                    {mailBlocked === 0 ? (
+                      <div className="flex flex-wrap gap-3">
+                        <CopyButton
+                          text={dossier.mail.content.subject.text}
+                          label={t('documents.dossier.copySubject')}
+                        />
+                        <CopyButton text={mail} label={t('documents.dossier.copyMail')} />
+                      </div>
+                    ) : null}
                   </div>
                 </Card>
               </>

@@ -136,6 +136,21 @@ ai:
     requestsPerHour: 10
     # A request still pending after this long no longer blocks a new one.
     staleAfterMs: 600000
+  # The letter and the mail of a dossier, written on demand (ADR 0022), then checked line by
+  # line (ADR 0021): about 3 cents for the writing, under 1 for the check, within the caps above.
+  documents:
+    writing:
+      model: claude-sonnet-5-5
+      maxTokens: 6000
+      effort: medium
+      fallbacks: true
+      requestsPerHour: 10
+      staleAfterMs: 600000
+      offerChars: 2000
+    check:
+      model: claude-haiku-5-5
+      maxTokens: 4000
+      effort: low
   structuring:
     pollIntervalMs: 3000
     # A structuring still running after this long is taken again (the worker stopped).

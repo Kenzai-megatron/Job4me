@@ -13,7 +13,15 @@ export const QUEUES = {
   offersAiScore: 'offers_ai_score',
   /** The measure of the reference set (phase 3 plan, section 9). */
   scoringBenchmark: 'scoring_benchmark',
+  /** The letter and the mail of a dossier written by Claude, then checked (phase 4, lot 4). */
+  dossierWrite: 'dossier_write',
 } as const;
+
+/** Write the letter and the mail of a dossier with Claude, then check every line (ADR 0021). */
+export interface DossierWriteJob {
+  userId: string;
+  dossierId: string;
+}
 
 /** Ask Claude Sonnet for search keywords (one run of keyword_proposal_run). */
 export interface KeywordsProposeJob {

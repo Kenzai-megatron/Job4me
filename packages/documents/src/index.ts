@@ -5,6 +5,8 @@ export {
   type DossierInput,
   type DossierOffer,
   type DossierPractical,
+  longDate,
+  monthYear,
 } from './letter';
-export { buildMasterCv, cvElements, type CvProfile, EMPTY_LAYOUT } from './master-cv';
+export { buildMasterCv, byRecency, cvElements, type CvProfile, EMPTY_LAYOUT } from './master-cv';
 export { adaptLayout, type AdaptedCv } from './relevance';

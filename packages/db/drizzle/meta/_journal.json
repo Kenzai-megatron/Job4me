@@ -120,6 +120,13 @@
       "when": 1795964455151,
       "tag": "0016_dossiers",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795972316550,
+      "tag": "0017_dossier_writing",
+      "breakpoints": true
     }
   ]
 }

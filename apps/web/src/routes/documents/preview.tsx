@@ -2,6 +2,7 @@ import {
   type CvContent,
   type DocumentExportFormat,
   documentExportFormats,
+  type DocumentLine,
   type LetterContent,
   type MailContent,
 } from '@job4me/contracts';
@@ -53,6 +54,44 @@ export function CvPreview({ content }: { content: CvContent }) {
   );
 }
 
+/** The lines the anti-invention check blocks (ADR 0021). */
+export function blockedLines(lines: readonly DocumentLine[]): DocumentLine[] {
+  return lines.filter((line) => line.check?.status === 'blocked');
+}
+
+/** A line as it reads; a blocked one says why, in words, never by its colour alone. */
+export function LineText({ line }: { line: DocumentLine }) {
+  const { t } = useTranslation();
+  const check = line.check;
+  if (check?.status !== 'blocked' || !check.reason) return <>{line.text}</>;
+  const reason =
+    check.reason === 'review' && !check.detail
+      ? t('documents.dossier.blocked.reasons.notReviewed')
+      : t(`documents.dossier.blocked.reasons.${check.reason}`, { detail: check.detail ?? '' });
+  return (
+    <span className="rounded-sm bg-danger-soft px-1 ring-1 ring-danger">
+      {line.text}
+      <span className="block text-sm font-semibold text-danger">
+        {t('documents.dossier.blocked.label', { reason })}
+      </span>
+    </span>
+  );
+}
+
+/** Several lines read as one paragraph, a space between them. */
+function Prose({ lines }: { lines: readonly DocumentLine[] }) {
+  return (
+    <>
+      {lines.map((line, index) => (
+        <span key={line.key}>
+          {`${index > 0 ? ' ' : ''}`}
+          <LineText line={line} />
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** The letter, as its PDF reads it: the proofs as a list, the profile line by line, prose else. */
 export function LetterPreview({ content }: { content: LetterContent }) {
   const { t } = useTranslation();
@@ -69,13 +108,17 @@ export function LetterPreview({ content }: { content: LetterContent }) {
               {paragraph.lines
                 .filter((line) => !line.key.startsWith('fact:'))
                 .map((line) => (
-                  <p key={line.key}>{line.text}</p>
+                  <p key={line.key}>
+                    <LineText line={line} />
+                  </p>
                 ))}
               <ul className="list-disc ps-5">
                 {paragraph.lines
                   .filter((line) => line.key.startsWith('fact:'))
                   .map((line) => (
-                    <li key={line.key}>{line.text}</li>
+                    <li key={line.key}>
+                      <LineText line={line} />
+                    </li>
                   ))}
               </ul>
             </div>
@@ -85,13 +128,33 @@ export function LetterPreview({ content }: { content: LetterContent }) {
           return (
             <div key={paragraph.key} className="flex flex-col gap-1">
               {paragraph.lines.map((line) => (
-                <p key={line.key}>{line.text}</p>
+                <p key={line.key}>
+                  <LineText line={line} />
+                </p>
               ))}
             </div>
           );
         }
-        return <p key={paragraph.key}>{paragraph.lines.map((line) => line.text).join(' ')}</p>;
+        return (
+          <p key={paragraph.key}>
+            <Prose lines={paragraph.lines} />
+          </p>
+        );
       })}
+    </div>
+  );
+}
+
+/** The mail as it reads, each line on its own, a blocked one saying why. */
+export function MailPreview({ content, name }: { content: MailContent; name: string | null }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line p-3 text-sm">
+      {content.lines.map((line) => (
+        <p key={line.key}>
+          <LineText line={line} />
+        </p>
+      ))}
+      {name ? <p>{name}</p> : null}
     </div>
   );
 }

@@ -216,6 +216,18 @@ export const settingsSchema = z
         /** A request still pending after this long no longer blocks a new one. */
         staleAfterMs: z.number().int().min(60_000),
       }),
+      /** The letter and the mail written by Claude, then checked (ADR 0022 and 0021). */
+      documents: z.object({
+        writing: aiTaskSchema.extend({
+          fallbacks: z.boolean(),
+          requestsPerHour: z.number().int().min(1).max(100),
+          /** A writing still pending after this long no longer blocks a new one. */
+          staleAfterMs: z.number().int().min(60_000),
+          /** The announcement's text sent, at most (without e-mail, phone number or link). */
+          offerChars: z.number().int().min(200).max(10_000),
+        }),
+        check: aiTaskSchema,
+      }),
       structuring: z.object({
         pollIntervalMs: z.number().int().min(500).max(60_000),
         staleAfterMs: z.number().int().min(60_000),

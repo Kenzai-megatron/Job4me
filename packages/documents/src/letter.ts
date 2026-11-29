@@ -56,11 +56,11 @@ const MONTHS = [
 ];
 
 /** « mars 2022 » from 2022-03. */
-const monthYear = (value: string) =>
+export const monthYear = (value: string) =>
   `${MONTHS[Number(value.slice(5, 7)) - 1] ?? ''} ${value.slice(0, 4)}`;
 
 /** « 1er mars 2027 », « 15 mars 2027 » from 2027-03-15. */
-function longDate(value: string): string {
+export function longDate(value: string): string {
   const day = Number(value.slice(8, 10));
   return `${day === 1 ? '1er' : String(day)} ${monthYear(value)}`;
 }

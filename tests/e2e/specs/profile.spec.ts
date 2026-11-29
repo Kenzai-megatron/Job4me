@@ -178,6 +178,16 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   const letter = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Lettre en PDF' }).click();
   expect((await letter).suggestedFilename()).toBe('Lettre - Data Analyst (H F X).pdf');
+  // The writing by Claude, on demand: queued here; on the stack, without a key, it says so.
+  const writing = page.getByRole('region', { name: 'Rédaction par Claude' });
+  await writing.getByRole('button', { name: 'Rédiger avec Claude' }).click();
+  if (stack) {
+    await expect(writing.getByRole('alert')).toContainText('L’IA n’est pas configurée', {
+      timeout: 30_000,
+    });
+  } else {
+    await expect(writing.getByRole('status')).toHaveText('Rédaction en cours…');
+  }
   // Back on the offer, the dossier opens: it is never prepared twice.
   await page.getByRole('link', { name: 'Voir l’offre' }).click();
   await page.getByRole('link', { name: 'Ouvrir le dossier' }).click();

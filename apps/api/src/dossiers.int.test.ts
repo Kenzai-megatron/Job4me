@@ -1,5 +1,5 @@
 import type { Dossier, DossierList, ManualOfferResponse, MasterCv } from '@job4me/contracts';
-import { and, eq, schema, withUser } from '@job4me/db';
+import { and, appendDocumentVersion, eq, schema, withUser } from '@job4me/db';
 import { extractImport } from '@job4me/imports/extract';
 import { pdfTextItems } from '@job4me/imports/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,8 +12,18 @@ import { signedInBrowser } from './testing/session';
 
 let ctx: Awaited<ReturnType<typeof createTestApp>>;
 
+/** The jobs the API asked the worker to run. */
+const queued: Array<{ name: string; data: unknown }> = [];
+
 beforeAll(async () => {
-  ctx = await createTestApp({ queue: { send: () => Promise.resolve('job') } });
+  ctx = await createTestApp({
+    queue: {
+      send: (name: string, data: unknown) => {
+        queued.push({ name, data });
+        return Promise.resolve('job');
+      },
+    },
+  });
 });
 
 afterAll(async () => {
@@ -272,5 +282,58 @@ describe('dossiers', () => {
     const read = (await browser.get(`/api/dossiers/${dossier.id}`)).json<Dossier>();
     expect(read).toMatchObject({ offerId: null, offerTitle: 'Contrôleur de gestion (H/F/X)' });
     expect(read.letter.documentId).toBe(dossier.letter.documentId);
+  });
+
+  it('queues the writing by Claude once, and never exports a line the check blocks', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-write');
+    await profileOf(userId);
+    const offerId = await offerOf(browser, userId, null);
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    expect(dossier.writing).toEqual({ status: 'idle', error: null, at: null });
+
+    const asked = await browser.post(`/api/dossiers/${dossier.id}/write`, {});
+    expect(asked.statusCode).toBe(200);
+    expect(asked.json<Dossier>().writing.status).toBe('queued');
+    const jobs = () => queued.filter((job) => job.name === 'dossier_write');
+    expect(jobs()).toEqual([{ name: 'dossier_write', data: { userId, dossierId: dossier.id } }]);
+    // Asked again while pending: the same writing, no second call.
+    expect((await browser.post(`/api/dossiers/${dossier.id}/write`, {})).statusCode).toBe(200);
+    expect(jobs()).toHaveLength(1);
+
+    // The worker wrote a version where one line says more than its facts.
+    const blocked = {
+      ...dossier.letter.content,
+      paragraphs: [
+        ...dossier.letter.content.paragraphs,
+        {
+          key: 'body1',
+          lines: [
+            {
+              key: 'line:1-1',
+              text: 'J’ai mené un audit sous SAP.',
+              sources: [],
+              origin: 'claude',
+              check: { status: 'blocked', reason: 'name', detail: 'SAP' },
+            },
+          ],
+        },
+      ],
+    };
+    await withUser(ctx.deps.db, userId, (tx) =>
+      appendDocumentVersion(tx, userId, dossier.letter.documentId, blocked, 'claude'),
+    );
+    const refused = await browser.get(
+      `/api/documents/${dossier.letter.documentId}/export?format=pdf`,
+    );
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'document_blocked' });
+    // The version without AI stays downloadable.
+    const first = await browser.get(
+      `/api/documents/${dossier.letter.documentId}/export?format=pdf&version=1`,
+    );
+    expect(first.statusCode).toBe(200);
+
+    const bob = await signedInBrowser(ctx, 'dossier-write-bob');
+    expect((await bob.browser.post(`/api/dossiers/${dossier.id}/write`, {})).statusCode).toBe(404);
   });
 });

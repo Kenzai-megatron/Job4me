@@ -36,6 +36,7 @@ export {
   refreshOffers,
   updateDistances,
 } from './offers';
+export { appendDocumentVersion, loadCvProfile, loadPractical } from './documents-queries';
 export { queueOptions } from './queue';
 export { withUser } from './scope';
 export * as schema from './schema';
