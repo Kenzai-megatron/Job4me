@@ -8,6 +8,7 @@ import {
   dossierListSchema,
   dossierSchema,
   dossierSummarySchema,
+  dossierWriteSchema,
   masterCvLayoutSchema,
   type Offer,
   profileIdParamsSchema,
@@ -18,6 +19,7 @@ import {
   buildLetter,
   buildMail,
   buildMasterCv,
+  detectLanguage,
   EMPTY_LAYOUT,
 } from '@job4me/documents';
 import {
@@ -55,6 +57,7 @@ function summaryOf(row: DossierRow) {
     offerCompany: row.offerCompany,
     status: row.status,
     language: row.language,
+    offerLanguage: row.offerLanguage,
     writing: {
       status: row.writingStatus,
       error: row.writingError,
@@ -211,6 +214,7 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               offerCompany,
               masterCvId: masterCv?.id ?? null,
               language: 'fr',
+              offerLanguage: detectLanguage([offer.title, offer.description ?? ''].join('\n')),
               status: 'draft',
               relevance: { facts: adapted.facts.length, skills: adapted.skills.length },
             })
@@ -261,7 +265,11 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             timeWindow: '1 hour',
           },
         },
-        schema: { params: profileIdParamsSchema, response: { 200: dossierSchema } },
+        schema: {
+          params: profileIdParamsSchema,
+          body: dossierWriteSchema,
+          response: { 200: dossierSchema },
+        },
       },
       async (request) => {
         const { userId } = requireSession(request);
@@ -293,7 +301,10 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           });
           return { dossier: await loadDossier(tx, userId, updated!), queued: true };
         });
-        if (queued) await queue.send(QUEUES.dossierWrite, { userId, dossierId: dossier.id });
+        if (queued) {
+          const language = request.body.language ?? dossier.offerLanguage;
+          await queue.send(QUEUES.dossierWrite, { userId, dossierId: dossier.id, language });
+        }
         return dossier;
       },
     );

@@ -1,4 +1,5 @@
 import type {
+  DocumentLanguage,
   DocumentLine,
   LetterContent,
   LineCheck,
@@ -167,20 +168,29 @@ Règle absolue : n'invente rien.
 - Une phrase ne dit rien que ses faits ne disent pas : aucun chiffre, aucune date, aucun outil, aucun diplôme, aucun employeur, aucun résultat ni aucune qualité qui n'y figure. Tu peux reformuler, résumer et relier des faits, et nommer l'entreprise et le poste de l'annonce.
 - Si un fait manque pour répondre à une exigence de l'annonce, n'en parle pas.
 
-La lettre : de 250 à 350 mots, en français, d'un ton naturel et direct, sans formules toutes faites ni superlatifs. Trois ou quatre paragraphes : une accroche liée à l'offre, deux ou trois preuves tirées des réalisations qui répondent le mieux à l'annonce, ce que Mehdi recherche, une conclusion avec sa disponibilité si elle est connue.
-Le mail : de 80 à 120 mots, en français : le poste visé, ce qui fait de Mehdi un bon candidat, une preuve.
+La lettre : de 250 à 350 mots, dans la langue de rédaction indiquée avant les faits (français, néerlandais ou anglais), d'un ton naturel et direct, sans formules toutes faites ni superlatifs. Trois ou quatre paragraphes : une accroche liée à l'offre, deux ou trois preuves tirées des réalisations qui répondent le mieux à l'annonce, ce que Mehdi recherche, une conclusion avec sa disponibilité si elle est connue.
+Le mail : de 80 à 120 mots, dans la même langue : le poste visé, ce qui fait de Mehdi un bon candidat, une preuve.
 N'écris ni la salutation (« Madame, Monsieur »), ni le remerciement final, ni la formule de politesse, ni la phrase sur les pièces jointes, ni la signature : le modèle les ajoute.
-Écris à la première personne, sans marquer le genre quand une tournure neutre existe (« je suis disponible », plutôt que « je suis prêt »).`;
+Écris à la première personne, sans marquer le genre quand une tournure neutre existe (« je suis disponible », plutôt que « je suis prêt »). Les faits sont en français : traduis-les fidèlement quand la langue de rédaction est une autre, sans rien y ajouter ; garde tels quels les noms d'employeurs, d'outils et de diplômes.`;
+
+const LANGUAGE_NAMES: Record<DocumentLanguage, string> = {
+  fr: 'français',
+  nl: 'néerlandais',
+  en: 'anglais',
+};
 
 /** The facts and the announcement, between their tags. */
 export function writingUserMessage(
   facts: readonly WritingFact[],
   offer: WritingOffer,
   offerChars: number,
+  language: DocumentLanguage = 'fr',
 ): string {
   const lines = facts.map((fact) => `${fact.id} : ${neutral(fact.text)}`).join('\n');
   const text = cut(offerText(offer.text), offerChars);
   return [
+    `Langue de rédaction : ${LANGUAGE_NAMES[language]}.`,
+    '',
     '<faits>',
     lines,
     '</faits>',
@@ -232,13 +242,32 @@ function numbersOf(text: string): string[] {
 }
 
 /** Words written with a capital or in capitals, the first word of the sentence aside. */
-function namesOf(text: string): string[] {
+function namesOf(text: string, allowed: ReadonlySet<string>): string[] {
   const words = [...text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}+#]*/gu)].map((match) => match[0]);
-  return words.slice(1).filter((word) => /\p{Lu}/u.test(word) && !NAME_ALLOWED.has(word));
+  return words.slice(1).filter((word) => /\p{Lu}/u.test(word) && !allowed.has(word));
 }
 
-/** Capitalised words that state nothing about the candidate. */
-const NAME_ALLOWED = new Set(['Belgique', 'Madame', 'Monsieur']);
+/**
+ * Capitalised words that state nothing about the candidate by themselves: the country, the
+ * English « I », the months and weekdays of English, the names of languages (a level is still
+ * a fact: its number is checked).
+ */
+const NAME_ALLOWED: Record<DocumentLanguage, ReadonlySet<string>> = (() => {
+  const english = [
+    'I',
+    ...'January February March April May June July August September October November December'.split(
+      ' ',
+    ),
+    ...'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(' '),
+  ];
+  const of = (language: DocumentLanguage, extra: readonly string[]) =>
+    new Set([...Object.values(labelsOf(language).languages), ...extra]);
+  return {
+    fr: of('fr', ['Belgique', 'Madame', 'Monsieur']),
+    nl: of('nl', ['België', 'Belgique']),
+    en: of('en', ['Belgium', ...english]),
+  };
+})();
 
 const ok = (): LineCheck => ({ status: 'ok', reason: null, detail: null });
 const blocked = (reason: LineCheck['reason'], detail: string | null = null): LineCheck => ({
@@ -256,6 +285,7 @@ export function checkSentence(
   written: WrittenSentence,
   facts: ReadonlyMap<string, WritingFact>,
   offer: WritingOffer,
+  language: DocumentLanguage = 'fr',
 ): LineCheck {
   if (written.facts.length === 0) return blocked('no_source');
   const unknown = written.facts.find((id) => !facts.has(id));
@@ -270,7 +300,9 @@ export function checkSentence(
   const number = numbersOf(written.text).find((value) => !numbers.has(value));
   if (number) return blocked('number', number);
   const haystack = normalized(`${own} ${announcement}`);
-  const name = namesOf(written.text).find((word) => !haystack.includes(normalized(word)));
+  const name = namesOf(written.text, NAME_ALLOWED[language]).find(
+    (word) => !haystack.includes(normalized(word)),
+  );
   if (name) return blocked('name', name);
   return ok();
 }
@@ -281,6 +313,7 @@ function claudeLine(
   written: WrittenSentence,
   facts: ReadonlyMap<string, WritingFact>,
   offer: WritingOffer,
+  language: DocumentLanguage,
 ): DocumentLine {
   const sources: LineSource[] = [];
   for (const id of written.facts) {
@@ -294,52 +327,59 @@ function claudeLine(
     text: written.text.replace(/\s+/gu, ' ').trim(),
     sources: sources.slice(0, 12),
     origin: 'claude',
-    check: checkSentence(written, facts, offer),
+    check: checkSentence(written, facts, offer, language),
   };
 }
 
-/** The template's line of this key, if it has one. */
-function formula(lines: readonly DocumentLine[], key: string): DocumentLine[] {
-  const line = lines.find((item) => item.key === key);
-  return line ? [line] : [];
+const OFFER: LineSource = { kind: 'offer', id: null };
+
+/** A formula of the template, in the documents' language: it states nothing about Mehdi. */
+function formulaLine(key: string, text: string, sources: LineSource[] = []): DocumentLine {
+  return { key, text, sources, origin: 'template', check: null };
 }
 
 /**
- * The letter and the mail from Claude's answer, around the formulas of the template versions:
- * greeting, thanks and closing for the letter; greeting, attachments, closing for the mail.
+ * The letter and the mail from Claude's answer, in the language asked for, around the formulas
+ * of the template in that language: greeting, thanks and closing for the letter; greeting,
+ * attachments and closing for the mail. The template versions give the layout and the recipient.
  */
 export function writtenDocuments(
   answer: WritingAnswer,
   facts: readonly WritingFact[],
   offer: WritingOffer,
   template: { letter: LetterContent; mail: MailContent },
+  language: DocumentLanguage = 'fr',
 ): { letter: LetterContent; mail: MailContent } {
   const byId = new Map(facts.map((fact) => [fact.id, fact]));
-  const letterLines = template.letter.paragraphs.flatMap((paragraph) => paragraph.lines);
+  const formulas = labelsOf(language).formulas;
   const letter: LetterContent = {
     ...template.letter,
+    language,
+    subject: formulaLine('subject', formulas.letterSubject(offer.title), [OFFER]),
     paragraphs: [
-      { key: 'greeting', lines: formula(letterLines, 'greeting') },
+      { key: 'greeting', lines: [formulaLine('greeting', formulas.greeting)] },
       ...answer.letter.paragraphs.map((paragraph, index) => ({
         key: `body${index + 1}`,
         lines: paragraph.sentences.map((written, line) =>
-          claudeLine(`line:${index + 1}-${line + 1}`, written, byId, offer),
+          claudeLine(`line:${index + 1}-${line + 1}`, written, byId, offer, language),
         ),
       })),
-      { key: 'closing', lines: formula(letterLines, 'closing') },
-      { key: 'signoff', lines: formula(letterLines, 'signoff') },
-    ].filter((paragraph) => paragraph.lines.length > 0),
+      { key: 'closing', lines: [formulaLine('closing', formulas.thanks)] },
+      { key: 'signoff', lines: [formulaLine('signoff', formulas.signoff)] },
+    ],
   };
   const mail: MailContent = {
     ...template.mail,
+    language,
+    subject: formulaLine('subject', formulas.mailSubject(offer.title), [OFFER]),
     lines: [
-      ...formula(template.mail.lines, 'greeting'),
+      formulaLine('greeting', formulas.greeting),
       ...answer.mail.sentences.map((written, line) =>
-        claudeLine(`line:0-${line + 1}`, written, byId, offer),
+        claudeLine(`line:0-${line + 1}`, written, byId, offer, language),
       ),
-      ...formula(template.mail.lines, 'attachments'),
-      ...formula(template.mail.lines, 'closing'),
-      ...formula(template.mail.lines, 'signoff'),
+      formulaLine('attachments', formulas.attachments),
+      formulaLine('closing', formulas.mailClosing),
+      formulaLine('signoff', formulas.mailSignoff),
     ],
   };
   return { letter, mail };

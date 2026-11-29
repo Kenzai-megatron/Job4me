@@ -3,6 +3,7 @@ import { Document, Page, renderToBuffer, StyleSheet, Text, View } from '@react-p
 import { createElement as h, type ReactElement } from 'react';
 import { LATIN, registerFonts } from './fonts';
 import type { DocumentHeader } from './header';
+import { subjectLine } from './subject';
 import { ACCENT, INK, MUTED, text } from './pdf';
 
 // The PDF of a cover letter (phase 4 plan, section 7; ADR 0020), from one version's JSON: the
@@ -84,7 +85,7 @@ function letterDocument(
       h(View, null, ...top),
       ...(content.recipient ? [text(content.recipient.text, styles.recipient)] : []),
       text(dated, styles.date),
-      text(`Objet : ${content.subject.text}`, { ...styles.subject, ...accent }),
+      text(subjectLine(content), { ...styles.subject, ...accent }),
       ...content.paragraphs.map(paragraphOf),
       ...(header.name ? [text(header.name, styles.signature)] : []),
     ),

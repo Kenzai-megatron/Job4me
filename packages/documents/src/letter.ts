@@ -7,6 +7,7 @@ import type {
   LineSource,
   MailContent,
 } from '@job4me/contracts';
+import { labelsOf } from './labels';
 import { byRecency, type CvProfile } from './master-cv';
 import type { AdaptedCv } from './relevance';
 
@@ -69,6 +70,8 @@ export function longDate(value: string): string {
 const de = (word: string) => (/^[aeiouyhàâäéèêëîïôöùûü]/iu.test(word) ? 'd’' : 'de ');
 
 const OFFER: LineSource = { kind: 'offer', id: null };
+/** The formulas of the French template (the facts are French: only Claude translates them). */
+const FORMULAS = labelsOf('fr').formulas;
 
 function templateLine(key: string, text: string, sources: LineSource[] = []): DocumentLine {
   return { key, text, sources: sources.slice(0, 12), origin: 'template', check: null };
@@ -193,7 +196,7 @@ export function buildLetter(input: DossierInput): LetterContent {
   const profile = profileLines(input.cv);
   const motivations = practical.motivations?.trim();
   const paragraphs: LetterContent['paragraphs'] = [
-    { key: 'greeting', lines: [templateLine('greeting', 'Madame, Monsieur,')] },
+    { key: 'greeting', lines: [templateLine('greeting', FORMULAS.greeting)] },
     {
       key: 'opening',
       lines: [
@@ -243,20 +246,12 @@ export function buildLetter(input: DossierInput): LetterContent {
               ),
             ]
           : []),
-        templateLine(
-          'closing',
-          'Je vous remercie pour l’attention portée à ma candidature et reste à votre disposition pour un entretien.',
-        ),
+        templateLine('closing', FORMULAS.thanks),
       ],
     },
     {
       key: 'signoff',
-      lines: [
-        templateLine(
-          'signoff',
-          'Veuillez agréer, Madame, Monsieur, l’expression de mes salutations distinguées.',
-        ),
-      ],
+      lines: [templateLine('signoff', FORMULAS.signoff)],
     },
   ];
   return {
@@ -264,7 +259,7 @@ export function buildLetter(input: DossierInput): LetterContent {
     language: 'fr',
     template: input.cv.template,
     recipient: company ? templateLine('recipient', company, [OFFER]) : null,
-    subject: templateLine('subject', `Candidature au poste « ${offer.title} »`, [OFFER]),
+    subject: templateLine('subject', FORMULAS.letterSubject(offer.title), [OFFER]),
     paragraphs,
   };
 }
@@ -277,9 +272,9 @@ export function buildMail(input: DossierInput): MailContent {
   return {
     kind: 'mail',
     language: 'fr',
-    subject: templateLine('subject', `Candidature : ${input.offer.title}`, [OFFER]),
+    subject: templateLine('subject', FORMULAS.mailSubject(input.offer.title), [OFFER]),
     lines: [
-      templateLine('greeting', 'Madame, Monsieur,'),
+      templateLine('greeting', FORMULAS.greeting),
       templateLine(
         'application',
         `Je vous adresse ma candidature au poste « ${input.offer.title} »${company ? ` proposé par ${company}` : ''}.`,
@@ -295,12 +290,9 @@ export function buildMail(input: DossierInput): MailContent {
             },
           ]
         : []),
-      templateLine(
-        'attachments',
-        'Vous trouverez en pièces jointes mon CV et ma lettre de motivation.',
-      ),
-      templateLine('closing', 'Je reste à votre disposition pour un entretien.'),
-      templateLine('signoff', 'Bien cordialement,'),
+      templateLine('attachments', FORMULAS.attachments),
+      templateLine('closing', FORMULAS.mailClosing),
+      templateLine('signoff', FORMULAS.mailSignoff),
     ],
   };
 }

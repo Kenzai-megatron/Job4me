@@ -1020,7 +1020,14 @@
           "ai_refused": "Claude a refusé cette rédaction : la lettre et le mail sans IA restent disponibles.",
           "ai_invalid_output": "La réponse de Claude n’était pas exploitable : réessayez plus tard.",
           "ai_failed": "La rédaction a échoué : réessayez plus tard."
-        }
+        },
+        "language": "Langue de la lettre et du mail",
+        "languages": {
+          "fr": "Français",
+          "nl": "Néerlandais",
+          "en": "Anglais"
+        },
+        "offerLanguage": "Annonce rédigée en {{language}} : la lettre et le mail le seront aussi, sauf si vous choisissez une autre langue. Le CV reste en français pour l’instant."
       },
       "blocked": {
         "label": "Bloquée : {{reason}}",

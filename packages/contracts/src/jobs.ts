@@ -21,6 +21,8 @@ export const QUEUES = {
 export interface DossierWriteJob {
   userId: string;
   dossierId: string;
+  /** French, Dutch or English (decision D3); French when absent. */
+  language?: 'fr' | 'nl' | 'en';
 }
 
 /** Ask Claude Sonnet for search keywords (one run of keyword_proposal_run). */

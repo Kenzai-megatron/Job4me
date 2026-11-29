@@ -2,6 +2,7 @@ import type { LetterContent } from '@job4me/contracts';
 import { AlignmentType, Document, Packer, Paragraph, TextRun } from 'docx';
 import { ACCENT, INK, MUTED, pt } from './docx';
 import type { DocumentHeader } from './header';
+import { subjectLine } from './subject';
 import { paragraphLayout } from './letter-pdf';
 
 // The DOCX of a cover letter (phase 4 plan, section 7; ADR 0020), from the same version as its
@@ -66,9 +67,7 @@ export async function renderLetterDocx(
     }),
     new Paragraph({
       spacing: { after: 240 },
-      children: [
-        new TextRun({ text: `Objet : ${content.subject.text}`, bold: true, color: accent }),
-      ],
+      children: [new TextRun({ text: subjectLine(content), bold: true, color: accent })],
     }),
     ...content.paragraphs.flatMap(paragraphsOf),
   );

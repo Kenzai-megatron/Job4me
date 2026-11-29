@@ -422,7 +422,7 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               : await renderCvDocx(content, header);
         } else {
           const header = headerOf(identity, { licences: false, language: content.language });
-          const dated = letterDate(identity.commune, new Date());
+          const dated = letterDate(identity.commune, new Date(), content.language);
           bytes =
             format === 'pdf'
               ? await renderLetterPdf(content, header, dated)
