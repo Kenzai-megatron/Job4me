@@ -1,5 +1,5 @@
 {
-  "id": "bc40b38b-6e1a-496b-918f-fce6e2ae9be8",
+  "id": "2570a7ca-1807-4b54-bc3a-7a77158c49f2",
   "prevId": "e84d06e1-8d11-45c8-ad63-609bf987ec14",
   "version": "7",
   "dialect": "postgresql",
@@ -2982,7 +2982,7 @@
       "checkConstraints": {
         "ai_call_usage_check": {
           "name": "ai_call_usage_check",
-          "value": "\"ai_call\".\"usage\" in ('cv_structuring', 'keywords', 'scoring_quick', 'scoring_detailed', 'scoring_benchmark')"
+          "value": "\"ai_call\".\"usage\" in ('cv_structuring', 'keywords', 'scoring_quick', 'scoring_detailed', 'scoring_benchmark', 'document_writing', 'document_check')"
         },
         "ai_call_status_check": {
           "name": "ai_call_status_check",
