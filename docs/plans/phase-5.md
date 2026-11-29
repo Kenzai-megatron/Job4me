@@ -1,6 +1,6 @@
 # Phase 5 : envoi et suivi, plan détaillé
 
-Proposition du 29/11/2026, **à valider par Mehdi** (section 13). Elle a été préparée pendant la démonstration de la phase 4, avec son accord (« continue », 29/11/2026). Sources : spécification, sections 7, 9, 10, 11, 12 et 14 ; `docs/SOURCES.md`, section 2.8 ; `CLAUDE.md` (« l'IA n'envoie rien »).
+Proposition du 29/11/2026, **validée par Mehdi le 29/11/2026** (section 14) : liaison depuis l'écran Paramètres (D1, contre ma recommandation, avec la commande locale en secours) ; les autres options sont celles que je recommandais. Elle a été préparée pendant la démonstration de la phase 4, avec son accord (« continue », 29/11/2026). Sources : spécification, sections 7, 9, 10, 11, 12 et 14 ; `docs/SOURCES.md`, section 2.8 ; `CLAUDE.md` (« l'IA n'envoie rien »).
 
 ## 1. Résumé
 
@@ -50,11 +50,13 @@ Statuts (spécification, section 7) : à examiner, dossier prêt, en attente d'a
 - **Projet Google Cloud** créé par toi (guide pas à pas) :
   - API Gmail activée ;
   - écran de consentement en usage externe ;
-  - client OAuth de type « application de bureau » ;
+  - client OAuth de type « application web », avec ton adresse de retour ;
   - son identifiant et son secret rangés dans `secrets/`.
-- **Liaison sur la machine de la maison** (décision D1) : la commande `pnpm stack:cli mail:connect` ouvre l'autorisation de Google et reçoit le code sur une adresse locale (`127.0.0.1`), avec PKCE et un état aléatoire.
-  - Aucune adresse publique de retour n'est nécessaire.
-  - L'écran Paramètres montre la boîte liée, ses scopes et sa dernière utilisation, et propose « Déconnecter » (le jeton est alors révoqué chez Google et effacé).
+- **Liaison depuis l'écran Paramètres** (décision D1) :
+  - « Lier ma boîte Gmail » ouvre l'autorisation de Google avec un client OAuth de type « application web ». Google renvoie sur ton adresse Tailscale (`https://job4me.<ton-tailnet>.ts.net/api/mail/oauth/callback`).
+  - Le retour de Google n'apporte pas le cookie de session, qui est en mode strict. La liaison repose donc sur un **état à usage unique** : il est créé par ta session, gardé côté serveur avec le vérificateur PKCE, et valable 10 minutes.
+  - L'écran montre la boîte liée, ses scopes et sa dernière utilisation, et propose « Déconnecter » : le jeton est alors révoqué chez Google et effacé.
+  - **Risque signalé** : Google exige que l'adresse de retour appartienne à un domaine autorisé de l'écran de consentement. S'il refuse ton domaine `ts.net` au moment de l'installation, la commande `pnpm stack:cli mail:connect` (retour sur `127.0.0.1`, client « application de bureau ») sert de secours, avec le même stockage du jeton.
 - **Statut de l'application chez Google** (décision D2) :
   - « en production » non vérifiée : un écran d'avertissement à l'autorisation, mais pas d'expiration hebdomadaire ;
   - ou « Testing » : le jeton expire au bout de 7 jours.
@@ -136,13 +138,13 @@ Exigé par `CLAUDE.md` avant toute fonction mail ; il complétera le [modèle de
 | 6 | Mail réel parti en développement ou en CI | Gmail impossible hors production ; Mailpit en développement ; transport simulé en CI | en test, aucune requête vers Google |
 | 7 | Lecture excessive de la boîte (alertes) | requête limitée à l'alias et aux expéditeurs ; aucun scope de modification ; contenu non gardé, seuls les liens d'offres | requête construite vérifiée ; mails hors alias ignorés |
 | 8 | Données des recruteurs (adresse, nom) | usage limité à la candidature ; conservation de 12 mois après la dernière action (Hypothèse) | purge testée |
-| 9 | Détournement de la liaison OAuth | PKCE et état aléatoire ; retour sur `127.0.0.1` seulement ; secret client dans `secrets/` | état faux ou absent refusé |
+| 9 | Détournement de la liaison OAuth (liaison d'une autre boîte, code intercepté) | état aléatoire à usage unique créé par la session de Mehdi, gardé côté serveur, 10 minutes ; PKCE ; adresse de retour fixe dans la configuration ; secret client dans `secrets/` ; nouvelle authentification avant de lier | état faux, absent, expiré ou déjà utilisé refusé ; aucun jeton gardé sans état valide |
 
 ## 11. Ordre de réalisation
 
 0. **Plan et ADR** : ce plan validé ; ADR 0023 (liaison Gmail et jetons), 0024 (règles et file d'envoi), 0025 (suivi, relances et alertes e-mail).
 1. **Candidatures sans envoi** : tables, statuts, écran Candidatures, canal « par un site » (marquer envoyée), création depuis un dossier prêt.
-2. **Transport et liaison Gmail** : transport (Mailpit, simulé, Gmail), `mail:connect`, boîte liée dans Paramètres, mode test et « Envoyer un test » vers ton adresse.
+2. **Transport et liaison Gmail** : transport (Mailpit, simulé, Gmail), liaison depuis Paramètres (état à usage unique, PKCE), boîte liée, mode test et « Envoyer un test » vers ton adresse ; commande `mail:connect` en secours si Google refuse l'adresse de retour.
 3. **Règles et file d'envoi** : règles et leur écran, destinataire vérifié, contrôle final, file avec délai d'annulation, approbation, bouton d'arrêt, suspension, quota, audit, notifications.
 4. **Relances et résumé de la semaine**.
 5. **Alertes e-mail et réponses** (si D3 l'accepte) : `gmail.readonly`, lecture de l'alias, nouvelle source, réponse détectée.
@@ -153,7 +155,7 @@ Exigé par `CLAUDE.md` avant toute fonction mail ; il complétera le [modèle de
 ## 12. Hypothèses de la spécification que je précise
 
 1. **Quota** : 10 envois par semaine (le quota Premium de la spécification) en attendant les formules de la phase 6.
-2. **Liaison par commande locale** plutôt que depuis l'écran : Google refuse les adresses de retour sur un domaine non vérifié pour un client web, et une adresse locale évite d'exposer un point d'entrée OAuth.
+2. **Liaison depuis l'écran** (choix de Mehdi) : le point d'entrée du retour OAuth est public sur le réseau Tailscale ; il n'accepte qu'un état à usage unique créé par la session de Mehdi.
 3. **Approbation par défaut** : la spécification décrit l'envoi automatique ; je propose de commencer par l'approbation de chaque envoi, l'automatique s'activant à part, une fois la confiance établie.
 4. **Pas de relance par Claude** : un modèle court et factuel suffit, et il n'y a rien à contrôler.
 
@@ -165,3 +167,13 @@ Exigé par `CLAUDE.md` avant toute fonction mail ; il complétera le [modèle de
 | D2 | Statut de l'application chez Google | **a.** « en production » non vérifiée (avertissement à l'autorisation, pas de reconnexion) ; **b.** « Testing » (reconnexion chaque semaine) | a |
 | D3 | Lecture des alertes e-mail (`gmail.readonly`) | **a.** en fin de phase 5, activable à part ; **b.** plus tard (phase 7) ; **c.** jamais | a |
 | D4 | Envoi | **a.** approbation de chaque envoi par défaut, l'automatique s'activant à part ; **b.** envoi automatique selon les règles dès la sortie du mode test | a |
+
+## 14. Décisions prises le 29/11/2026
+
+| # | Décision |
+| --- | --- |
+| D1 | Liaison Gmail depuis l'écran Paramètres, retour sur l'adresse Tailscale (état à usage unique, PKCE) ; la commande locale en secours si Google refuse l'adresse de retour |
+| D2 | Application Google « en production » non vérifiée : avertissement à l'autorisation, pas de reconnexion hebdomadaire |
+| D3 | Lecture des alertes e-mail de l'alias `+offres` (`gmail.readonly`) en fin de phase 5, activable à part |
+| D4 | Approbation de chaque envoi par défaut ; l'envoi automatique selon les règles s'active à part, avec une nouvelle authentification |
+| D5 | Claude fusionne chaque pull request après une CI verte (décision D8 de la phase 4, reconduite) |
