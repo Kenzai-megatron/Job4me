@@ -7,12 +7,12 @@ import type { DocumentHeader } from './header';
 // column, standard headings, Calibri (decision D6), the identity's header inserted here. Sizes in
 // half-points: nothing under 9 points, no text in a colour close to the page.
 
-const INK = '1A1A1A';
-const MUTED = '4B5563';
+export const INK = '1A1A1A';
+export const MUTED = '4B5563';
 const LINE = 'D1D5DB';
-const ACCENT = '1E3A8A';
+export const ACCENT = '1E3A8A';
 
-const pt = (points: number) => Math.round(points * 2);
+export const pt = (points: number) => Math.round(points * 2);
 
 function entryParagraphs(entry: CvEntry, section: CvSection['kind']): Paragraph[] {
   const compact = section !== 'experience' && section !== 'achievements';

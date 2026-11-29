@@ -1,0 +1,276 @@
+import type { Dossier, DossierList, ManualOfferResponse, MasterCv } from '@job4me/contracts';
+import { and, eq, schema, withUser } from '@job4me/db';
+import { extractImport } from '@job4me/imports/extract';
+import { pdfTextItems } from '@job4me/imports/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestApp } from './testing/app';
+import { signedInBrowser } from './testing/session';
+
+// The dossier of an offer without AI (phase 4 plan, section 5; ADR 0020): the CV adapted from a
+// master CV by order only, the letter and the mail from templates, one dossier per offer, kept to
+// its account, exported with the identity's header. A fictitious profile only.
+
+let ctx: Awaited<ReturnType<typeof createTestApp>>;
+
+beforeAll(async () => {
+  ctx = await createTestApp({ queue: { send: () => Promise.resolve('job') } });
+});
+
+afterAll(async () => {
+  await ctx?.close();
+});
+
+const identity = {
+  fullName: 'Alex Exemple',
+  email: 'alex.exemple@example.org',
+  phone: '+32 470 12 34 56',
+  commune: 'Schaerbeek',
+  drivingLicences: ['B'],
+  transport: [],
+};
+
+const limits = {
+  archive: {
+    maxEntries: 100,
+    maxTotalUncompressedBytes: 50_000_000,
+    maxEntryUncompressedBytes: 20_000_000,
+    maxCompressionRatio: 200,
+    minRatioCheckBytes: 100_000,
+  },
+  maxPdfPages: 10,
+  maxExtractedChars: 100_000,
+  maxLinkedinRows: 100,
+};
+
+/** A fictitious profile: two target jobs, an experience with two achievements, two skills. */
+async function profileOf(userId: string, jobs = ['Comptable', 'Contrôleur de gestion']) {
+  return withUser(ctx.deps.db, userId, async (tx) => {
+    const targetJobs = jobs.length
+      ? await tx
+          .insert(schema.targetJobs)
+          .values(jobs.map((title, position) => ({ userId, title, position })))
+          .returning()
+      : [];
+    const [experience] = await tx
+      .insert(schema.experiences)
+      .values({
+        userId,
+        title: 'Comptable',
+        employer: 'Exemple SA',
+        startMonth: '2021-09',
+        current: true,
+      })
+      .returning();
+    const facts = await tx
+      .insert(schema.facts)
+      .values([
+        {
+          userId,
+          text: 'Clôtures mensuelles en 5 jours au lieu de 8.',
+          experienceId: experience!.id,
+        },
+        {
+          userId,
+          text: 'Migration de la comptabilité vers Winbooks.',
+          experienceId: experience!.id,
+        },
+      ])
+      .returning();
+    await tx.insert(schema.skills).values([
+      { userId, name: 'Winbooks', level: 'expert', years: 4 },
+      { userId, name: 'SAP', level: 'intermediate', years: 2 },
+    ]);
+    return { jobs: targetJobs, facts };
+  });
+}
+
+async function offerOf(
+  browser: Awaited<ReturnType<typeof signedInBrowser>>['browser'],
+  userId: string,
+  recognised: string | null,
+) {
+  const response = await browser.post('/api/offers', {
+    title: 'Contrôleur de gestion (H/F/X)',
+    company: 'Exemple Retail',
+    text: 'Reporting sous SAP et migration de la comptabilité vers un nouvel outil.',
+  });
+  const { offer } = response.json<ManualOfferResponse>();
+  if (recognised) {
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx.insert(schema.offerScores).values({
+        userId,
+        offerId: offer.id,
+        method: 'rules',
+        score: 82,
+        confidence: 'low',
+        factors: [{ kind: 'title', strength: 'target', match: recognised }],
+        profileVersion: 'p',
+        offerVersion: 'o',
+      }),
+    );
+  }
+  return offer.id;
+}
+
+const textOf = (dossier: Dossier) => JSON.stringify([dossier.cv, dossier.letter, dossier.mail]);
+
+describe('dossiers', () => {
+  it('prepares the adapted CV, the letter and the mail from the master CV of the recognised job, once', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier');
+    await browser.send('PUT', '/api/profile/identity', identity);
+    const { jobs } = await profileOf(userId);
+    await browser.post('/api/master-cvs', { targetJobId: jobs[0]!.id });
+    const controller = (
+      await browser.post('/api/master-cvs', { targetJobId: jobs[1]!.id })
+    ).json<MasterCv>();
+    await browser.send('PUT', `/api/master-cvs/${controller.id}`, {
+      template: 'modern',
+      layout: { order: [], hidden: [], summary: null, licences: false },
+    });
+    const offerId = await offerOf(browser, userId, 'Contrôleur de gestion');
+
+    const response = await browser.post(`/api/offers/${offerId}/dossier`, {});
+    expect(response.statusCode).toBe(200);
+    const dossier = response.json<Dossier>();
+    expect(dossier).toMatchObject({
+      offerId,
+      offerTitle: 'Contrôleur de gestion (H/F/X)',
+      offerCompany: 'Exemple Retail',
+      status: 'draft',
+      language: 'fr',
+      masterCvId: controller.id,
+      targetJob: 'Contrôleur de gestion',
+      relevance: { facts: 1, skills: 1 },
+      cv: { version: { number: 1, origin: 'profile' }, content: { template: 'modern' } },
+      letter: { version: { number: 1, origin: 'template' }, content: { template: 'modern' } },
+      mail: { version: { number: 1, origin: 'template' } },
+    });
+    // The skill the offer names first; the achievement it asks for first.
+    const skills = dossier.cv.content.sections.find((section) => section.kind === 'skills');
+    expect(skills?.entries.map((entry) => entry.heading.text)).toEqual(['SAP', 'Winbooks']);
+    const experience = dossier.cv.content.sections.find((section) => section.kind === 'experience');
+    expect(experience?.entries[0]?.lines.map((line) => line.text)).toEqual([
+      'Migration de la comptabilité vers Winbooks.',
+      'Clôtures mensuelles en 5 jours au lieu de 8.',
+    ]);
+    expect(dossier.letter.content.subject.text).toBe(
+      'Candidature au poste « Contrôleur de gestion (H/F/X) »',
+    );
+    expect(dossier.mail.content.subject.text).toBe('Candidature : Contrôleur de gestion (H/F/X)');
+    // The identity never enters a document: it is added at export.
+    for (const value of [identity.fullName, identity.email, identity.phone, identity.commune]) {
+      expect(textOf(dossier)).not.toContain(value);
+    }
+
+    // Asked twice: the same dossier.
+    const again = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    expect(again.id).toBe(dossier.id);
+    const all = (await browser.get('/api/dossiers')).json<DossierList>();
+    expect(all.dossiers.map((item) => item.id)).toEqual([dossier.id]);
+    const ofOffer = (await browser.get(`/api/dossiers?offerId=${offerId}`)).json<DossierList>();
+    expect(ofOffer.dossiers).toHaveLength(1);
+    const read = (await browser.get(`/api/dossiers/${dossier.id}`)).json<Dossier>();
+    expect(read).toEqual(dossier);
+  });
+
+  it('starts from the first master CV, else the first target job, and needs one', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-start');
+    await profileOf(userId, []);
+    const offerId = await offerOf(browser, userId, null);
+    const refused = await browser.post(`/api/offers/${offerId}/dossier`, {});
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({ error: 'dossier_needs_target_job' });
+
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx.insert(schema.targetJobs).values({ userId, title: 'Analyste financier', position: 0 }),
+    );
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    expect(dossier).toMatchObject({ masterCvId: null, targetJob: 'Analyste financier' });
+  });
+
+  it('exports the letter with the header and the signature, the CV under the offer’s name; never the mail', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-export');
+    await browser.send('PUT', '/api/profile/identity', identity);
+    await profileOf(userId);
+    const offerId = await offerOf(browser, userId, 'Comptable');
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+
+    const pdf = await browser.get(`/api/documents/${dossier.letter.documentId}/export?format=pdf`);
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-disposition']).toBe(
+      `attachment; filename="Lettre - Controleur de gestion (H F X).pdf"; filename*=UTF-8''Lettre%20-%20Contr%C3%B4leur%20de%20gestion%20(H%20F%20X).pdf`,
+    );
+    const { document } = await extractImport('cv_pdf', pdf.rawPayload, limits);
+    // The prose wraps over several lines of the page: read it as one.
+    const text = (document.kind === 'text' ? document.text : '').replace(/\s+/gu, ' ');
+    const expected = [
+      'Alex Exemple',
+      'alex.exemple@example.org',
+      'Exemple Retail',
+      'Schaerbeek, le',
+      'Objet : Candidature au poste « Contrôleur de gestion (H/F/X) »',
+      'Madame, Monsieur,',
+      'J’occupe actuellement le poste de Comptable chez Exemple SA, depuis septembre 2021.',
+      'Migration de la comptabilité vers Winbooks.',
+      'Veuillez agréer, Madame, Monsieur, l’expression de mes salutations distinguées.',
+      'Alex Exemple',
+    ];
+    let from = 0;
+    for (const piece of expected) {
+      const at = text.indexOf(piece, from);
+      expect(at, piece).toBeGreaterThanOrEqual(from);
+      from = at + piece.length;
+    }
+    const items = await pdfTextItems(pdf.rawPayload);
+    expect(Math.min(...items.map((item) => item.size))).toBeGreaterThanOrEqual(9);
+
+    const docx = await browser.get(
+      `/api/documents/${dossier.letter.documentId}/export?format=docx`,
+    );
+    expect(docx.statusCode).toBe(200);
+    const read = await extractImport('cv_docx', docx.rawPayload, limits);
+    const docxText = read.document.kind === 'text' ? read.document.text : '';
+    expect(docxText).toContain('Objet : Candidature au poste « Contrôleur de gestion (H/F/X) »');
+    expect(docxText).toContain('Alex Exemple');
+
+    const cv = await browser.get(`/api/documents/${dossier.cv.documentId}/export?format=pdf`);
+    expect(cv.headers['content-disposition']).toContain(
+      `filename*=UTF-8''CV%20-%20Contr%C3%B4leur%20de%20gestion%20(H%20F%20X).pdf`,
+    );
+    const mail = await browser.get(`/api/documents/${dossier.mail.documentId}/export?format=pdf`);
+    expect(mail.statusCode).toBe(404);
+  });
+
+  it('keeps each dossier to its account', async () => {
+    const alice = await signedInBrowser(ctx, 'dossier-alice');
+    await profileOf(alice.userId);
+    const offerId = await offerOf(alice.browser, alice.userId, null);
+    const dossier = (
+      await alice.browser.post(`/api/offers/${offerId}/dossier`, {})
+    ).json<Dossier>();
+    const bob = await signedInBrowser(ctx, 'dossier-bob');
+    await profileOf(bob.userId);
+    expect((await bob.browser.get(`/api/dossiers/${dossier.id}`)).statusCode).toBe(404);
+    expect((await bob.browser.post(`/api/offers/${offerId}/dossier`, {})).statusCode).toBe(404);
+    expect(
+      (await bob.browser.get(`/api/documents/${dossier.letter.documentId}/export?format=pdf`))
+        .statusCode,
+    ).toBe(404);
+    expect((await bob.browser.get('/api/dossiers')).json<DossierList>().dossiers).toEqual([]);
+  });
+
+  it('outlives the purge of its offer, which it still names', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'dossier-purge');
+    await profileOf(userId);
+    const offerId = await offerOf(browser, userId, null);
+    const dossier = (await browser.post(`/api/offers/${offerId}/dossier`, {})).json<Dossier>();
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx
+        .delete(schema.offers)
+        .where(and(eq(schema.offers.id, offerId), eq(schema.offers.userId, userId))),
+    );
+    const read = (await browser.get(`/api/dossiers/${dossier.id}`)).json<Dossier>();
+    expect(read).toMatchObject({ offerId: null, offerTitle: 'Contrôleur de gestion (H/F/X)' });
+    expect(read.letter.documentId).toBe(dossier.letter.documentId);
+  });
+});

@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { offers } from './collect-schema';
 import { common, ownerPolicy, targetJobs } from './profile-schema';
 
 // Phase 4 documents (plan, section 3; ADR 0020): master CVs, documents and their versions. Every
@@ -37,21 +38,53 @@ export const masterCvs = pgTable(
   ],
 );
 
-/** A CV, a letter or a mail: of a master CV now, of an offer's dossier from lot 3. */
+/**
+ * The dossier of an offer (phase 4 plan, section 5): an adapted CV, a letter and a mail. It keeps
+ * the title and employer of its offer: when the offer is purged (ADR 0015), the dossier stays,
+ * its offer null.
+ */
+export const dossiers = pgTable(
+  'dossier',
+  {
+    ...common(),
+    offerId: uuid('offer_id').references(() => offers.id, { onDelete: 'set null' }),
+    offerTitle: text('offer_title').notNull(),
+    offerCompany: text('offer_company'),
+    /** The master CV the adapted CV started from. */
+    masterCvId: uuid('master_cv_id').references(() => masterCvs.id, { onDelete: 'set null' }),
+    language: text('language').notNull().default('fr'),
+    status: text('status').notNull().default('draft'),
+    /** What moved up in the adapted CV because the offer asks for it: { facts, skills }. */
+    relevance: jsonb('relevance').$type<{ facts: number; skills: number }>().notNull(),
+  },
+  (t) => [
+    uniqueIndex('dossier_offer_idx').on(t.offerId),
+    index('dossier_user_idx').on(t.userId),
+    check('dossier_language_check', sql`${t.language} in ('fr', 'nl', 'en')`),
+    check('dossier_status_check', sql`${t.status} in ('draft', 'ready')`),
+    check('dossier_offer_title_check', sql`char_length(${t.offerTitle}) between 1 and 300`),
+    ownerPolicy('dossier'),
+  ],
+);
+
+/** A CV, a letter or a mail: of a master CV, or of an offer's dossier, never both. */
 export const documents = pgTable(
   'document',
   {
     ...common(),
     masterCvId: uuid('master_cv_id').references(() => masterCvs.id, { onDelete: 'cascade' }),
+    dossierId: uuid('dossier_id').references(() => dossiers.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
     /** The version shown and exported. */
     currentVersion: integer('current_version').notNull().default(1),
   },
   (t) => [
     uniqueIndex('document_master_cv_idx').on(t.masterCvId, t.kind),
+    uniqueIndex('document_dossier_idx').on(t.dossierId, t.kind),
     index('document_user_idx').on(t.userId),
     check('document_kind_check', sql`${t.kind} in ('cv', 'letter', 'mail')`),
     check('document_current_version_check', sql`${t.currentVersion} >= 1`),
+    check('document_owner_check', sql`(${t.masterCvId} is null) <> (${t.dossierId} is null)`),
     ownerPolicy('document'),
   ],
 );
@@ -81,5 +114,6 @@ export const documentVersions = pgTable(
 );
 
 export type MasterCvRow = typeof masterCvs.$inferSelect;
+export type DossierRow = typeof dossiers.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;
 export type DocumentVersionRow = typeof documentVersions.$inferSelect;

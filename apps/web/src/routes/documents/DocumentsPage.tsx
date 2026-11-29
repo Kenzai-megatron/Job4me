@@ -6,18 +6,19 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import { masterCvsQuery } from '../../api/documents';
+import { dossiersQuery, masterCvsQuery } from '../../api/documents';
 import { errorMessage } from '../../components/errors';
 
 /**
  * Documents (phase 4 plan, section 7): a master CV per target job, built from the profile without
- * AI; the dossiers of the offers come with lot 3.
+ * AI, and the dossiers prepared for the offers.
  */
 export function DocumentsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const list = useQuery(masterCvsQuery);
+  const dossiers = useQuery(dossiersQuery());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const items = list.data?.masterCvs ?? [];
@@ -97,6 +98,51 @@ export function DocumentsPage() {
                       {t('documents.create')}
                     </Button>
                   )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Card>
+
+      <Card aria-labelledby="documents-dossiers-title">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="documents-dossiers-title" className="text-lg font-semibold">
+              {t('documents.dossiersTitle')}
+            </h2>
+            <p className="text-sm text-muted">{t('documents.dossiersIntro')}</p>
+          </div>
+          {dossiers.isError ? <Alert tone="error">{errorMessage(t, dossiers.error)}</Alert> : null}
+          {dossiers.isSuccess && dossiers.data.dossiers.length === 0 ? (
+            <p className="text-sm">{t('documents.noDossier')}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line">
+              {(dossiers.data?.dossiers ?? []).map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div className="flex flex-col gap-1">
+                    <span className="font-semibold">{item.offerTitle}</span>
+                    <span className="text-sm text-muted">
+                      {[
+                        item.offerCompany,
+                        t(`documents.statuses.${item.status}`),
+                        formatDateTime(item.updatedAt),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                  <Link
+                    to="/documents/dossiers/$dossierId"
+                    params={{ dossierId: item.id }}
+                    aria-label={t('documents.openDossier', { title: item.offerTitle })}
+                    className="inline-flex min-h-11 items-center rounded-md px-4 font-semibold text-accent hover:bg-accent-soft"
+                  >
+                    {t('documents.open')}
+                  </Link>
                 </li>
               ))}
             </ul>

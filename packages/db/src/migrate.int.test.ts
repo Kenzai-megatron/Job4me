@@ -41,6 +41,7 @@ describe('migrations', () => {
       'dataset',
       'document',
       'document_version',
+      'dossier',
       'education',
       'elimination_rule',
       'excluded_company',
@@ -107,6 +108,7 @@ describe('migrations', () => {
       'offer_rating',
       'scoring_benchmark',
       'master_cv',
+      'dossier',
       'document',
       'document_version',
     ]) {

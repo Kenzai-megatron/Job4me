@@ -22,3 +22,8 @@ Statut : acceptée le 24/11/2026 (plan de la phase 4, décision D2).
 
 - Une reformulation trop libre est bloquée plutôt que laissée passer : l'erreur coûte une correction à Mehdi, jamais un CV faux envoyé.
 - Le contrôle par Claude Haiku coûte moins d'un centime par dossier ; IA coupée ou plafond atteint, les lignes de Claude non contrôlées restent bloquées.
+
+## Mise en œuvre partielle (lot 3 de la phase 4, 29/11/2026)
+
+- Les documents sans IA ne passent pas par le contrôle : chaque ligne y est un fait du profil cité tel quel (origine « profil ») ou une phrase du modèle qui l'enchâsse avec sa source (origine « modèle »).
+- Les formules de la lettre et du mail (salutation, remerciement, formule de politesse, annonce des pièces jointes) sont les seules lignes sans source : elles ne disent rien du candidat, elles sont écrites par le modèle et ne le seront jamais par l'IA. Le contrôle du lot 4 les reconnaîtra à leur origine.

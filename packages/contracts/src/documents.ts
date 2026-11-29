@@ -109,10 +109,17 @@ export const cvContentSchema = z.object({
 });
 export type CvContent = z.infer<typeof cvContentSchema>;
 
+/**
+ * A cover letter: the employer it goes to and its subject, both from the offer, then its
+ * paragraphs. The greeting and the closing formulas are always written by the template, never by
+ * the AI (ADR 0021): they state nothing about Mehdi.
+ */
 export const letterContentSchema = z.object({
   kind: z.literal('letter'),
   language: z.enum(documentLanguages),
   template: z.enum(documentTemplates),
+  recipient: documentLineSchema.nullable(),
+  subject: documentLineSchema,
   paragraphs: z.array(z.object({ key, lines: z.array(documentLineSchema).max(12) })).max(8),
 });
 export type LetterContent = z.infer<typeof letterContentSchema>;
@@ -169,7 +176,7 @@ export const documentVersionParamsSchema = z.object({
 
 /**
  * Mehdi's choices for a master CV (phase 4 plan, section 4): the order of its elements, the ones
- * left out, and an optional summary he writes himself. An element not named keeps the default
+ * left out, and an optional summary in Mehdi's own words. An element not named keeps the default
  * order of its section, after the named ones.
  */
 export const masterCvLayoutSchema = z.object({
@@ -227,3 +234,46 @@ export const masterCvUpdateSchema = z.object({
   layout: masterCvLayoutSchema,
 });
 export type MasterCvUpdate = z.infer<typeof masterCvUpdateSchema>;
+
+/**
+ * The dossier of an offer (phase 4 plan, section 5): an adapted CV, a letter and a mail. It keeps
+ * the title and employer of its offer, so that it outlives the offer's purge (offer null then).
+ */
+export const dossierStatuses = ['draft', 'ready'] as const;
+export type DossierStatus = (typeof dossierStatuses)[number];
+
+export const dossierSummarySchema = z.object({
+  id: z.uuid(),
+  offerId: z.uuid().nullable(),
+  offerTitle: z.string(),
+  offerCompany: z.string().nullable(),
+  status: z.enum(dossierStatuses),
+  language: z.enum(documentLanguages),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type DossierSummary = z.infer<typeof dossierSummarySchema>;
+export const dossierListSchema = z.object({ dossiers: z.array(dossierSummarySchema) });
+export type DossierList = z.infer<typeof dossierListSchema>;
+export const dossierListQuerySchema = z.object({ offerId: z.uuid().optional() });
+
+const dossierDocument = <T extends z.ZodType>(content: T) =>
+  z.object({ documentId: z.uuid(), version: documentVersionSummarySchema, content });
+
+export const dossierSchema = dossierSummarySchema.extend({
+  /** The master CV the adapted CV started from; null when there was none, or it is gone. */
+  masterCvId: z.uuid().nullable(),
+  targetJob: z.string(),
+  /** What moved up because the offer asks for it: achievements and skills. */
+  relevance: z.object({
+    facts: z.number().int().min(0),
+    skills: z.number().int().min(0),
+  }),
+  cv: dossierDocument(cvContentSchema),
+  letter: dossierDocument(letterContentSchema),
+  mail: dossierDocument(mailContentSchema),
+});
+export type Dossier = z.infer<typeof dossierSchema>;
+
+/** « Préparer le dossier »: from the master CV of the target job the offer matches, or another. */
+export const dossierCreateSchema = z.object({ masterCvId: z.uuid().optional() });

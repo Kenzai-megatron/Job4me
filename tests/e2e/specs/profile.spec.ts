@@ -149,6 +149,42 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
     expect((await download).suggestedFilename()).toBe(file);
   }
 
+  // The dossier of an offer (phase 4, lot 3): the CV adapted, the letter and the mail, no AI.
+  await page.getByRole('link', { name: 'Offres' }).first().click();
+  await page.getByRole('button', { name: 'Ajouter une offre' }).click();
+  const offerForm = page.locator('form');
+  await offerForm.getByLabel('Intitulé').fill('Data Analyst (H/F/X)');
+  await offerForm.getByLabel('Employeur').fill('Exemple Retail');
+  await offerForm.getByLabel("Texte de l'annonce").fill('Requêtes SQL et tableaux de bord.');
+  await offerForm.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(page.getByRole('status')).toHaveText('Offre ajoutée.');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Data Analyst (H/F/X)' })
+    .getByRole('link', { name: 'Data Analyst (H/F/X)' })
+    .click();
+  await page.getByRole('button', { name: 'Préparer le dossier' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Dossier : Data Analyst (H/F/X)', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'CV adapté : Analyste de données' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Lettre de motivation' })).toContainText(
+    'Objet : Candidature au poste « Data Analyst (H/F/X) »',
+  );
+  await expect(page.getByRole('region', { name: 'Mail au recruteur' })).toContainText(
+    'Je vous adresse ma candidature au poste « Data Analyst (H/F/X) » proposé par Exemple Retail.',
+  );
+  await expectAccessible(page);
+  const letter = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Lettre en PDF' }).click();
+  expect((await letter).suggestedFilename()).toBe('Lettre - Data Analyst (H F X).pdf');
+  // Back on the offer, the dossier opens: it is never prepared twice.
+  await page.getByRole('link', { name: 'Voir l’offre' }).click();
+  await page.getByRole('link', { name: 'Ouvrir le dossier' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Dossier : Data Analyst (H/F/X)', level: 1 }),
+  ).toBeVisible();
+
   // Settings > AI: the spending against the caps, never the content of the calls.
   await page.getByRole('link', { name: 'Paramètres' }).first().click();
   await page

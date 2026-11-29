@@ -1,4 +1,5 @@
 import {
+  type Dossier,
   type Offer,
   type OfferPosting,
   type OfferUnmergeResponse,
@@ -8,12 +9,13 @@ import {
 import { formatDate } from '@job4me/i18n';
 import { Alert, Badge, Button, Card, Spinner, TextAreaField, TextField } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { benchmarksQuery } from '../../api/ai';
 import { api } from '../../api/client';
 import { offerQuery, safeLink } from '../../api/collect';
+import { dossiersQuery } from '../../api/documents';
 import { errorMessage } from '../../components/errors';
 import { usePlaceLabel, useSourceNames } from './OffersPage';
 import { OfferScoreBadge, useFactorLabels } from './score';
@@ -309,6 +311,65 @@ function RatingSection({ offer }: { offer: Offer }) {
  * One announcement (ADR 0016): its score and what made it, Mehdi's own rating, its retained
  * posting, then every site that carries it, with "not the same offer" to undo a wrong merge.
  */
+/**
+ * The dossier of the offer (phase 4 plan, section 5): « Préparer le dossier » writes the adapted
+ * CV, the letter and the mail without AI, from the facts of the profile; then it opens.
+ */
+function DossierSection({ offerId }: { offerId: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const existing = useQuery(dossiersQuery(offerId));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dossier = existing.data?.dossiers[0];
+
+  const prepare = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await api.post<Dossier>(`/api/offers/${offerId}/dossier`, {});
+      await queryClient.invalidateQueries({ queryKey: ['documents'] });
+      await navigate({
+        to: '/documents/dossiers/$dossierId',
+        params: { dossierId: created.id },
+      });
+    } catch (caught) {
+      setError(errorMessage(t, caught));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card aria-labelledby="offer-dossier-title">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="offer-dossier-title" className="text-lg font-semibold">
+            {t('offer.dossier.title')}
+          </h2>
+          <p className="text-sm text-muted">{t('offer.dossier.intro')}</p>
+        </div>
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {existing.isSuccess ? (
+          dossier ? (
+            <Link
+              to="/documents/dossiers/$dossierId"
+              params={{ dossierId: dossier.id }}
+              className="inline-flex min-h-11 items-center self-start rounded-md border border-line-strong px-4 font-semibold text-accent hover:bg-accent-soft"
+            >
+              {t('offer.dossier.open')}
+            </Link>
+          ) : (
+            <Button className="self-start" loading={busy} onClick={() => void prepare()}>
+              {t('offer.dossier.prepare')}
+            </Button>
+          )
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
 export function OfferPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -378,6 +439,8 @@ export function OfferPage() {
               </Alert>
             ) : null}
           </div>
+
+          <DossierSection key={`dossier-${data.id}`} offerId={data.id} />
 
           <RatingSection key={data.id} offer={data} />
 

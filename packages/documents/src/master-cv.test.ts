@@ -103,7 +103,7 @@ describe('the master CV', () => {
     ]);
   });
 
-  it('follows Mehdi’s order and hides what he leaves out, with his own summary', () => {
+  it('follows Mehdi’s order and hides what is left out, with Mehdi’s own summary', () => {
     const layout = {
       order: [`experience:${id(10)}`, `fact:${id(21)}`, `skill:${id(32)}`],
       hidden: [`description:${id(11)}`, `skill:${id(30)}`, `fact:${id(23)}`],

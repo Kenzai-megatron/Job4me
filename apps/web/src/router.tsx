@@ -13,6 +13,7 @@ import { EnrollPage } from './routes/EnrollPage';
 import { HomePage } from './routes/HomePage';
 import { LoginPage } from './routes/LoginPage';
 import { DocumentsPage } from './routes/documents/DocumentsPage';
+import { DossierPage } from './routes/documents/DossierPage';
 import { MasterCvPage } from './routes/documents/MasterCvPage';
 import { PlaceholderPage } from './routes/PlaceholderPage';
 import { ProfilePage } from './routes/profile/ProfilePage';
@@ -91,6 +92,11 @@ const masterCvRoute = createRoute({
   path: '/documents/cv/$masterCvId',
   component: MasterCvPage,
 });
+const dossierRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/documents/dossiers/$dossierId',
+  component: DossierPage,
+});
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/profile',
@@ -133,6 +139,7 @@ const routeTree = rootRoute.addChildren([
     applicationsRoute,
     documentsRoute,
     masterCvRoute,
+    dossierRoute,
     profileRoute,
     importReviewRoute,
     securityRoute,
