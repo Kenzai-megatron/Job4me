@@ -52,6 +52,7 @@ describe('applications', () => {
       status: 'ready',
       applyUrl: 'https://example.org/offres/comptable',
       sentAt: null,
+      dossierStatus: 'ready',
       next: ['sent', 'archived'],
     });
     expect(application.events).toMatchObject([
@@ -100,13 +101,25 @@ describe('applications', () => {
     expect((await browser.post(path, { status: 'scheduled' })).statusCode).toBe(409);
   });
 
-  it('starts « à examiner » while its dossier is not ready', async () => {
+  it('starts « à examiner » while its dossier is not ready, then waits for it', async () => {
     const { browser, userId } = await signedInBrowser(ctx, 'application-review');
     const { dossierId } = await dossierOf(browser, userId, false);
     const application = (
       await browser.post(`/api/dossiers/${dossierId}/application`, {})
     ).json<Application>();
-    expect(application).toMatchObject({ status: 'to_review', next: ['ready', 'archived'] });
+    expect(application).toMatchObject({
+      status: 'to_review',
+      dossierStatus: 'draft',
+      next: ['archived'],
+    });
+    const path = `/api/applications/${application.id}/status`;
+    // « Dossier prêt » waits for the dossier to be ready.
+    expect((await browser.post(path, { status: 'ready' })).statusCode).toBe(409);
+    await browser.post(`/api/dossiers/${dossierId}/ready`, {});
+    const read = (await browser.get(`/api/applications/${application.id}`)).json<Application>();
+    expect(read).toMatchObject({ dossierStatus: 'ready', next: ['ready', 'archived'] });
+    const ready = (await browser.post(path, { status: 'ready' })).json<Application>();
+    expect(ready).toMatchObject({ status: 'ready', next: ['sent', 'archived'] });
   });
 
   it('keeps each application to its account, and its history never rewritten', async () => {

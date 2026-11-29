@@ -1,5 +1,9 @@
 import {
   aiCallStatuses,
+  applicationActors,
+  applicationChannels,
+  applicationStatuses,
+  manualTransitions,
   aiUsages,
   benchmarkErrorCodes,
   collectErrorCodes,
@@ -57,6 +61,12 @@ describe('translation files', () => {
       ...cvSectionKinds.map((kind) => `documents.sections.${kind}`),
       ...documentTemplates.map((name) => `documents.templates.${name}`),
       ...versionOrigins.map((origin) => `documents.origins.${origin}`),
+      ...applicationStatuses.map((status) => `applications.statuses.${status}`),
+      ...Object.values(manualTransitions)
+        .flat()
+        .map((status) => `applications.moves.${status}`),
+      ...applicationChannels.map((channel) => `applications.channels.${channel}`),
+      ...applicationActors.map((actor) => `applications.actors.${actor}`),
     ];
     for (const key of expected) expect(french).toContain(key);
   });

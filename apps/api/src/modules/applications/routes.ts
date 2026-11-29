@@ -5,6 +5,7 @@ import {
   applicationSchema,
   applicationStatusChangeSchema,
   applicationSummarySchema,
+  type DossierStatus,
   manualTransitions,
   profileIdParamsSchema,
 } from '@job4me/contracts';
@@ -49,10 +50,26 @@ function summaryOf(row: ApplicationRow) {
   });
 }
 
-/** The statuses Mehdi may move an application to by hand: a mail is never marked sent by hand. */
-function nextOf(row: ApplicationRow): ApplicationStatus[] {
+/**
+ * The statuses Mehdi may move an application to by hand: a mail is never marked sent by hand, and
+ * « dossier prêt » waits for its dossier to be ready.
+ */
+function nextOf(row: ApplicationRow, dossierStatus: DossierStatus | null): ApplicationStatus[] {
   const next = manualTransitions[row.status as ApplicationStatus] ?? [];
-  return row.channel === 'mail' ? next.filter((status) => status !== 'sent') : [...next];
+  return next.filter(
+    (status) =>
+      !(row.channel === 'mail' && status === 'sent') &&
+      !(status === 'ready' && row.status === 'to_review' && dossierStatus !== 'ready'),
+  );
+}
+
+async function dossierStatusOf(tx: Transaction, userId: string, row: ApplicationRow) {
+  if (!row.dossierId) return null;
+  const [dossier] = await tx
+    .select({ status: schema.dossiers.status })
+    .from(schema.dossiers)
+    .where(and(eq(schema.dossiers.id, row.dossierId), eq(schema.dossiers.userId, userId)));
+  return (dossier?.status as DossierStatus | undefined) ?? null;
 }
 
 async function applicationRow(tx: Transaction, userId: string, id: string) {
@@ -78,8 +95,10 @@ async function loadApplication(
       ),
     )
     .orderBy(asc(schema.applicationEvents.createdAt), asc(schema.applicationEvents.id));
+  const dossierStatus = await dossierStatusOf(tx, userId, row);
   return applicationSchema.parse({
     ...summaryOf(row),
+    dossierStatus,
     events: events.map((event) => ({
       fromStatus: event.fromStatus,
       toStatus: event.toStatus,
@@ -87,7 +106,7 @@ async function loadApplication(
       note: event.note,
       at: event.createdAt.toISOString(),
     })),
-    next: nextOf(row),
+    next: nextOf(row, dossierStatus),
   });
 }
 
@@ -215,7 +234,9 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             )
             .for('update');
           if (!row) throw new HttpError(404, 'not_found');
-          if (!nextOf(row).includes(status)) throw new HttpError(409, 'status_not_allowed');
+          if (!nextOf(row, await dossierStatusOf(tx, userId, row)).includes(status)) {
+            throw new HttpError(409, 'status_not_allowed');
+          }
           const now = new Date();
           const [updated] = await tx
             .update(schema.applications)

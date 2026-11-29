@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dossierStatuses } from './documents';
 
 // The applications (phase 5 plan, sections 3 and 6; ADR 0025): one per offer, from its dossier,
 // its statuses those of the specification (section 7), each change kept in its history.
@@ -78,6 +79,8 @@ export const applicationListSchema = z.object({ applications: z.array(applicatio
 export type ApplicationList = z.infer<typeof applicationListSchema>;
 
 export const applicationSchema = applicationSummarySchema.extend({
+  /** Its dossier's status, null once the dossier is deleted: « dossier prêt » needs a ready one. */
+  dossierStatus: z.enum(dossierStatuses).nullable(),
   events: z.array(applicationEventSchema),
   /** The statuses Mehdi may move it to by hand. */
   next: z.array(z.enum(applicationStatuses)),

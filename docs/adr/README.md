@@ -26,3 +26,6 @@ Chaque décision structurante de Job4me tient dans une fiche courte : contexte, 
 | [0020](0020-documents-modele-versions-rendu.md) | Documents : modèle, versions et rendu | Acceptée le 24/11/2026 |
 | [0021](0021-controle-anti-invention.md) | Contrôle anti-invention | Acceptée le 24/11/2026 |
 | [0022](0022-redaction-par-claude.md) | Rédaction des documents par Claude | Acceptée le 24/11/2026 |
+| [0023](0023-liaison-gmail-jetons.md) | Liaison Gmail et jetons | Acceptée le 29/11/2026 |
+| [0024](0024-regles-file-envoi.md) | Règles et file d'envoi | Acceptée le 29/11/2026 |
+| [0025](0025-suivi-relances-alertes.md) | Suivi des candidatures, relances et alertes e-mail | Acceptée le 29/11/2026 |

@@ -1,10 +1,16 @@
-import { type DocumentLanguage, documentLanguages, type Dossier } from '@job4me/contracts';
+import {
+  type Application,
+  type DocumentLanguage,
+  documentLanguages,
+  type Dossier,
+} from '@job4me/contracts';
 import { formatDateTime } from '@job4me/i18n';
 import { Alert, Button, Card, SelectField, Spinner } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { applicationQuery, applicationsQuery } from '../../api/applications';
 import { api } from '../../api/client';
 import { dossierQuery } from '../../api/documents';
 import { identityQuery } from '../../api/profile';
@@ -46,6 +52,8 @@ function ReadySection({ dossier }: { dossier: Dossier }) {
       );
       queryClient.setQueryData(dossierQuery(dossier.id).queryKey, updated);
       await queryClient.invalidateQueries({ queryKey: ['documents', 'dossiers'] });
+      // « Dossier prêt » on its application follows the dossier's status.
+      await queryClient.invalidateQueries({ queryKey: ['applications'] });
     } catch (caught) {
       setError(errorMessage(t, caught));
     } finally {
@@ -71,6 +79,72 @@ function ReadySection({ dossier }: { dossier: Dossier }) {
         >
           {ready ? t('documents.dossier.ready.unmark') : t('documents.dossier.ready.mark')}
         </Button>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The application of the dossier (phase 5 plan, section 6): followed once, from here; nothing is
+ * sent from here.
+ */
+function ApplicationSection({ dossier }: { dossier: Dossier }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const list = useQuery(applicationsQuery(dossier.id));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const application = list.data?.applications[0];
+
+  const follow = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await api.post<Application>(`/api/dossiers/${dossier.id}/application`, {});
+      queryClient.setQueryData(applicationQuery(created.id).queryKey, created);
+      await queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
+      await navigate({
+        to: '/applications/$applicationId',
+        params: { applicationId: created.id },
+      });
+    } catch (caught) {
+      setError(errorMessage(t, caught));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card aria-labelledby="dossier-application-title">
+      <div className="flex flex-col gap-3">
+        <h2 id="dossier-application-title" className="text-lg font-semibold">
+          {t('applications.follow.title')}
+        </h2>
+        {list.isError ? <Alert tone="error">{errorMessage(t, list.error)}</Alert> : null}
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {application ? (
+          <>
+            <p className="text-sm">
+              {t('applications.follow.status', {
+                status: t(`applications.statuses.${application.status}`),
+              })}
+            </p>
+            <Link
+              to="/applications/$applicationId"
+              params={{ applicationId: application.id }}
+              className="self-start font-semibold text-accent underline underline-offset-4"
+            >
+              {t('applications.follow.open')}
+            </Link>
+          </>
+        ) : list.isSuccess ? (
+          <>
+            <p className="text-sm">{t('applications.follow.intro')}</p>
+            <Button className="self-start" loading={busy} onClick={() => void follow()}>
+              {t('applications.follow.action')}
+            </Button>
+          </>
+        ) : null}
       </div>
     </Card>
   );
@@ -440,6 +514,7 @@ export function DossierPage() {
                 </Card>
 
                 <ReadySection dossier={dossier} />
+                <ApplicationSection dossier={dossier} />
               </>
             );
           })()
