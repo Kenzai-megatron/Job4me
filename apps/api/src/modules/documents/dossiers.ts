@@ -186,10 +186,18 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request) => {
         const { userId } = requireSession(request);
         return withUser(deps.db, userId, async (tx) => {
-          const [offer] = await loadOffers(tx, userId, [request.params.id]);
+          const [offer] = await loadOffers(
+            tx,
+            userId,
+            [request.params.id],
+            deps.config.settings.scoring.alert.threshold,
+          );
           if (!offer) throw new HttpError(404, 'not_found');
           const existing = await dossierOfOffer(tx, userId, offer.id);
           if (existing) return loadDossier(tx, userId, existing);
+          // An offer of 80 or more over the week's quota of proposals waits for its turn (ADR
+          // 0026): its dossier is prepared once it is proposed.
+          if (offer.proposal === 'waiting') throw new HttpError(409, 'offer_waiting');
           // One complete dossier per offer counts once in the week's quota (decision D1 of phase
           // 6, ADR 0026); a failure below rolls the unit back with the transaction.
           const unit = await consume(

@@ -123,9 +123,9 @@
     "silentTitle": "Des sources sont muettes",
     "silentBody": "{{sources}} : rien rapporté au dernier passage, ou bien moins que d'habitude.",
     "silentLink": "Ouvrir l'écran Sources",
-    "topTitle": "Nouvelles offres à 80 ou plus",
-    "topIntro": "Vues ces sept derniers jours, les meilleures d’abord.",
-    "topEmpty": "Aucune nouvelle offre à 80 ou plus cette semaine.",
+    "topTitle": "Offres à 80 ou plus proposées cette semaine",
+    "topIntro": "Dans la limite du quota de votre formule, les meilleures d'abord ; le surplus attend lundi.",
+    "topEmpty": "Aucune offre à 80 ou plus proposée cette semaine.",
     "topAll": "Voir toutes les offres"
   },
   "security": {
@@ -358,7 +358,8 @@
     "send_blocked": "Une règle bloque cet envoi : la liste est sur la fiche de la candidature.",
     "quota_reached": "Le quota de la semaine est atteint. Il repart à zéro lundi à 0 h (Paramètres, Abonnement).",
     "plan_required": "Cette fonction est réservée à la formule Premium (Paramètres, Abonnement).",
-    "payment_unavailable": "Le changement de formule est fermé : il faudrait un vrai paiement."
+    "payment_unavailable": "Le changement de formule est fermé : il faudrait un vrai paiement.",
+    "offer_waiting": "Cette offre attend le quota de la semaine prochaine : elle sera proposée lundi si elle reste parmi les meilleures."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
@@ -963,6 +964,15 @@
       "old": "publiée il y a {{days}} jours",
       "sector": "secteur exclu : {{sector}}",
       "rejected": "mot rejeté : {{expression}}"
+    },
+    "waiting": "En attente du quota",
+    "waitingHint": "Le quota d'offres proposées de la semaine est atteint : cette offre sera proposée lundi si elle reste parmi les meilleures. Son dossier se prépare une fois qu'elle est proposée.",
+    "roles": {
+      "title": "Postes susceptibles de vous intéresser",
+      "intro": "Des offres de 65 à 79 sous un autre intitulé que vos métiers cibles, mais qui demandent vos compétences.",
+      "premium": "Réservé à la formule Premium (Paramètres, Abonnement).",
+      "empty": "Aucun poste de ce genre pour le moment.",
+      "skills": "Compétences en commun : {{skills}}"
     }
   },
   "offer": {

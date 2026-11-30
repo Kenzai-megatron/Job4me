@@ -47,6 +47,7 @@ export {
   type RuleScore,
   type RuleWeights,
   type ScoreFactor,
+  otherRoleSkills,
   type ScoreOffer as RulesOffer,
   scoreOffer,
   type ScoreProfile,

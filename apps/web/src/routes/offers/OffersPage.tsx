@@ -9,6 +9,7 @@ import type {
 import { formatDate, formatNumber } from '@job4me/i18n';
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CheckboxField,
@@ -21,7 +22,7 @@ import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import { offersQuery, safeLink, sourcesQuery } from '../../api/collect';
+import { offerRolesQuery, offersQuery, safeLink, sourcesQuery } from '../../api/collect';
 import { errorMessage } from '../../components/errors';
 import { OfferScoreBadge, useScoreExplanation } from './score';
 
@@ -187,6 +188,58 @@ export function useSourceNames() {
 }
 
 /** One announcement (ADR 0016): its retained posting, and every site that carries it. */
+/**
+ * Roles that may interest (Premium; specification, section 5; ADR 0026): offers of 65 to 79 under
+ * another title than the target jobs, citing skills of the profile, shown apart.
+ */
+function RolesSection() {
+  const { t } = useTranslation();
+  const placeLabel = usePlaceLabel();
+  const roles = useQuery(offerRolesQuery);
+  const data = roles.data;
+  return (
+    <Card aria-labelledby="offers-roles-title">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="offers-roles-title" className="text-lg font-semibold">
+            {t('offers.roles.title')}
+          </h2>
+          <p className="text-sm text-muted">{t('offers.roles.intro')}</p>
+        </div>
+        {roles.isError ? <Alert tone="error">{errorMessage(t, roles.error)}</Alert> : null}
+        {data && !data.allowed ? <p className="text-sm">{t('offers.roles.premium')}</p> : null}
+        {data?.allowed && data.roles.length === 0 ? (
+          <p className="text-sm">{t('offers.roles.empty')}</p>
+        ) : null}
+        {data?.allowed && data.roles.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-line">
+            {data.roles.map(({ offer, skills }) => (
+              <li key={offer.id} className="flex flex-col gap-1 py-3">
+                {offer.score ? <OfferScoreBadge score={offer.score} /> : null}
+                <Link
+                  to="/offers/$offerId"
+                  params={{ offerId: offer.id }}
+                  className="font-semibold underline-offset-4 hover:underline"
+                >
+                  {offer.title}
+                </Link>
+                <span className="text-sm text-muted">
+                  {[offer.company, placeLabel(offer.place, offer.location, offer.remote)].join(
+                    ' · ',
+                  )}
+                </span>
+                <span className="text-sm">
+                  {t('offers.roles.skills', { skills: skills.join(', ') })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
 function OfferItem({ offer }: { offer: Offer }) {
   const { t } = useTranslation();
   const sourceNames = useSourceNames();
@@ -199,6 +252,7 @@ function OfferItem({ offer }: { offer: Offer }) {
         <div className="flex flex-wrap items-center gap-2">
           <OfferScoreBadge score={offer.score} />
           <span className="text-sm text-muted">{explain(offer.score)}</span>
+          {offer.proposal === 'waiting' ? <Badge>{t('offers.waiting')}</Badge> : null}
         </div>
       ) : null}
       <h3 className="font-semibold">
@@ -341,6 +395,8 @@ export function OffersPage() {
         ))}
       </div>
       {view === 'excluded' ? <p className="text-sm text-muted">{t('offers.views.hint')}</p> : null}
+
+      {view === 'kept' && !source ? <RolesSection /> : null}
 
       {offers.isError ? <Alert tone="error">{errorMessage(t, offers.error)}</Alert> : null}
       {offers.isSuccess && items.length === 0 ? (

@@ -206,6 +206,8 @@ export const settingsSchema = z
     plans: z.object({
       /** The plan of an account that never changed it (decision D1: Premium). */
       default: z.enum(['basic', 'premium']),
+      /** Monday's proposal of the offers that waited (cron, in the time zone below). */
+      proposalCron: z.string().min(9),
       /** A change of plan is a simulated payment: never in commercial use (ADR 0026). */
       simulatedPayment: z.boolean(),
       /** The quotas start again every Monday at 00:00 in this time zone (specification, 8). */
@@ -481,11 +483,21 @@ export const settingsSchema = z
         /** A measure still running after this long is failed; the command stops waiting. */
         timeoutMs: z.number().int().min(10_000),
       }),
-      /** Decision D7: one notification after a pass when new offers reach the threshold. */
+      /**
+       * The selection (ADR 0026; decision D7): offers reaching the threshold are proposed within
+       * the plan's weekly quota, and named once by a notification.
+       */
       alert: z.object({
         threshold: z.number().int().min(0).max(100),
-        /** « New »: first seen within these days. */
+        /** An offer first seen within these days may still be proposed (the surplus waits). */
         freshDays: z.number().int().min(1).max(60),
+      }),
+      /** Roles that may interest (Premium): a band of scores, another title, shared skills. */
+      roles: z.object({
+        minScore: z.number().int().min(0).max(100),
+        maxScore: z.number().int().min(0).max(100),
+        minSkills: z.number().int().min(1).max(20),
+        limit: z.number().int().min(1).max(100),
       }),
       /** The weights of the detailed grid, 100 in all (SPEC, section 5); the profile may change them. */
       defaultWeights: z.object({

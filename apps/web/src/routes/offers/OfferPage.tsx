@@ -315,7 +315,7 @@ function RatingSection({ offer }: { offer: Offer }) {
  * The dossier of the offer (phase 4 plan, section 5): « Préparer le dossier » writes the adapted
  * CV, the letter and the mail without AI, from the facts of the profile; then it opens.
  */
-function DossierSection({ offerId }: { offerId: string }) {
+function DossierSection({ offerId, waiting }: { offerId: string; waiting: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -359,6 +359,9 @@ function DossierSection({ offerId }: { offerId: string }) {
             >
               {t('offer.dossier.open')}
             </Link>
+          ) : waiting ? (
+            // Over the week's quota of proposals (ADR 0026): its dossier waits for its turn.
+            <Alert>{t('offers.waitingHint')}</Alert>
           ) : (
             <Button className="self-start" loading={busy} onClick={() => void prepare()}>
               {t('offer.dossier.prepare')}
@@ -440,7 +443,11 @@ export function OfferPage() {
             ) : null}
           </div>
 
-          <DossierSection key={`dossier-${data.id}`} offerId={data.id} />
+          <DossierSection
+            key={`dossier-${data.id}`}
+            offerId={data.id}
+            waiting={data.proposal === 'waiting'}
+          />
 
           <RatingSection key={data.id} offer={data} />
 
