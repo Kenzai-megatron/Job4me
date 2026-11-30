@@ -11,13 +11,12 @@ import {
   type RecipientChoice,
 } from './recipient';
 import { evaluate, type Evaluation, type SendRules } from './rules';
+import { weekStart } from './window';
 import { mailsSentSince, rulesOf, type StoredRules } from './store';
 
 // What the sending rules say of an application by mail (ADR 0024), from the data of its account
 // only. The same evaluation runs on the application's page, when Mehdi approves, and when the
 // queue sends.
-
-const DAY_MS = 86_400_000;
 
 /** The offer's postings: their text, where an address may be, and the employers they name. */
 export async function offerTextOf(tx: Transaction, userId: string, offerId: string) {
@@ -167,7 +166,7 @@ export async function evaluateApplication(
     weeklyQuota: settings.sending.weeklyQuota,
     stopped: rules.stoppedAt !== null,
     suspended: rules.suspendedAt !== null,
-    sentLast7Days: await mailsSentSince(tx, userId, new Date(now.getTime() - 7 * DAY_MS)),
+    sentThisWeek: await mailsSentSince(tx, userId, weekStart(now)),
     mailboxReady: input.mailboxReady,
     recipient,
     pieces: problems,

@@ -64,7 +64,7 @@ export function StopCard({ view }: { view: SendRulesView }) {
         ) : null}
         {halted ? null : <p className="text-sm">{t('sending.running')}</p>}
         <p className="text-sm text-muted">
-          {t('sending.quota', { count: view.sentLast7Days, quota: view.weeklyQuota })}
+          {t('sending.quota', { count: view.sentThisWeek, quota: view.weeklyQuota })}
         </p>
         {error ? <Alert tone="error">{error}</Alert> : null}
         {halted ? (

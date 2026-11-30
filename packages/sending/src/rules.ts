@@ -47,8 +47,8 @@ export interface SendContext {
   weeklyQuota: number;
   stopped: boolean;
   suspended: boolean;
-  /** Real mails of the last 7 days (test mails reach nobody else and do not count). */
-  sentLast7Days: number;
+  /** Real mails since Monday 00:00 in Brussels (test mails reach nobody else, not counted). */
+  sentThisWeek: number;
   /** The linked mailbox, valid; always true outside production (Mailpit, simulated). */
   mailboxReady: boolean;
   recipient: RecipientChoice;
@@ -82,7 +82,7 @@ export function evaluate(context: SendContext): Evaluation {
   const gates: Finding<GateName>[] = [];
   if (context.stopped) guards.push({ name: 'stopped' });
   if (context.suspended) guards.push({ name: 'suspended' });
-  if (!context.rules.testMode && context.sentLast7Days >= context.weeklyQuota) {
+  if (!context.rules.testMode && context.sentThisWeek >= context.weeklyQuota) {
     guards.push({ name: 'quota', detail: String(context.weeklyQuota) });
   }
   if (!context.mailboxReady) guards.push({ name: 'mailbox' });

@@ -17,7 +17,7 @@ export {
   type SendContext,
   type SendRules,
 } from './rules';
-export { inWindow, nextInWindow, type SendWindow } from './window';
+export { inWindow, nextInWindow, type SendWindow, weekStart } from './window';
 // With the database: Mehdi's rules, the pieces, the identity of the header, the mailbox, and the
 // evaluation of an application.
 export {

@@ -70,7 +70,7 @@ describe('the sending rules', () => {
       },
       bounds: { minScore: { min: 80, max: 100 } },
       weeklyQuota: 10,
-      sentLast7Days: 0,
+      sentThisWeek: 0,
       stoppedAt: null,
       suspendedAt: null,
     });

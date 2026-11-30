@@ -11,6 +11,7 @@ import {
   maySchedule,
   nextInWindow,
   type SendContext,
+  weekStart,
 } from './index';
 
 // Fictitious employers and addresses only.
@@ -75,6 +76,21 @@ describe('the sending window', () => {
     expect(inWindow(new Date('2026-11-30T17:00:00Z'), window)).toBe(false);
     // Saturday.
     expect(inWindow(new Date('2026-12-05T10:00:00Z'), window)).toBe(false);
+  });
+
+  it('starts the week on Monday at midnight, Brussels time', () => {
+    // Wednesday 2 December 2026, 15:20 in Brussels: Monday 30 November, 00:00 (UTC+1).
+    expect(weekStart(new Date('2026-12-02T14:20:00Z')).toISOString()).toBe(
+      '2026-11-29T23:00:00.000Z',
+    );
+    // Monday at 00:30 is already the new week.
+    expect(weekStart(new Date('2026-11-29T23:30:00Z')).toISOString()).toBe(
+      '2026-11-29T23:00:00.000Z',
+    );
+    // Sunday 28 March 2027, after the change to summer time: Monday 22 March, 00:00 (UTC+1).
+    expect(weekStart(new Date('2027-03-28T12:00:00Z')).toISOString()).toBe(
+      '2027-03-21T23:00:00.000Z',
+    );
   });
 
   it('finds the next opening, across the weekend and the change of time', () => {
@@ -170,7 +186,7 @@ function context(overrides: Partial<SendContext> = {}): SendContext {
     weeklyQuota: 10,
     stopped: false,
     suspended: false,
-    sentLast7Days: 0,
+    sentThisWeek: 0,
     mailboxReady: true,
     recipient: {
       address: 'jobs@exemple-retail.be',
@@ -202,7 +218,7 @@ describe('the rules', () => {
     };
     expect(guarded({ stopped: true })).toEqual(['stopped']);
     expect(guarded({ suspended: true })).toEqual(['suspended']);
-    expect(guarded({ sentLast7Days: 10 })).toEqual(['quota']);
+    expect(guarded({ sentThisWeek: 10 })).toEqual(['quota']);
     expect(guarded({ mailboxReady: false })).toEqual(['mailbox']);
     expect(guarded({ recipient: { address: null, reason: 'none', candidates: [] } })).toEqual([
       'recipient',
@@ -214,7 +230,7 @@ describe('the rules', () => {
 
   it('count only real mails against the quota: test mails reach nobody else', () => {
     const evaluation = evaluate(
-      context({ sentLast7Days: 10, rules: { ...context().rules, testMode: true } }),
+      context({ sentThisWeek: 10, rules: { ...context().rules, testMode: true } }),
     );
     expect(evaluation.guards).toEqual([]);
   });

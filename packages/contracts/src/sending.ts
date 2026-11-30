@@ -62,8 +62,8 @@ export const sendRulesViewSchema = z.object({
     excludedKeywords: z.number(),
   }),
   weeklyQuota: z.number(),
-  /** Real mails of the last 7 days. */
-  sentLast7Days: z.number(),
+  /** Real mails since Monday 00:00 in Brussels (specification, section 8). */
+  sentThisWeek: z.number(),
   stoppedAt: z.string().nullable(),
   suspendedAt: z.string().nullable(),
 });

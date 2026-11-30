@@ -1,6 +1,6 @@
 import { sendRulesSchema, sendRulesViewSchema } from '@job4me/contracts';
 import { and, eq, recordAudit, schema, withUser } from '@job4me/db';
-import { mailsSentSince, rulesOf, writeRules } from '@job4me/sending';
+import { mailsSentSince, rulesOf, weekStart, writeRules } from '@job4me/sending';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
@@ -9,8 +9,6 @@ import { requireRecentAuth, requireSession } from '../auth/guards';
 
 // Settings > Envois (phase 5 plan, section 9; ADR 0024): Mehdi's rules, changed only after a fresh
 // identity check, and the stop button, one gesture, which only a fresh check lifts.
-
-const DAY_MS = 86_400_000;
 
 export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
   const settings = deps.config.settings;
@@ -26,7 +24,7 @@ export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           excludedKeywords: settings.sending.maxExcludedKeywords,
         },
         weeklyQuota: settings.sending.weeklyQuota,
-        sentLast7Days: await mailsSentSince(tx, userId, new Date(now.getTime() - 7 * DAY_MS)),
+        sentThisWeek: await mailsSentSince(tx, userId, weekStart(now)),
         stoppedAt: stoppedAt?.toISOString() ?? null,
         suspendedAt: suspendedAt?.toISOString() ?? null,
       };
