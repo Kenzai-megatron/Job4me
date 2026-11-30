@@ -2,6 +2,9 @@
 
 Proposition du 30/11/2026, **validée par Mehdi le 30/11/2026** (section 15) : les options retenues sont celles que je recommandais. Sources : spécification, sections 5, 8, 9, 10, 11, 14 et 16 ; `CLAUDE.md` (« l'IA n'invente rien », « l'IA n'envoie rien », « quotas, seuils, plafonds et prix dans la configuration »).
 
+**Réalisée le 30/11/2026** (lots 1 à 6) ; reste la démonstration à la maison ([guide](../guide/demonstration-phase-6.md)).
+
+
 ## 1. Résumé
 
 - **Deux formules, Basic et Premium**, qui servent de jeux de plafonds. Tu restes en Premium au quotidien (Hypothèse) et tu peux passer en Basic pour tester. Le changement de formule est un **paiement simulé** : aucune carte, aucun prestataire, et une nouvelle authentification.

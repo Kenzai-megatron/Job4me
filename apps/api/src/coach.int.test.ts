@@ -270,3 +270,31 @@ describe('the documents of the coach', () => {
     expect(refused.json()).toMatchObject({ error: 'plan_required' });
   });
 });
+
+describe('the strategy note on the Coach screen', () => {
+  it('shows the latest note of the week', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'coach-strategy');
+    expect((await browser.get('/api/coach')).json<CoachView>().strategy).toBeNull();
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx.insert(schema.coachDocuments).values({
+        userId,
+        kind: 'strategy_note',
+        status: 'done',
+        content: {
+          type: 'strategy_note',
+          findings: [{ text: 'Sur 4 candidatures, 2 réponses.', kept: true }],
+          adjustments: [],
+        },
+      }),
+    );
+    const view = (await browser.get('/api/coach')).json<CoachView>();
+    expect(view.strategy).toMatchObject({
+      kind: 'strategy_note',
+      status: 'done',
+      content: {
+        type: 'strategy_note',
+        findings: [{ text: 'Sur 4 candidatures, 2 réponses.', kept: true }],
+      },
+    });
+  });
+});

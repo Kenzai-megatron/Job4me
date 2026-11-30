@@ -11,6 +11,7 @@ import { auditTail, CliError, sessionsRevokeAll, userCreate, userEnrollLink } fr
 import { sendTestMail } from './mail';
 import { mailConnect } from './mail-connect';
 import { alertsProbe } from './alerts';
+import { plansCost } from './plans';
 import { scoringBenchmark, scoringRun } from './scoring';
 import { sourcesPass } from './sources';
 
@@ -34,6 +35,8 @@ const HELP = `Utilisation : pnpm job4me <commande> [options]
   scoring:benchmark [--claude] [--email …]     mesure les notations sur tes offres notées
                                                (--claude : Claude aussi, quelques centimes)
   scoring:run [--email …]                      notation par Claude maintenant (si activée)
+  plans:cost --email <adresse> [--weeks 8]     coût réel de chaque semaine par usage, et celui
+                                               de Basic sur la même semaine
 
 Le mot de passe est demandé sans écho ; hors terminal, il est lu sur l'entrée standard.`;
 
@@ -112,6 +115,7 @@ async function main(): Promise<void> {
       name: { type: 'string' },
       to: { type: 'string' },
       limit: { type: 'string', default: '20' },
+      weeks: { type: 'string' },
       source: { type: 'string', multiple: true },
       claude: { type: 'boolean', default: false },
       alerts: { type: 'boolean', default: false },
@@ -238,6 +242,14 @@ async function main(): Promise<void> {
         } finally {
           await boss.stop({ graceful: false });
         }
+        break;
+      }
+      case 'plans:cost': {
+        await plansCost(database.db, config, {
+          email: required(values.email, 'email'),
+          ...(values.weeks ? { weeks: Number(values.weeks) } : {}),
+          print: (line) => console.log(line),
+        });
         break;
       }
       case 'scoring:benchmark':

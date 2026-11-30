@@ -304,7 +304,9 @@
     "replyTitle": "Réponse reçue ?",
     "replyBody": "{{title}} : un message est arrivé dans le fil de la candidature. Confirmez-le dans Job4me.",
     "weeklyToDo_one": "{{count}} action vous attend.",
-    "weeklyToDo_other": "{{count}} actions vous attendent."
+    "weeklyToDo_other": "{{count}} actions vous attendent.",
+    "strategyTitle": "Note de stratégie de la semaine",
+    "strategyBody": "Votre coach a tiré quelques constats de vos dernières candidatures : ouvrez Job4me pour les lire."
   },
   "scores": {
     "band80": "postuler aujourd'hui",
@@ -1479,7 +1481,12 @@
     "closed": "Le changement de formule est fermé : il faudrait un vrai paiement.",
     "historyTitle": "Changements de formule",
     "noHistory": "Aucun changement pour le moment.",
-    "historyItem": "{{date}} : de {{from}} à {{to}}, {{price}} TTC par mois, paiement simulé"
+    "historyItem": "{{date}} : de {{from}} à {{to}}, {{price}} TTC par mois, paiement simulé",
+    "costsTitle": "Coût réel par semaine",
+    "costsIntro": "Ce que l'IA a coûté chaque semaine, par usage, et ce que Basic aurait coûté sur la même semaine, à partir des coûts unitaires réels (une offre notée, un dossier, sans coach).",
+    "costsEmpty": "Aucun appel à l'IA ces dernières semaines.",
+    "costsWeek": "Semaine du {{date}} : {{amount}} ({{plans}})",
+    "costsBasic": "Basic sur cette semaine : {{amount}}"
   },
   "coach": {
     "title": "Coach",
@@ -1542,6 +1549,16 @@
       "use": "Utiliser ce brouillon",
       "template": "Revenir au modèle",
       "draftBlocked": "Une phrase bloquée empêche d'adopter ce brouillon : demandez-en un autre ou gardez le modèle."
+    },
+    "strategy": {
+      "title": "Note de stratégie",
+      "intro": "Chaque lundi, le coach tire des chiffres de vos quatre dernières semaines quelques constats et ajustements ; chaque chiffre cité est vérifié.",
+      "empty": "La première note arrivera un lundi, dès que vous aurez envoyé au moins trois candidatures en quatre semaines.",
+      "date": "Note du {{date}}",
+      "findings": "Ce que montrent vos candidatures",
+      "adjustments": "À ajuster",
+      "dropped_one": "{{count}} point écarté : un chiffre ne figurait pas dans vos statistiques.",
+      "dropped_other": "{{count}} points écartés : un chiffre ne figurait pas dans vos statistiques."
     }
   }
 }

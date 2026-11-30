@@ -1,4 +1,4 @@
-import type { SubscriptionView, UsageView } from '@job4me/contracts';
+import type { SubscriptionView, UsageCosts, UsageView } from '@job4me/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from './client';
 
@@ -12,4 +12,10 @@ export const subscriptionQuery = queryOptions({
 export const usageQuery = queryOptions({
   queryKey: ['plans', 'usage'],
   queryFn: () => api.get<UsageView>('/api/usage'),
+});
+
+/** The real cost of each week, by usage, and Basic on the same week (decision D3). */
+export const usageCostsQuery = queryOptions({
+  queryKey: ['plans', 'costs'],
+  queryFn: () => api.get<UsageCosts>('/api/usage/costs'),
 });

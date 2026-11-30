@@ -20,6 +20,7 @@ import { PgBoss } from 'pg-boss';
 import { createAiService } from './ai/service';
 import { replyToCoach } from './coach/chat';
 import { writeCoachDocument } from './coach/documents';
+import { writeStrategyNotes } from './coach/strategy';
 import { runBenchmark } from './collect/benchmark';
 import { scoreWithClaude } from './collect/claude';
 import { runPass } from './collect/pass';
@@ -286,6 +287,20 @@ async function main(): Promise<void> {
   await ensureQueue(boss, QUEUES.coachDocument, {
     expireInSeconds: Math.ceil(config.settings.ai.coach.staleAfterMs / 1000),
     retryLimit: 0,
+  });
+  // Monday morning, after the summary of the week: the strategy note of the coach (ADR 0027).
+  await ensureQueue(boss, QUEUES.coachStrategy, { expireInSeconds: 1800, retryLimit: 0 });
+  await boss.schedule(QUEUES.coachStrategy, config.settings.ai.coach.strategy.cron, null, {
+    tz: config.settings.plans.timeZone,
+  });
+  await boss.work(QUEUES.coachStrategy, async () => {
+    await writeStrategyNotes({
+      db: database.db,
+      ai,
+      settings: config.settings,
+      logger,
+      ...(notify ? { notify } : {}),
+    });
   });
   await boss.work<CoachDocumentJob>(QUEUES.coachDocument, async (jobs) => {
     for (const job of jobs) {

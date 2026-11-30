@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { DEDUP_VERSION, identify } from '@job4me/collect';
-import type { FollowUpDraft, InterviewPrep } from '@job4me/contracts';
+import type { FollowUpDraft, InterviewPrep, StrategyNote } from '@job4me/contracts';
 import { loadConfig, type Settings } from '@job4me/config';
 import { and, connect, eq, schema, withUser } from '@job4me/db';
 import { createTestDatabase, type TestDatabase } from '@job4me/db/testing';
@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiService } from './ai/service';
 import { COACH_PROMPT, replyToCoach } from './coach/chat';
 import { COACH_REVIEW_PROMPT, INTERVIEW_PROMPT, writeCoachDocument } from './coach/documents';
+import { STRATEGY_PROMPT, writeStrategyNote } from './coach/strategy';
 import { purgeCoach } from './jobs/purge';
 
 // The Premium coach (phase 6 plan, lot 4; ADR 0027) on a simulated transport: what the reading
@@ -329,11 +330,18 @@ describe('the coach', () => {
     });
   });
 
-  it('forgets the conversation after its retention', async () => {
+  it('forgets the conversation and the strategy notes after their retention', async () => {
     const { userId } = await candidate();
     await ask(userId, 'Ancienne question');
+    await withUser(handle.db, userId, (tx) =>
+      tx.insert(schema.coachDocuments).values({ userId, kind: 'strategy_note', status: 'done' }),
+    );
     const later = new Date(Date.now() + (settings.ai.coach.retentionDays + 1) * 86_400_000);
-    expect(await purgeCoach(handle.db, settings, later)).toBeGreaterThanOrEqual(2);
+    expect(await purgeCoach(handle.db, settings, later)).toBeGreaterThanOrEqual(3);
+    const notes = await withUser(handle.db, userId, (tx) =>
+      tx.select().from(schema.coachDocuments).where(eq(schema.coachDocuments.userId, userId)),
+    );
+    expect(notes).toEqual([]);
     const left = await withUser(handle.db, userId, (tx) =>
       tx.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId)),
     );
@@ -565,5 +573,105 @@ describe('the documents of the coach', () => {
       status: 'failed',
       errorCode: 'plan_required',
     });
+  });
+});
+
+describe('the strategy note', () => {
+  /** Applications sent these last weeks: by mail and by site, answered or not. */
+  async function sentApplications(userId: string) {
+    const days = (count: number) => new Date(Date.now() - count * 86_400_000);
+    await withUser(handle.db, userId, (tx) =>
+      tx.insert(schema.applications).values([
+        {
+          userId,
+          offerTitle: 'Aide-comptable',
+          channel: 'mail',
+          status: 'replied',
+          sentAt: days(12),
+        },
+        {
+          userId,
+          offerTitle: 'Comptable junior',
+          channel: 'site',
+          status: 'interview',
+          sentAt: days(8),
+        },
+        {
+          userId,
+          offerTitle: 'Gestionnaire de paie',
+          channel: 'site',
+          status: 'sent',
+          sentAt: days(3),
+        },
+      ]),
+    );
+  }
+
+  it('draws its points from the numbers of the code, and sets aside a figure of its own', async () => {
+    const { userId } = await candidate();
+    await sentApplications(userId);
+    const claude = sequence([
+      {
+        findings: [
+          { text: 'Sur 4 candidatures, 2 ont obtenu une réponse.', stats: ['s1', 's2'] },
+          { text: 'Le mail rapporte 9 réponses.', stats: ['s4'] },
+        ],
+        adjustments: [{ text: 'Relancez les candidatures restées sans réponse.', stats: [] }],
+      },
+    ]);
+    const told: string[] = [];
+    const outcome = await writeStrategyNote(
+      {
+        ...withTransport(claude),
+        notify: (_user, message) => {
+          told.push(message.title);
+          return Promise.resolve();
+        },
+      },
+      userId,
+    );
+    expect(outcome).toBe('written');
+    expect(claude.sent[0]!.system[0]).toBe(STRATEGY_PROMPT);
+    expect(claude.sent[0]!.user).toContain(
+      's1 : Candidatures envoyées sur les 4 dernières semaines : 4',
+    );
+    expect(claude.sent[0]!.user).toContain('s2 : Réponses reçues : 2 (50 %)');
+    for (const secret of [IDENTITY.fullName, IDENTITY.email, RECRUITER]) {
+      expect(claude.sent[0]!.user).not.toContain(secret);
+    }
+    const [note] = await withUser(handle.db, userId, (tx) =>
+      tx
+        .select()
+        .from(schema.coachDocuments)
+        .where(
+          and(
+            eq(schema.coachDocuments.userId, userId),
+            eq(schema.coachDocuments.kind, 'strategy_note'),
+          ),
+        ),
+    );
+    expect(note).toMatchObject({ status: 'done', applicationId: null });
+    expect(note!.content as unknown as StrategyNote).toEqual({
+      type: 'strategy_note',
+      findings: [
+        { text: 'Sur 4 candidatures, 2 ont obtenu une réponse.', kept: true },
+        { text: 'Le mail rapporte 9 réponses.', kept: false },
+      ],
+      adjustments: [{ text: 'Relancez les candidatures restées sans réponse.', kept: true }],
+    });
+    expect(told).toEqual(['Note de stratégie de la semaine']);
+  });
+
+  it('is not written below the minimum of applications, nor in Basic', async () => {
+    const few = await candidate();
+    const claude = sequence([]);
+    expect(await writeStrategyNote(withTransport(claude), few.userId)).toBe('skipped');
+    const basic = await candidate();
+    await sentApplications(basic.userId);
+    await withUser(handle.db, basic.userId, (tx) =>
+      tx.insert(schema.subscriptions).values({ userId: basic.userId, plan: 'basic' }),
+    );
+    expect(await writeStrategyNote(withTransport(claude), basic.userId)).toBe('skipped');
+    expect(claude.sent).toHaveLength(0);
   });
 });

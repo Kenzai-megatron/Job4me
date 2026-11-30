@@ -25,6 +25,8 @@ export const QUEUES = {
   coachReply: 'coach_reply',
   /** An interview preparation, a follow-up draft or a strategy note of the coach. */
   coachDocument: 'coach_document',
+  /** Monday morning: the strategy note of each account with the coach. */
+  coachStrategy: 'coach_strategy',
   /** Every hour: the threads of the applications read for an answer (read-only, ADR 0025). */
   repliesCheck: 'replies_check',
 } as const;

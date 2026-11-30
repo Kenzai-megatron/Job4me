@@ -119,6 +119,53 @@ function Message({ message }: { message: CoachMessage }) {
   );
 }
 
+/** The strategy note of the week: only the points whose numbers are the code's (ADR 0027). */
+function StrategyCard({ note }: { note: CoachView['strategy'] }) {
+  const { t } = useTranslation();
+  const content = note?.content?.type === 'strategy_note' ? note.content : null;
+  const dropped = content
+    ? [...content.findings, ...content.adjustments].filter((point) => !point.kept).length
+    : 0;
+  return (
+    <Card aria-labelledby="coach-strategy-title">
+      <div className="flex flex-col gap-3">
+        <h2 id="coach-strategy-title" className="text-lg font-semibold">
+          {t('coach.strategy.title')}
+        </h2>
+        <p className="text-sm text-muted">{t('coach.strategy.intro')}</p>
+        {note && content ? (
+          <>
+            <p className="text-sm text-muted">
+              {t('coach.strategy.date', { date: formatDateTime(note.createdAt) })}
+            </p>
+            {(['findings', 'adjustments'] as const).map((part) =>
+              content[part].some((point) => point.kept) ? (
+                <div key={part} className="flex flex-col gap-1 text-sm">
+                  <p className="font-semibold">{t(`coach.strategy.${part}`)}</p>
+                  <ul className="list-disc pl-5">
+                    {content[part]
+                      .filter((point) => point.kept)
+                      .map((point) => (
+                        <li key={point.text}>{point.text}</li>
+                      ))}
+                  </ul>
+                </div>
+              ) : null,
+            )}
+            {dropped > 0 ? (
+              <p className="text-sm text-muted">
+                {t('coach.strategy.dropped', { count: dropped })}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm">{t('coach.strategy.empty')}</p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /**
  * The Premium coach (phase 6 plan, section 7; ADR 0027): a conversation with Claude, which reads
  * what Job4me prepares, and proposes actions that Mehdi alone starts. Nothing leaves without the
@@ -187,6 +234,7 @@ export function CoachPage() {
       ) : null}
       {data?.allowed ? (
         <>
+          <StrategyCard note={data.strategy} />
           <Card aria-labelledby="coach-conversation-title">
             <div className="flex flex-col gap-4">
               <h2 id="coach-conversation-title" className="text-lg font-semibold">
