@@ -353,6 +353,11 @@ GET https://serpapi.com/search.json?engine=google_jobs&q=<mot-clé>&location=Bru
 - **financejobs.be** : `GET https://financejobs.be/vacatures?what=<mot-clé>&amount=50&per_page=100` ; `<article class="job-item-row…">`, `job-item-title`, employeur après « door », lieu `<li class="bold">`, « Geplaatst op JJ-MM-AAAA ». Son filtre de lieu ne marche pas : chercher sur toute la Belgique et filtrer la distance. Pannes Cloudflare (522, 503) par moments.
 - **finance-vacatures.be** et **financejobsbelgium.be** : même thème WordPress (« pxp »), `/finance-jobs/page/N/` et `/finance-vacatures/page/N/` ; liens `a.pxp-jobs-card-N-title` (`/job/…`), `pxp-jobs-card-N-location`, `pxp-jobs-card-N-company`.
 
+- **Sondé par Job4me le 30/11/2026** :
+  - **eFinancialCareers** : l'API répond toujours avec `Origin` et `Referer` (23 offres pour « comptable » autour de Bruxelles, description complète) ; `salary` vaut souvent « Competitive ».
+  - **financejobs.be** : **défi Cloudflare** (`cf-mitigated: challenge`, « Just a moment… ») : pas de lecture directe.
+  - **finance-vacatures.be** et **financejobsbelgium.be** redirigent vers `www.` ; les listes sont **`/finance-jobs/` sur finance-vacatures.be et `/finance-vacatures/` sur financejobsbelgium.be** (l'inverse de ces notes), et `/page/1/` renvoie à la liste. Une centaine de cartes sur une page : quelques offres du site (`/job/<slug>/`, `pxp-jobs-card-2`) et surtout des offres reprises d'un agrégateur, dont le lien passe par `jobviewtrack.com` (`pxp-jobs-card-1`). Date « November 29, 2026 » ou « 28/11/2026 », parfois « Online tot: » (fin de l'annonce).
+
 Pour un autre métier, chercher les sites spécialisés équivalents, et les mesurer avant de les garder.
 
 ### 2.5 Cabinets de recrutement
@@ -384,7 +389,7 @@ Un connecteur par logiciel, mais **un identifiant par employeur**, qui figure da
 
 ### 2.7 Sites de niche du métier
 
-Pour un métier précis, chercher son réseau professionnel : c'est souvent le seul endroit où ces postes se publient ensemble. Exemple : **VVBAD** (bibliothèques, archives, documentation en Flandre) : `GET https://www.vvbad.be/vacatures?page=N`, cartes `<a class="card-teaser…" href="/vacatures/…" data-created="<horodatage unix>">`, titre `card-teaser__title`, description « employeur • régime • durée », date limite « Solliciteren voor: AAAA-MM-JJ ». Écarter les offres closes : la liste les garde.
+Pour un métier précis, chercher son réseau professionnel : c'est souvent le seul endroit où ces postes se publient ensemble. Exemple : **VVBAD** (bibliothèques, archives, documentation en Flandre) : `GET https://www.vvbad.be/vacatures?page=N`, cartes `<a class="card-teaser…" href="/vacatures/…" data-created="<horodatage unix>">`, titre `card-teaser__title`, description « employeur • régime • durée », date limite « Solliciteren voor: AAAA-MM-JJ ». Écarter les offres closes : la liste les garde. **Sondé par Job4me le 30/11/2026** : 6 cartes, sans lieu ; `data-created` en secondes.
 
 ### 2.8 Alertes e-mail : la voie propre vers les sites fermés
 

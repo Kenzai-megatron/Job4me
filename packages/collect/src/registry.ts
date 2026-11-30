@@ -3,8 +3,13 @@ import type { Connector } from './connector';
 import { actirisConnector } from './sources/actiris';
 import { adzunaConnector } from './sources/adzuna';
 import { demoConnector } from './sources/demo';
+import { efinancialcareersConnector } from './sources/efinancialcareers';
 import { emailAlertsConnector } from './sources/email-alerts';
 import { euCareersConnector } from './sources/eu-careers';
+import {
+  financeJobsBelgiumConnector,
+  financeVacaturesConnector,
+} from './sources/finance-wordpress';
 import { foremConnector } from './sources/forem';
 import { googleJobsConnector } from './sources/google-jobs';
 import { greenhouseConnector } from './sources/greenhouse';
@@ -19,6 +24,7 @@ import { stepstoneConnector } from './sources/stepstone';
 import { talentConnector } from './sources/talent';
 import { talentBrusselsConnector } from './sources/talent-brussels';
 import { vdabConnector } from './sources/vdab';
+import { vvbadConnector } from './sources/vvbad';
 import { workdayConnector } from './sources/workday';
 
 // Every connector, in calling order: the best informed sources first (Actiris gives the commune
@@ -45,6 +51,11 @@ const CONNECTORS: readonly Connector[] = [
   michaelPageConnector,
   morganPhilipsConnector,
   profileGroupConnector,
+  // Niche sites of a trade (decision D2): off by default, switched on for the profile tested.
+  efinancialcareersConnector,
+  financeVacaturesConnector,
+  financeJobsBelgiumConnector,
+  vvbadConnector,
   jobijobaConnector,
   jobrapidoConnector,
   talentConnector,
