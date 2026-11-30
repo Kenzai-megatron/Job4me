@@ -28,6 +28,7 @@
     "@job4me/i18n": "workspace:*",
     "@job4me/imports": "workspace:*",
     "@job4me/logger": "workspace:*",
+    "@job4me/mail": "workspace:*",
     "@job4me/security": "workspace:*",
     "@react-pdf/renderer": "4.9.0",
     "@simplewebauthn/server": "14.1.0",

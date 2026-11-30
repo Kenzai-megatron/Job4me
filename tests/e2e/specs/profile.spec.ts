@@ -246,5 +246,32 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   await expect(page.getByRole('heading', { name: 'IA', level: 1 })).toBeVisible();
   await expect(page.getByText(/Sur 7 jours : 0 \$ sur un plafond de 2 \$/)).toBeVisible();
   await expectAccessible(page);
+
+  // Settings > Mailbox (phase 5, lot 2): no Google client on these servers, nothing to link. The
+  // test mail goes through the simulated transport here; on the stack, Gmail waits for a mailbox.
+  await page
+    .getByRole('navigation', { name: 'Pages des paramètres' })
+    .getByRole('link', { name: 'Boîte mail' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Boîte mail', level: 1 })).toBeVisible();
+  const mailbox = page.getByRole('region', { name: 'Boîte liée' });
+  await expect(mailbox).toContainText('Aucune boîte liée.');
+  await expect(mailbox).toContainText('Aucun client Google sur ce serveur');
+  const testMail = page.getByRole('region', { name: 'Mail de test' });
+  if (stack) {
+    await expect(mailbox).toContainText('Les mails partent de la boîte Gmail liée');
+    await expect(testMail.getByRole('button', { name: 'Envoyer un test' })).toBeDisabled();
+  } else {
+    await expect(mailbox).toContainText('Tests : les mails sont simulés');
+    await testMail.getByRole('button', { name: 'Envoyer un test' }).click();
+    await expect(page.getByRole('status')).toHaveText(/^Mail de test envoyé à \S+@example\.org\.$/);
+  }
+  await expectAccessible(page);
+  // Google's return lands here with its outcome; an unknown one is dropped.
+  await page.goto('/settings/mail?link=cancelled');
+  await expect(page.getByText('Liaison annulée chez Google : rien n’a été lié.')).toBeVisible();
+  await page.goto('/settings/mail?link=%3Cscript%3E');
+  await expect(page.getByRole('heading', { name: 'Boîte mail', level: 1 })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect(problems).toEqual([]);
 });

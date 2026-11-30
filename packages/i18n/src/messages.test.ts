@@ -3,6 +3,9 @@ import {
   applicationActors,
   applicationChannels,
   applicationStatuses,
+  mailLinkOutcomes,
+  mailLinkings,
+  mailTransports,
   manualTransitions,
   aiUsages,
   benchmarkErrorCodes,
@@ -67,6 +70,11 @@ describe('translation files', () => {
         .map((status) => `applications.moves.${status}`),
       ...applicationChannels.map((channel) => `applications.channels.${channel}`),
       ...applicationActors.map((actor) => `applications.actors.${actor}`),
+      ...mailTransports.map((transport) => `mailbox.transports.${transport}`),
+      ...mailLinkOutcomes.map((outcome) => `mailbox.outcomes.${outcome}`),
+      ...mailLinkings
+        .filter((linking) => linking !== 'web' && linking !== 'command')
+        .map((linking) => `mailbox.linkings.${linking}`),
     ];
     for (const key of expected) expect(french).toContain(key);
   });

@@ -236,6 +236,7 @@ export function loadSecrets(env: Env = process.env): Secrets {
     },
     vapidPublicKey: readSecret('JOB4ME_VAPID_PUBLIC_KEY', env),
     vapidPrivateKey: readSecret('JOB4ME_VAPID_PRIVATE_KEY', env),
+    googleOAuthClient: readSecret('JOB4ME_GOOGLE_OAUTH_CLIENT', env) || undefined,
   };
 }
 

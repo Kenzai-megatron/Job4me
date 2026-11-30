@@ -134,6 +134,10 @@ pnpm stack:up
 pnpm stack:cli sources:test --source adzuna --source google_jobs
 ```
 
+### Lier ta boîte Gmail (phase 5)
+
+Pour envoyer tes candidatures depuis ta boîte : un projet Google Cloud, un client OAuth dans `secrets/google_oauth_client`, puis **Paramètres > Boîte mail**. Tout est dans le guide [Lier ta boîte Gmail](gmail.md). Sans client, Job4me fonctionne, mais aucun mail ne part.
+
 ## 4. Démarrer
 
 ```bash

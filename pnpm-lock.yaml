@@ -95,6 +95,9 @@ importers:
       '@job4me/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@job4me/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
       '@job4me/security':
         specifier: workspace:*
         version: link:../../packages/security
@@ -388,6 +391,19 @@ importers:
       pino:
         specifier: 10.4.0
         version: 10.4.0
+    devDependencies:
+      '@job4me/tooling':
+        specifier: workspace:*
+        version: link:../tooling
+
+  packages/mail:
+    dependencies:
+      nodemailer:
+        specifier: 10.5.0
+        version: 10.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@job4me/tooling':
         specifier: workspace:*

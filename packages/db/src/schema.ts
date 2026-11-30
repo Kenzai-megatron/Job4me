@@ -138,6 +138,8 @@ export const oneTimeTokens = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     purpose: text('purpose').notNull(),
     tokenHash: bytea('token_hash').notNull(),
+    /** A secret kept with the token: the PKCE verifier of a mail link, encrypted (ADR 0023). */
+    secretCiphertext: bytea('secret_ciphertext'),
     expiresAt: at('expires_at').notNull(),
     consumedAt: at('consumed_at'),
     createdAt: createdAt(),
@@ -145,7 +147,7 @@ export const oneTimeTokens = pgTable(
   (t) => [
     uniqueIndex('one_time_token_hash_idx').on(t.tokenHash),
     index('one_time_token_user_id_idx').on(t.userId),
-    check('one_time_token_purpose_check', sql`${t.purpose} in ('enrollment')`),
+    check('one_time_token_purpose_check', sql`${t.purpose} in ('enrollment', 'mail_link')`),
   ],
 );
 
@@ -266,3 +268,6 @@ export * from './geo-schema';
 // Phase 4 documents: master CVs, documents and their versions (ADR 0020).
 export * from './documents-schema';
 export * from './applications-schema';
+
+// Phase 5 mailbox: the linked Gmail account (ADR 0023).
+export * from './mail-schema';

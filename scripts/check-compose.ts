@@ -95,6 +95,20 @@ function checkAiKey(name: string, model: Model): string[] {
   );
 }
 
+/** The Google OAuth client (ADR 0023): the API links the mailbox, the worker will send (lot 3). */
+const GOOGLE_CLIENT = 'google_oauth_client';
+const GOOGLE_CLIENT_SERVICES = ['api', 'worker'];
+
+function checkGoogleClient(name: string, model: Model): string[] {
+  return Object.entries(model.services).flatMap(([service, spec]) =>
+    GOOGLE_CLIENT_SERVICES.includes(service)
+      ? []
+      : (spec.secrets ?? [])
+          .filter((secret) => secret.source === GOOGLE_CLIENT)
+          .map((secret) => `${name}/${service}: must not receive ${secret.source}`),
+  );
+}
+
 function checkExtractor(name: string, model: Model): string[] {
   const spec = model.services.extract;
   if (!spec) return [`${name}: no extract service`];
@@ -128,6 +142,8 @@ async function main(): Promise<void> {
     ...checkExtractor('dev', dev),
     ...checkAiKey('home', home),
     ...checkAiKey('dev', dev),
+    ...checkGoogleClient('home', home),
+    ...checkGoogleClient('dev', dev),
   ];
   const postgres = home.services.postgres;
   if (!postgres) problems.push('home: no postgres service');

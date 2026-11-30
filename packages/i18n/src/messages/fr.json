@@ -189,6 +189,14 @@
       "sessions.revoked_others": "Autres sessions fermées",
       "sessions.revoked_all": "Toutes les sessions fermées",
       "push.test_sent": "Notification de test envoyée",
+      "mail.link_started": "Liaison de la boîte mail commencée",
+      "mail.linked": "Boîte mail liée",
+      "mail.link_failed": "Liaison de la boîte mail refusée",
+      "mail.link_invalidated": "Liaison de la boîte mail devenue invalide",
+      "mail.unlinked": "Boîte mail déconnectée",
+      "mail.test_sent": "Mail de test envoyé",
+      "application.created": "Candidature suivie",
+      "application.status_changed": "Statut d’une candidature changé",
       "unknown": "Événement"
     }
   },
@@ -258,11 +266,15 @@
     "source_commercial_mode": "En mode commercial, les sources réservées à l'usage personnel restent coupées.",
     "offer_not_merged": "Cette offre n'a qu'une parution : il n'y a rien à séparer.",
     "import_in_progress": "Cet import est en cours de lecture : réessayez dans un instant.",
-    "status_not_allowed": "Ce changement n’est plus possible depuis le statut actuel : la page est rechargée."
+    "status_not_allowed": "Ce changement n’est plus possible depuis le statut actuel : la page est rechargée.",
+    "mail_not_linked": "Aucune boîte mail n’est liée : liez-en une depuis Paramètres > Boîte mail.",
+    "mail_link_unavailable": "La liaison depuis cet écran n’est pas possible sur ce serveur.",
+    "mail_link_invalid": "La liaison de la boîte n’est plus valide : liez-la à nouveau depuis Paramètres > Boîte mail.",
+    "mail_send_failed": "Le service de mail a refusé l’envoi ou n’a pas répondu : réessayez plus tard."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
-    "testBody": "Ce message vérifie le chemin des mails de Job4me. En développement, il n'arrive que dans Mailpit. Aucune action n'est nécessaire."
+    "testBody": "Ce message vérifie le chemin des mails de Job4me, de bout en bout. Il ne part que vers votre propre adresse : aucune candidature n'a été envoyée et aucune action n'est nécessaire."
   },
   "profile": {
     "title": "Profil",
@@ -550,7 +562,8 @@
   "settings": {
     "tabs": "Pages des paramètres",
     "security": "Sécurité",
-    "ai": "IA"
+    "ai": "IA",
+    "mail": "Boîte mail"
   },
   "ai": {
     "title": "IA",
@@ -1146,6 +1159,55 @@
       "action": "Suivre la candidature",
       "open": "Voir la candidature",
       "status": "Statut : {{status}}"
+    }
+  },
+  "mailbox": {
+    "title": "Boîte mail",
+    "intro": "La boîte d’où partiront vos candidatures. Job4me n’y lit rien : il ne peut qu’envoyer, et chaque envoi passera par vos règles et votre approbation.",
+    "accountTitle": "Boîte liée",
+    "transports": {
+      "gmail": "Les mails partent de la boîte Gmail liée, par l’API Gmail.",
+      "mailpit": "Développement : les mails partent vers Mailpit (http://127.0.0.1:8025), jamais vers une vraie boîte.",
+      "simulated": "Tests : les mails sont simulés, rien ne sort de la machine."
+    },
+    "none": "Aucune boîte liée.",
+    "link": "Lier ma boîte Gmail",
+    "relink": "Lier à nouveau",
+    "linkHint": "Google vous demandera d’autoriser Job4me à envoyer des e-mails en votre nom et à connaître l’adresse de la boîte, rien d’autre. L’application n’est pas vérifiée par Google : un écran d’avertissement s’affiche, c’est attendu.",
+    "commandHint": "Sur ce serveur, la boîte se lie par une commande, sur la machine de la maison :",
+    "commandLine": "pnpm stack:cli mail:connect --email <adresse de votre compte>",
+    "linkings": {
+      "unconfigured": "Aucun client Google sur ce serveur : la liaison se fait sur la machine de la maison, une fois le projet Google Cloud créé (guide « Gmail »).",
+      "invalid_client": "Le fichier secrets/google_oauth_client n’est pas un client OAuth Google : téléchargez à nouveau son fichier JSON depuis la console Google Cloud."
+    },
+    "scopes": {
+      "send": "Envoyer des e-mails en votre nom",
+      "email": "Connaître l’adresse de la boîte"
+    },
+    "linkedAt": "Liée le {{date}}",
+    "lastUsedAt": "dernier envoi le {{date}}",
+    "neverUsed": "aucun envoi pour l’instant",
+    "invalid": "Google a refusé le jeton de cette boîte (accès retiré depuis le compte Google ?) : liez-la à nouveau.",
+    "unlink": "Déconnecter",
+    "unlinkTitle": "Déconnecter la boîte ?",
+    "unlinkBody": "Le jeton est révoqué chez Google puis effacé : plus aucun mail ne pourra partir tant qu’une boîte n’est pas liée à nouveau.",
+    "unlinkConfirm": "Déconnecter la boîte",
+    "cancel": "Annuler",
+    "unlinked": "Boîte déconnectée : le jeton est révoqué chez Google et effacé.",
+    "unlinkedNotRevoked": "Boîte déconnectée ici, mais Google n’a pas pu être joint : retirez aussi l’accès de Job4me depuis votre compte Google (Sécurité, applications tierces).",
+    "testTitle": "Mail de test",
+    "testHint": "Envoie un mail de test à {{address}}, votre propre adresse. Aucune candidature ne part.",
+    "testUnavailable": "Liez d’abord une boîte valide pour envoyer un test.",
+    "test": "Envoyer un test",
+    "testSent": "Mail de test envoyé à {{address}}.",
+    "outcomes": {
+      "done": "Boîte liée. Envoyez un test pour vérifier le chemin des mails.",
+      "cancelled": "Liaison annulée chez Google : rien n’a été lié.",
+      "expired": "La liaison a expiré : recommencez depuis cette page.",
+      "refused": "Ce retour de Google ne correspond à aucune liaison en cours : recommencez depuis cette page.",
+      "failed": "Google n’a pas pu finaliser la liaison : réessayez plus tard.",
+      "missing_scope": "L’envoi d’e-mails en votre nom n’a pas été accordé : recommencez et cochez cette autorisation.",
+      "unverified": "Google n’a pas donné d’adresse vérifiée pour cette boîte : rien n’a été lié."
     }
   }
 }
