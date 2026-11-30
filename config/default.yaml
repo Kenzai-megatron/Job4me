@@ -532,6 +532,46 @@ collect:
       maxAgeDays: 60
       # Only "Bruxelles" and "Brussel" are understood, never "Brussels" (docs/SOURCES.md).
       params: { where: Bruxelles, pageSize: 50 }
+    # Recruitment agencies (ADR 0028; docs/SOURCES.md, section 2.5): public pages, personal use,
+    # Tuesday and Friday, 3 s between two pages, one try. Robert Half and Michael Page read the
+    # pages of a trade, set here (finance, as in docs/SOURCES.md): off until set for the profile
+    # tested. Morgan Philips and Profile Group list every trade, sorted by the title filter.
+    # Hays is not read: its mobile site now sends to the main one, behind Cloudflare and drawn
+    # in JavaScript (30/11/2026).
+    robert_half:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 120000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: false
+      params: { pages: controleur-de-gestion }
+    michael_page:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 120000
+      retries: 0
+      maxPages: 2
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: false
+      params: { categories: finance }
+    morgan_philips:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 120000
+      retries: 0
+      maxPages: 3
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
+    profile_group:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 60000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
     # 250 searches a month on the free plan: three days a week with the priority keywords
     # (about 130 searches), and a reserve kept for the tests. Checked before every pass.
     google_jobs:

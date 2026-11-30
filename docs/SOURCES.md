@@ -355,6 +355,12 @@ Pour un autre métier, chercher les sites spécialisés équivalents, et les mes
 - **Hays** : le site principal est en JavaScript, le **site mobile** est servi : `GET https://m.hays.be/search/?q=<mot-clé>&location=&sortType=2&jobType=-1`. Il répond **301 avec la page entière dans le corps** : accepter ce corps (plus de 20 Ko). Blocs `class="job-container"`, lien `id="gtm_job_redirecttodetail"` avec l'intitulé dans l'attribut `textcontent`, `class="location"`, `class="salary…"`.
 - **Morgan Philips** : `GET https://jobs2.morganphilips.com/fr-be/?page=N` ; `<div class="row jobTitle…">`, `<h2> <a href="/fr-be/…">`, lieu parmi les `<span>` de `row jobInfo`.
 - **Profile Group** : `GET https://www.profilegroupjobs.com/en/index.aspx`, puis `<script id="__NEXT_DATA__">` et `props.pageProps.request.pageData.result[]` : `jobTitle`, `customerName`, `location`, `url`, `publishedDate`, `shortDescription`.
+- **Sondé par Job4me le 30/11/2026** :
+  - **Robert Half** : `initialResults` toujours là (25 offres, échappements `\x22`, `\u002D`, `\/`) ; `city` vaut « Belgium » quand seul le code postal est connu, `jobtitle` est parfois en minuscules, `emptype` vaut Permanent, Temporary ou « Contract To Permanent ».
+  - **Michael Page** : 30 tuiles par page, certaines en néerlandais (`/nl/job-detail/…`), sans date ; le lieu est souvent « Belgium ».
+  - **Morgan Philips** : 10 offres par page, date « Publiée le : 30-11-26 », tous métiers.
+  - **Profile Group** : `__NEXT_DATA__` toujours là, mais **6 offres seulement** sur la page d'accueil (sur 28) ; la pagination n'est pas dans l'adresse.
+  - **Hays** : le site mobile **ne sert plus la page** ; il répond 301 vers `www.hays.be/recherche-emploi` (Cloudflare, rendu en JavaScript). Pas de lecture directe : Hays passe par Google Jobs et les agrégateurs.
 - Randstad, Adecco, Accent, Start People, Unique, Robert Walters… : pas de lecture directe trouvée, mais **ils passent par Actiris** (et StepStone).
 
 ### 2.6 Pages carrière des employeurs (API publiques des logiciels de recrutement)

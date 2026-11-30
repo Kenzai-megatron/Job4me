@@ -10,6 +10,10 @@ import { greenhouseConnector } from './sources/greenhouse';
 import { jobijobaConnector } from './sources/jobijoba';
 import { jobrapidoConnector } from './sources/jobrapido';
 import { leverConnector } from './sources/lever';
+import { michaelPageConnector } from './sources/michael-page';
+import { morganPhilipsConnector } from './sources/morgan-philips';
+import { profileGroupConnector } from './sources/profile-group';
+import { robertHalfConnector } from './sources/robert-half';
 import { stepstoneConnector } from './sources/stepstone';
 import { talentConnector } from './sources/talent';
 import { workdayConnector } from './sources/workday';
@@ -28,6 +32,11 @@ const CONNECTORS: readonly Connector[] = [
   stepstoneConnector,
   googleJobsConnector,
   adzunaConnector,
+  // Recruitment agencies (ADR 0028): their client is not named, after the sources that name it.
+  robertHalfConnector,
+  michaelPageConnector,
+  morganPhilipsConnector,
+  profileGroupConnector,
   jobijobaConnector,
   jobrapidoConnector,
   talentConnector,

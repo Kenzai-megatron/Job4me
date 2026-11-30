@@ -92,3 +92,16 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
   - Greenhouse : 22 offres lues, 1 en Belgique, avec sa description ;
   - Lever : 50 offres lues, aucune en Belgique pour l'employeur essayé ;
   - Workday : arrêtée net sur 429. Sa vérification réelle se fera depuis la maison : `pnpm stack:cli sources:test --source workday`.
+
+## Mise en œuvre (lot 3, 30/11/2026)
+
+- **Quatre cabinets**, pages publiques réservées à l'usage personnel, le mardi et le vendredi, 3 s entre deux pages, un seul essai. Ils viennent après les sources qui nomment l'employeur ; le cabinet est noté comme employeur, son client n'étant pas nommé.
+  - **Robert Half** : les offres préchargées dans `initialResults = JSON.parse('…')`. La chaîne JavaScript est décodée comme une donnée par `jsStringAt` (échappements `\xNN`, `\uNNNN` et d'une lettre), jamais évaluée, puis lue avec un schéma. Salaire, contrat, télétravail et description complète ; seules les offres belges sont gardées.
+  - **Michael Page** : les tuiles d'une catégorie, page par page, françaises et néerlandaises, sans date.
+  - **Morgan Philips** : la liste de tous les métiers, trois pages.
+  - **Profile Group** : les données de `<script id="__NEXT_DATA__">` lues par `scriptData`, sans exécuter le script ; seulement les six offres les plus récentes, la pagination n'étant pas dans l'adresse.
+- **Métier dans la configuration** : les pages de Robert Half (`pages`) et les catégories de Michael Page (`categories`) sont des listes de mots en minuscules séparés par des virgules, vérifiées au démarrage. Par défaut, la finance de `docs/SOURCES.md` ; ces deux sources sont donc **coupées par défaut**, en attendant le métier du profil testé. Morgan Philips et Profile Group couvrent tous les métiers et sont actifs, triés par le filtre de titre.
+- **Hays n'est pas lu** : son site mobile renvoie désormais vers le site principal, derrière Cloudflare et rendu en JavaScript. Ni contournement ni navigateur sans tête : ses offres arrivent par Google Jobs et les agrégateurs.
+- **Dates** : « Publiée le : 30-11-26 » se lit ; le normaliseur essaie désormais « publiée le » avant « publiée ».
+- **Vérification réelle** (30/11/2026) : Robert Half 25 offres valides sur 25, Michael Page 30 sur 30, Morgan Philips 10 sur 10, Profile Group 6 sur 6.
+

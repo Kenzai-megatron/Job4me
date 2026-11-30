@@ -17,6 +17,56 @@ export function textOf(element: { first(): { text(): string } }): string {
   return cleanLine(element.first().text());
 }
 
+/**
+ * The text of a data script the page carries, such as `<script id="__NEXT_DATA__">` (Next.js), to
+ * read as data with a schema: the script is never run. Empty when there is none.
+ */
+export function scriptData(html: string, id: string): string {
+  const $ = load(html);
+  return $(`script[id="${id.replace(/[^A-Za-z0-9_-]/g, '')}"]`)
+    .first()
+    .text();
+}
+
+/**
+ * A JavaScript string literal as a page writes it, `'…'` in `JSON.parse('…')`, decoded as data
+ * and never evaluated: \xNN, \uNNNN and the one-letter escapes. Starts after the opening quote;
+ * gives the text up to the closing quote, or null when the literal does not end or is malformed.
+ */
+export function jsStringAt(source: string, start: number, quote = "'"): string | null {
+  const SIMPLE: Record<string, string> = {
+    n: '\n',
+    t: '\t',
+    r: '\r',
+    b: '\b',
+    f: '\f',
+    v: '\v',
+    '0': '\0',
+  };
+  let out = '';
+  for (let index = start; index < source.length; index += 1) {
+    const char = source[index]!;
+    if (char === quote) return out;
+    if (char !== '\\') {
+      out += char;
+      continue;
+    }
+    const next = source[index + 1];
+    if (next === undefined) return null;
+    if (next === 'x' || next === 'u') {
+      const size = next === 'x' ? 2 : 4;
+      const hex = source.slice(index + 2, index + 2 + size);
+      if (!new RegExp(`^[0-9a-fA-F]{${size}}$`).test(hex)) return null;
+      out += String.fromCharCode(Number.parseInt(hex, 16));
+      index += 1 + size;
+      continue;
+    }
+    out += SIMPLE[next] ?? next;
+    index += 1;
+  }
+  return null;
+}
+
 /** The text of an HTML fragment, on one line; nothing of it is ever executed. */
 export function htmlText(html: string): string {
   const $ = parsePage(html);

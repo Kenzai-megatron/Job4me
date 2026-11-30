@@ -20,6 +20,11 @@ describe('connectors', () => {
       'stepstone',
       'google_jobs',
       'adzuna',
+      // Recruitment agencies (ADR 0028).
+      'robert_half',
+      'michael_page',
+      'morgan_philips',
+      'profile_group',
       'jobijoba',
       'jobrapido',
       'talent',
@@ -53,6 +58,10 @@ describe('connectors', () => {
       'workday',
       'greenhouse',
       'lever',
+      'robert_half',
+      'michael_page',
+      'morgan_philips',
+      'profile_group',
     ]) {
       expect(byName[name]!.personalUseOnly).toBe(true);
     }
