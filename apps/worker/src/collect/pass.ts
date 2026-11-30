@@ -269,6 +269,9 @@ async function runSource(
     sleep: deps.sleep,
   });
   const collected: RawOffer[] = [];
+  // The keyword whose search gave each collected offer, in the same order (ADR 0028).
+  const foundBy: Array<string | null> = [];
+  let searching: string | null = null;
   const warnings: CollectError[] = [];
   let readCount = 0;
   let open = true;
@@ -296,7 +299,11 @@ async function runSource(
     add(offers, read) {
       if (!open) return;
       collected.push(...offers);
+      foundBy.push(...offers.map(() => searching));
       readCount += read ?? offers.length;
+    },
+    searching(keyword) {
+      searching = keyword;
     },
     warn(error) {
       if (open) warnings.push(error);
@@ -355,12 +362,17 @@ async function runSource(
   // Common format, exact duplicates of the source merged, then the title filter.
   const maxDescription = deps.settings.collect.offers.maxDescriptionChars;
   const unique = new Map<string, CollectedOffer>();
+  const keywordOf = new Map<string, string>();
   let invalidCount = 0;
-  for (const raw of collected) {
+  collected.forEach((raw, index) => {
     const offer = cleanOffer(raw, connector.name, maxDescription);
     if (!offer) invalidCount += 1;
-    else if (!unique.has(offer.externalId)) unique.set(offer.externalId, offer);
-  }
+    else if (!unique.has(offer.externalId)) {
+      unique.set(offer.externalId, offer);
+      const keyword = foundBy[index];
+      if (keyword) keywordOf.set(offer.externalId, keyword);
+    }
+  });
   const kept = [...unique.values()].filter(
     (offer) => !connector.titleFilter || profile.passes(offer.title),
   );
@@ -380,6 +392,7 @@ async function runSource(
         geo: offerGeo(profile.base, deps.settings),
         screen: profile.screen,
         scoring: profile.scoring,
+        keywords: keywordOf,
       },
       kept,
     ),

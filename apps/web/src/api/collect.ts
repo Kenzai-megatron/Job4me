@@ -1,5 +1,6 @@
 import type {
   CollectionPass,
+  KeywordsRelevanceResponse,
   Offer,
   OfferRoles,
   OffersResponse,
@@ -12,6 +13,12 @@ import { api } from './client';
 export const sourcesQuery = queryOptions({
   queryKey: ['sources'],
   queryFn: () => api.get<SourcesResponse>('/api/sources'),
+});
+
+/** What each keyword of the profile brought over the last weeks (ADR 0028). */
+export const keywordsRelevanceQuery = queryOptions({
+  queryKey: ['profile', 'keywords', 'relevance'],
+  queryFn: () => api.get<KeywordsRelevanceResponse>('/api/keywords/relevance'),
 });
 
 /** The latest "test the sources", read again while the worker is on it. */

@@ -1,5 +1,6 @@
 import { availableConnectors, lockedByUsageMode, sourceSettings } from '@job4me/collect';
 import {
+  keywordsRelevanceResponseSchema,
   latestTestResponseSchema,
   passSchema,
   sourceParamsSchema,
@@ -16,7 +17,6 @@ import {
   desc,
   eq,
   gte,
-  isNull,
   ne,
   recordAudit,
   schema,
@@ -29,6 +29,7 @@ import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
 import { createPass, loadPass, plannedSources, queuePass, toSourceRun } from './passes';
+import { emptyRelevance, keywordFigures, sourceFigures } from './relevance';
 
 // Sources (phase 2 plan, section 8); offers are in ./offers. Every query filters on the
 // signed-in account and runs under row-level security for it (ADR 0011).
@@ -73,35 +74,15 @@ export function collectRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       )
       .groupBy(runs.source);
     const windows = new Map(figures.map(({ source, ...counts }) => [source, counts]));
-    // Relevance (SPEC, section 9): the kept announcements a source carried over the window, how
-    // many are scored, and how many 80 or more.
-    const postings = schema.jobOffers;
-    const offers = schema.offers;
-    const scores = schema.offerScores;
-    const relevance = await tx
-      .select({
-        source: postings.source,
-        scored: sql<number>`count(distinct ${offers.id}) filter (where ${scores.score} is not null)::int`,
-        top: sql<number>`count(distinct ${offers.id}) filter (where ${scores.score} >= 80)::int`,
-      })
-      .from(postings)
-      .innerJoin(offers, eq(offers.id, postings.offerId))
-      .leftJoin(scores, eq(scores.offerId, offers.id))
-      .where(
-        and(
-          eq(postings.userId, userId),
-          isNull(offers.excludedReason),
-          gte(postings.firstSeenAt, new Date(now().getTime() - days * 86_400_000)),
-        ),
-      )
-      .groupBy(postings.source);
-    const relevant = new Map(relevance.map(({ source, ...counts }) => [source, counts]));
+    // Relevance (SPEC, section 9; ADR 0028): over the window, then week by week, and the flag.
+    const relevance = await sourceFigures(tx, settings, userId, now());
     const result: SourceSummary[] = [];
     for (const connector of connectors()) {
       if (only && connector.name !== only) continue;
       const config = sourceSettings(settings, connector.name);
       const row = byName.get(connector.name);
       const locked = lockedByUsageMode(connector, settings);
+      const enabled = !locked && (row?.enabled ?? config.enabledByDefault);
       const latest = await tx
         .select()
         .from(runs)
@@ -116,7 +97,7 @@ export function collectRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           keywordLevel: connector.keywordLevel,
           personalUseOnly: connector.personalUseOnly,
           weekdays: config.weekdays,
-          enabled: !locked && (row?.enabled ?? config.enabledByDefault),
+          enabled,
           locked,
           cooldownUntil:
             row?.cooldownUntil && row.cooldownUntil > now()
@@ -146,7 +127,8 @@ export function collectRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               merged: 0,
             }),
           },
-          relevance: relevant.get(connector.name) ?? { scored: 0, top: 0 },
+          relevance: relevance.relevance.get(connector.name) ?? emptyRelevance(settings, now()),
+          flag: relevance.flagFor(connector.name, enabled),
           runs: latest.map(toSourceRun),
         }),
       );
@@ -278,6 +260,16 @@ export function collectRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             .limit(1);
           return { pass: latest ? await loadPass(tx, userId, latest.id) : null };
         });
+      },
+    );
+
+    // What each keyword of the profile brought (Profil > Mots-clés; ADR 0028).
+    app.get(
+      '/api/keywords/relevance',
+      { schema: { response: { 200: keywordsRelevanceResponseSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        return withUser(deps.db, userId, (tx) => keywordFigures(tx, settings, userId, now()));
       },
     );
   };

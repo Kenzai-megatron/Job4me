@@ -81,6 +81,7 @@ export {
   isNull,
   lt,
   lte,
+  min,
   ne,
   or,
   sql,

@@ -477,6 +477,16 @@ export const settingsSchema = z
         /** A run reading less than this share of the usual volume is a collapse. */
         collapseRatio: z.number().min(0).max(1),
       }),
+      /**
+       * Relevance by source and keyword (ADR 0028): the weeks shown, and the flag of a source or a
+       * keyword that brought fewer than `minTop` offers of scoring.alert.threshold or more over
+       * `flagDays`, once it has been running that long.
+       */
+      relevance: z.object({
+        weeks: z.number().int().min(1).max(12),
+        flagDays: z.number().int().min(7).max(365),
+        minTop: z.number().int().min(1).max(100),
+      }),
       manual: z.object({
         maxTextChars: z.number().int().min(100).max(50_000),
         addsPerHour: z.number().int().min(1).max(500),

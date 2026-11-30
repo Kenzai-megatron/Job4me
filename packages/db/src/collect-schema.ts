@@ -252,6 +252,11 @@ export const jobOffers = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /**
+     * The keyword whose search first gave this posting at its source (ADR 0028), never rewritten;
+     * null for a source without keywords (fixed list, e-mail alerts) and a manual offer.
+     */
+    keyword: text('keyword'),
   },
   (t) => [
     uniqueIndex('job_offer_user_source_external_idx').on(t.userId, t.source, t.externalId),
@@ -268,6 +273,10 @@ export const jobOffers = pgTable(
       sql`${t.mergeReason} is null or ${t.mergeReason} in ('key', 'reference', 'url', 'employer', 'no_employer')`,
     ),
     check('job_offer_origin_check', sql`${t.origin} in ('collected', 'manual')`),
+    check(
+      'job_offer_keyword_check',
+      sql`${t.keyword} is null or char_length(${t.keyword}) between 1 and 200`,
+    ),
     check('job_offer_url_check', sql`${t.url} is null or ${t.url} ~* '^https?://'`),
     check(
       'job_offer_length_check',

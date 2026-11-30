@@ -11,6 +11,7 @@ import {
 } from './DocumentSections';
 import { ImportsSection } from './ImportsSection';
 import { KeywordProposer } from './KeywordProposer';
+import { KeywordRelevance } from './KeywordRelevance';
 import { rubricSections } from './fields';
 import { ListSection } from './ListSection';
 
@@ -107,6 +108,7 @@ export function ProfilePage() {
               : undefined
           }
           extra={section.slug === 'keywords' ? <KeywordProposer /> : undefined}
+          after={section.slug === 'keywords' ? <KeywordRelevance /> : undefined}
         />
       ))}
     </div>

@@ -40,6 +40,11 @@ export interface ConnectorContext {
   log: Logger;
   /** A page of results: its offers, and how many ads were read on it before any filter. */
   add(offers: readonly RawOffer[], readCount?: number): void;
+  /**
+   * The keyword whose search gives the next offers (ADR 0028), set by `eachKeyword`; null between
+   * searches and for a source without keywords. The first keyword to give a posting stays its own.
+   */
+  searching(keyword: string | null): void;
   /** A failure that does not stop the source, such as one keyword out of ten. */
   warn(error: CollectError): void;
   /** Searches left on a rationed source (SerpApi), stored with its settings. */
@@ -80,16 +85,21 @@ export async function eachKeyword(
 ): Promise<void> {
   let last: CollectError | null = null;
   let failures = 0;
-  for (const keyword of context.keywords) {
-    try {
-      await visit(keyword);
-    } catch (error) {
-      const failure = asCollectError(error);
-      if (failure.fatal) throw failure;
-      failures += 1;
-      last = failure;
-      context.warn(failure);
+  try {
+    for (const keyword of context.keywords) {
+      context.searching(keyword);
+      try {
+        await visit(keyword);
+      } catch (error) {
+        const failure = asCollectError(error);
+        if (failure.fatal) throw failure;
+        failures += 1;
+        last = failure;
+        context.warn(failure);
+      }
     }
+  } finally {
+    context.searching(null);
   }
   if (last !== null && failures === context.keywords.length) throw last;
 }

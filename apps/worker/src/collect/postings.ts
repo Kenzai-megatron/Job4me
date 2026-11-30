@@ -62,6 +62,8 @@ export interface StoreContext {
   screen: ScreenProfile;
   /** What the scoring without AI reads (phase 3 plan, section 7). */
   scoring: ScoringContext;
+  /** The keyword that gave each posting, by identifier at the source (ADR 0028). */
+  keywords?: ReadonlyMap<string, string>;
 }
 
 /** Where distances are measured from: the base city, when the localities know it. */
@@ -220,6 +222,7 @@ export async function storePostings(
             ...placeColumns(context.gazetteer.locate(offer.location), remoteOf(offer)),
             contracts: offer.contracts,
             languages: offer.languages,
+            keyword: context.keywords?.get(offer.externalId) ?? null,
           };
         }),
       )
@@ -248,6 +251,8 @@ export async function storePostings(
           remote: sql`excluded.remote`,
           contracts: sql`excluded.contracts`,
           languages: sql`excluded.languages`,
+          // The first keyword stays; a posting stored before the measure takes its next one.
+          keyword: sql`coalesce(${postings.keyword}, excluded.keyword)`,
           lastSeenAt: at,
           updatedAt: at,
         },

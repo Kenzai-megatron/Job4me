@@ -105,6 +105,31 @@ export const sourceAlertSchema = z.object({
 });
 export type SourceAlert = z.infer<typeof sourceAlertSchema>;
 
+/**
+ * One week of a source's relevance (ADR 0028), Monday to Sunday in Brussels: the kept announcements
+ * it first gave that week, those scored, those of 80 or more, and those of 80 or more it alone
+ * found.
+ */
+export const relevanceWeekSchema = z.object({
+  /** The Monday that starts the week, YYYY-MM-DD. */
+  start: z.string(),
+  /** The week in progress. */
+  current: z.boolean(),
+  kept: z.number().int().min(0),
+  scored: z.number().int().min(0),
+  top: z.number().int().min(0),
+  topOnly: z.number().int().min(0),
+});
+export type RelevanceWeek = z.infer<typeof relevanceWeekSchema>;
+
+/** A source or a keyword that brought fewer than `minTop` offers of 80 or more in `days`. */
+export const relevanceFlagSchema = z.object({
+  days: z.number().int().min(1),
+  minTop: z.number().int().min(1),
+  top: z.number().int().min(0),
+});
+export type RelevanceFlag = z.infer<typeof relevanceFlagSchema>;
+
 /** Scheduled and manual runs over the window of the configuration (four weeks), tests apart. */
 export const sourceWindowSchema = z.object({
   days: z.number().int().min(1),
@@ -137,9 +162,20 @@ export const sourceSummarySchema = z.object({
   window: sourceWindowSchema,
   /**
    * Relevance over the window (SPEC, section 9): of the kept announcements this source carries,
-   * how many are scored, and how many 80 or more.
+   * how many are scored, how many 80 or more, and how many of these no other source found; then
+   * week by week (ADR 0028).
    */
-  relevance: z.object({ scored: z.number().int().min(0), top: z.number().int().min(0) }),
+  relevance: z.object({
+    scored: z.number().int().min(0),
+    top: z.number().int().min(0),
+    topOnly: z.number().int().min(0),
+    weeks: z.array(relevanceWeekSchema),
+  }),
+  /**
+   * Running for `days` without `minTop` offers of 80 or more over that time (decision D4): shown
+   * to Mehdi, who switches the source off himself.
+   */
+  flag: relevanceFlagSchema.nullable(),
   /** The latest runs, newest first (tests included). */
   runs: z.array(sourceRunSchema),
 });
@@ -150,6 +186,32 @@ export const sourcesResponseSchema = z.object({
   sources: z.array(sourceSummarySchema),
 });
 export type SourcesResponse = z.infer<typeof sourcesResponseSchema>;
+
+/** What one keyword of the profile brought over the weeks shown (ADR 0028). */
+export const keywordRelevanceSchema = z.object({
+  id: z.string(),
+  keyword: z.string(),
+  language: z.string(),
+  priority: z.boolean(),
+  /** Kept announcements it gave first, first seen within the weeks shown. */
+  brought: z.number().int().min(0),
+  scored: z.number().int().min(0),
+  top: z.number().int().min(0),
+  /** The sources whose searches on it gave those announcements. */
+  sources: z.array(sourceNameSchema),
+  flag: relevanceFlagSchema.nullable(),
+});
+export type KeywordRelevance = z.infer<typeof keywordRelevanceSchema>;
+
+export const keywordsRelevanceResponseSchema = z.object({
+  /** The Monday that starts the oldest week shown, YYYY-MM-DD. */
+  since: z.string(),
+  weeks: z.number().int().min(1),
+  /** When the first posting found by a keyword was stored: the measure began then. */
+  measuredSince: z.string().nullable(),
+  keywords: z.array(keywordRelevanceSchema),
+});
+export type KeywordsRelevanceResponse = z.infer<typeof keywordsRelevanceResponseSchema>;
 
 export const sourceParamsSchema = z.object({ name: sourceNameSchema });
 export const sourceToggleSchema = z.object({ enabled: z.boolean() });

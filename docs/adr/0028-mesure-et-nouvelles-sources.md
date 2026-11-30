@@ -41,3 +41,19 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
 - La pertinence suit le score en vigueur : celui sans IA par défaut, celui de Claude quand Mehdi l'active. Un changement de notation déplace donc les chiffres ; le guide de l'usage réel le rappelle.
 - Une source « seule » à trouver ses annonces de 80 ou plus est utile même avec peu de volume ; une source dont toutes les bonnes annonces sont aussi ailleurs peut être coupée sans perte.
 - Les pages carrière ne rapportent rien tant que Mehdi n'a choisi aucun employeur.
+
+
+## Mise en œuvre (lot 1, 30/11/2026)
+
+- **Mot-clé d'une annonce** : colonne `job_offer.keyword` (migration `0031_posting_keyword`).
+  - Le contexte d'un connecteur gagne `searching(keyword)`, appelé par `eachKeyword` avant chaque recherche puis remis à nul. Chaque offre remise pendant une recherche porte son mot-clé, et la première lecture d'un identifiant dans le passage l'emporte. La source de démonstration passe désormais par `eachKeyword`.
+  - À l'écriture, le mot-clé déjà stocké est gardé (`coalesce`). Une annonce stockée avant la mesure prend celui de sa prochaine lecture.
+- **Réglages** (`collect.relevance`) : 4 semaines affichées, 30 jours pour signaler, 1 offre au moins (Hypothèse de la spécification). Le seuil de 80 est celui des alertes (`scoring.alert.threshold`), qui remplace le 80 écrit dans la requête de l'écran Sources.
+- **Écran Sources** (`GET /api/sources`) :
+  - la pertinence sur la fenêtre gagne `topOnly`, les annonces de 80 ou plus qu'aucune autre source n'a trouvées ;
+  - le détail par semaine (`weeks`, la semaine en cours d'abord) s'ouvre dans un tableau ;
+  - une source signalée porte `flag`, à condition d'être active, d'avoir un passage planifié ou manuel réussi d'au moins 30 jours, et d'avoir apporté moins d'offres de 80 ou plus que le minimum sur ces 30 jours. Un bandeau en tête de l'écran les nomme ; couper une source retire son signalement.
+- **Profil > Mots-clés** (`GET /api/keywords/relevance`) : pour chaque mot-clé validé, les annonces apportées, celles notées, celles de 80 ou plus et les sources, sur les quatre semaines.
+  - Les mots-clés stockés se regroupent sans casse ni accents.
+  - Un mot-clé n'est jugé qu'après 30 jours de mesure : 30 jours depuis sa création et depuis la première annonce stockée avec un mot-clé. Avant, l'écran dit que la mesure commence.
+- **Tests** : le mot-clé posé à la première lecture puis gardé, aucun pour une source sans mot-clé, les semaines du lundi au dimanche à l'heure de Bruxelles, ce que seule une source a trouvé, le signalement (trop récent, au-dessous du minimum, source coupée), les mots-clés groupés sans accents, et aucun chiffre d'un autre compte.
