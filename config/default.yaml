@@ -81,6 +81,8 @@ mail:
 plans:
   # Decision D1: Mehdi uses Premium every day.
   default: premium
+  # The quotas start again on Monday at 00:00; the offers that waited are proposed a minute later.
+  proposalCron: '1 0 * * 1'
   # Changing plan is a simulated payment: no card, no provider. Refused in commercial use.
   simulatedPayment: true
   timeZone: Europe/Brussels
@@ -533,11 +535,21 @@ scoring:
     filterRating: 60
     maxFilterRejected: 0.05
     timeoutMs: 900000
-  # Decision D7: after a pass, one notification of the new offers of 80 or more (first seen within
-  # the week), each offer named once.
+  # The selection (specification, section 5, step 9; ADR 0026): after a pass and every Monday, the
+  # offers of 80 or more not yet proposed, by score then freshness, are proposed within the week's
+  # quota of the plan and named once by a notification (decision D7). The surplus waits.
   alert:
     threshold: 80
-    freshDays: 7
+    # Hypothèse: an offer first seen within three weeks may still be proposed, so the surplus
+    # waits two weeks at most.
+    freshDays: 21
+  # Roles that may interest (Premium; specification, section 5, Hypothèse): offers of 65 to 79
+  # whose title answers no target job or priority keyword, citing 3 of the profile's skills.
+  roles:
+    minScore: 65
+    maxScore: 79
+    minSkills: 3
+    limit: 20
   # The grid of the detailed analysis (SPEC, section 5), 100 in all; the profile may change it.
   defaultWeights:
     skills: 30

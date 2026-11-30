@@ -23,7 +23,7 @@ import { prepareStoredPostings } from './collect/postings';
 import { screenOffers, screenProfileOf } from './collect/screen';
 import { scoreOffers, scoringContextOf } from './collect/scoring';
 import { purgeCollection, schedulePasses } from './collect/schedule';
-import { alertTopOffers } from './collect/top-offers';
+import { proposeForEveryone, proposeOffers } from './collect/top-offers';
 import { writeDossier } from './jobs/dossier-write';
 import { type SendDeps } from './jobs/send';
 import { sendingTick } from './jobs/sending-tick';
@@ -108,8 +108,8 @@ async function main(): Promise<void> {
         pushToUser({ db: database.db, logger, vapid }, userId, message)
     : undefined;
   const scoringDeps = { db: database.db, ai, settings: config.settings, logger };
-  const topOffers = (userId: string) =>
-    alertTopOffers({ ...scoringDeps, ...(notify ? { notify } : {}) }, userId);
+  const proposalDeps = { ...scoringDeps, ...(notify ? { notify } : {}) };
+  const topOffers = (userId: string) => proposeOffers(proposalDeps, userId);
   // The scoring by Claude after each pass (phase 3 plan, sections 7 bis and 8), when the setting
   // switches it on (decision D5: off); one run per account at a time, never run twice. The new
   // offers of 80 or more are told once it is done (decision D7).
@@ -205,6 +205,15 @@ async function main(): Promise<void> {
   });
   await boss.work(QUEUES.sendingTick, async () => {
     await sendingTick(sendDeps);
+  });
+  // Monday at 00:00 the quotas start again: the offers of 80 or more that waited are proposed
+  // within the new week's quota (ADR 0026).
+  await ensureQueue(boss, QUEUES.offersPropose, { expireInSeconds: 600, retryLimit: 0 });
+  await boss.schedule(QUEUES.offersPropose, config.settings.plans.proposalCron, null, {
+    tz: config.settings.plans.timeZone,
+  });
+  await boss.work(QUEUES.offersPropose, async () => {
+    await proposeForEveryone(proposalDeps);
   });
   // Every Monday morning, the numbers of the week that ended (ADR 0025).
   await ensureQueue(boss, QUEUES.summaryWeekly, { expireInSeconds: 600, retryLimit: 0 });

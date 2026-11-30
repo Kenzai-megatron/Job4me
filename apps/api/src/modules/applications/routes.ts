@@ -208,7 +208,14 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               ),
             );
           if (existing) return loadApplication(tx, deps, userId, existing);
-          const [offer] = dossier.offerId ? await loadOffers(tx, userId, [dossier.offerId]) : [];
+          const [offer] = dossier.offerId
+            ? await loadOffers(
+                tx,
+                userId,
+                [dossier.offerId],
+                deps.config.settings.scoring.alert.threshold,
+              )
+            : [];
           // By mail when the offer gives an address, found by code (ADR 0024); else by its site.
           const recipient = await recipientOf(
             tx,

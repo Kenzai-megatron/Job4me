@@ -1,6 +1,7 @@
 import type {
   CollectionPass,
   Offer,
+  OfferRoles,
   OffersResponse,
   OfferView,
   SourcesResponse,
@@ -64,6 +65,12 @@ export function offersQuery(
     getNextPageParam: (page) => page.nextCursor,
   });
 }
+
+/** Roles that may interest (Premium; ADR 0026): offers under another title, shared skills. */
+export const offerRolesQuery = queryOptions({
+  queryKey: ['offers', 'roles'],
+  queryFn: () => api.get<OfferRoles>('/api/offers/roles'),
+});
 
 /** Only http and https links are ever rendered as links (plan, section 9, threat 6). */
 export function safeLink(url: string | null): string | null {

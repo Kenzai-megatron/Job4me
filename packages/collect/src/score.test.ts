@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  otherRoleSkills,
   type RulePenalties,
   type RuleWeights,
   type ScoreOffer,
@@ -134,5 +135,37 @@ describe('scoreOffer', () => {
     );
     expect(worst.score).toBeGreaterThanOrEqual(0);
     expect(score().score).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('otherRoleSkills (roles that may interest, phase 6)', () => {
+  const profile = {
+    targetJobs: ['Comptable'],
+    priorityKeywords: ['Aide-comptable'],
+    skills: ['TVA', 'Winbooks', 'Excel', 'SAP', 'Néerlandais'],
+  };
+  const text = 'Déclarations TVA, encodage sur Winbooks, tableaux Excel et reporting dans SAP.';
+
+  it("keeps another title that asks for the profile's skills", () => {
+    expect(
+      otherRoleSkills({ title: 'Gestionnaire de dossiers fiscaux', description: text }, profile, 3),
+    ).toEqual(['TVA', 'Winbooks', 'Excel', 'SAP']);
+  });
+
+  it('leaves out a target job or a priority keyword, whatever the skills', () => {
+    expect(
+      otherRoleSkills({ title: 'Comptable (H/F/X)', description: text }, profile, 3),
+    ).toBeNull();
+    expect(otherRoleSkills({ title: 'Aide comptable', description: text }, profile, 3)).toBeNull();
+  });
+
+  it('leaves out another title citing too few skills', () => {
+    expect(
+      otherRoleSkills(
+        { title: 'Assistant administratif', description: 'Classement, accueil et Excel.' },
+        profile,
+        3,
+      ),
+    ).toBeNull();
   });
 });

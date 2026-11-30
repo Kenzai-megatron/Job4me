@@ -12,11 +12,14 @@ import { WeekSummary } from './WeekSummary';
 
 const TOP_SHOWN = 5;
 
-/** The new offers of 80 or more of the week (phase 3 plan, section 10), the best first. */
+/**
+ * The offers of 80 or more proposed this week within the quota of the plan (phase 3 plan, section
+ * 10; ADR 0026), the best first.
+ */
 function TopOffers() {
   const { t } = useTranslation();
   const placeLabel = usePlaceLabel();
-  const top = useInfiniteQuery(offersQuery('', 'kept', { band: '80', fresh: true }));
+  const top = useInfiniteQuery(offersQuery('', 'proposed'));
   const offers = top.data?.pages[0]?.offers ?? [];
   return (
     <Card aria-labelledby="home-top-title">

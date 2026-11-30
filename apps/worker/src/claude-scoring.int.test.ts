@@ -2,10 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { type Connector, Gazetteer } from '@job4me/collect';
 import { loadConfig, type Settings } from '@job4me/config';
 import {
+  and,
   asc,
   connect,
   type DatabaseHandle,
   eq,
+  isNotNull,
   readLocalities,
   schema,
   withUser,
@@ -20,7 +22,7 @@ import { scoreWithClaude } from './collect/claude';
 import { type CollectDeps, runPass } from './collect/pass';
 import { purgeCollection } from './collect/schedule';
 import { scoreOffers, scoringContextOf } from './collect/scoring';
-import { alertTopOffers } from './collect/top-offers';
+import { proposeOffers } from './collect/top-offers';
 import { capsInUsd, nextWeekStart, planOf } from '@job4me/plans';
 
 // The scoring by Claude (phase 3 plan, sections 7 bis, 8 and 11) behind a simulated transport:
@@ -944,7 +946,7 @@ describe('the reference set (phase 3 plan, section 9)', () => {
   });
 });
 
-describe('new offers of 80 or more (decision D7)', () => {
+describe('the offers of 80 or more proposed within the quota (decision D7, ADR 0026)', () => {
   it('tells the phone once of the fresh offers of 80 or more, never an offer added by hand', async () => {
     const userId = await account();
     await collect(userId, [
@@ -982,7 +984,7 @@ describe('new offers of 80 or more (decision D7)', () => {
         return Promise.resolve();
       },
     };
-    expect(await alertTopOffers(deps, userId)).toBe(1);
+    expect(await proposeOffers(deps, userId)).toEqual({ proposed: 1, waiting: 0 });
     expect(told).toEqual([
       {
         title: 'Nouvelles offres à 80 ou plus',
@@ -991,7 +993,7 @@ describe('new offers of 80 or more (decision D7)', () => {
       },
     ]);
     // Told once.
-    expect(await alertTopOffers(deps, userId)).toBe(0);
+    expect(await proposeOffers(deps, userId)).toEqual({ proposed: 0, waiting: 0 });
     expect(told).toHaveLength(1);
   });
 
@@ -1011,10 +1013,69 @@ describe('new offers of 80 or more (decision D7)', () => {
         ),
       ],
       {
-        afterPass: (id) => alertTopOffers({ db: handle.db, settings: base, logger, notify }, id),
+        afterPass: (id) => proposeOffers({ db: handle.db, settings: base, logger, notify }, id),
       },
     );
     // The fair rules score of a target job with its skills cited reaches 80.
     expect(told).toEqual([userId]);
+  });
+
+  it('proposes the best ones within the quota of the plan; the surplus from Monday', async () => {
+    const userId = await account();
+    await collect(userId, [
+      giving(
+        'alpha',
+        many('p', 5, (index) => `Comptable ${index}`),
+      ),
+    ]);
+    // Basic: 3 offers proposed a week. Scores 95 to 91: the best first.
+    await withUser(handle.db, userId, async (tx) => {
+      await tx.insert(schema.subscriptions).values({ userId, plan: 'basic' });
+      for (let index = 0; index < 5; index += 1) {
+        const [row] = await tx
+          .select({ offerId: schema.jobOffers.offerId })
+          .from(schema.jobOffers)
+          .where(eq(schema.jobOffers.title, `Comptable ${index}`));
+        await tx
+          .update(schema.offerScores)
+          .set({ score: 95 - index })
+          .where(eq(schema.offerScores.offerId, row!.offerId));
+      }
+    });
+    const told: string[] = [];
+    const deps = {
+      db: handle.db,
+      settings: base,
+      logger,
+      notify: (_user: string, message: { body: string }) => {
+        told.push(message.body);
+        return Promise.resolve();
+      },
+    };
+    expect(await proposeOffers(deps, userId)).toEqual({ proposed: 3, waiting: 2 });
+    expect(told).toEqual(['3 nouvelles offres notées 80 ou plus : ouvrez Job4me pour les voir.']);
+    const proposed = async () =>
+      (
+        await withUser(handle.db, userId, (tx) =>
+          tx
+            .select({ title: schema.jobOffers.title })
+            .from(schema.offers)
+            .innerJoin(schema.jobOffers, eq(schema.jobOffers.offerId, schema.offers.id))
+            .where(and(eq(schema.offers.userId, userId), isNotNull(schema.offers.alertedAt))),
+        )
+      )
+        .map((row) => row.title)
+        .sort();
+    expect(await proposed()).toEqual(['Comptable 0', 'Comptable 1', 'Comptable 2']);
+    // The same week, the surplus waits: no new unit, no notification.
+    expect(await proposeOffers(deps, userId)).toEqual({ proposed: 0, waiting: 2 });
+    expect(told).toHaveLength(1);
+    // Monday, the quota starts again: the two that waited are proposed.
+    const monday = nextWeekStart(new Date());
+    expect(await proposeOffers({ ...deps, now: () => monday }, userId)).toEqual({
+      proposed: 2,
+      waiting: 0,
+    });
+    expect(await proposed()).toHaveLength(5);
   });
 });

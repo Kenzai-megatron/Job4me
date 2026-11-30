@@ -71,3 +71,23 @@ Jusqu'ici, deux valeurs fixes en tenaient lieu :
   - réservation expirée ignorée, réservation en cours comptée ;
   - quota d'offres notées : trois sur cinq, aucune de plus la même semaine, les deux autres dès le lundi ;
   - fonction du plafond global : le total sans les lignes.
+
+## Mise en œuvre (lot 3, 30/11/2026)
+
+- **Sélection** (`apps/worker/src/collect/top-offers.ts`, `proposeOffers`) : après chaque passage et chaque lundi à 0 h 01 (`plans.proposalCron`), les offres gardées à 80 ou plus et pas encore proposées sont classées par score puis par fraîcheur. Les offres ajoutées à la main en sont exclues. Celles qu'admet le quota de la semaine (`proposed_offer`) sont proposées dans la même transaction et nommées par une seule notification. La colonne `offer.alerted_at` porte désormais la date de proposition ; les offres déjà notifiées comptent comme proposées.
+- **Surplus** : une offre reste candidate tant qu'elle a été vue pour la première fois il y a moins de 21 jours (`scoring.alert.freshDays`, Hypothèse). Le surplus attend donc deux semaines au plus.
+- **État d'une offre** : `proposal` vaut « proposée », « en attente » (80 ou plus, pas encore proposée, ni écartée ni ajoutée à la main) ou rien. Le dossier d'une offre en attente est refusé (`offer_waiting`) jusqu'à sa proposition.
+- **Postes susceptibles d'intéresser** (`GET /api/offers/roles`, Premium) :
+  - les offres de 65 à 79 (`scoring.roles`) dont l'intitulé ne reprend en entier aucun métier cible ni aucun mot-clé prioritaire ;
+  - et qui citent au moins 3 compétences du profil (`otherRoleSkills` de `@job4me/collect`), sans IA ;
+  - en Basic, la réponse dit seulement que la rubrique n'est pas incluse.
+- **Écrans** :
+  - l'accueil liste les offres proposées cette semaine ;
+  - l'écran Offres signale « En attente du quota » et présente à part les postes susceptibles d'intéresser ;
+  - la fiche d'une offre en attente explique pourquoi son dossier attend.
+- **Tests** :
+  - trois offres proposées sur cinq en Basic, les meilleures d'abord, une seule notification ;
+  - aucune de plus la même semaine, les deux autres le lundi ;
+  - offre en attente et son dossier refusé, puis accepté une fois l'offre proposée ;
+  - offre ajoutée à la main jamais en attente ;
+  - postes susceptibles d'intéresser en Premium seulement, avec les compétences en commun.

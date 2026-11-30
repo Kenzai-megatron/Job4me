@@ -19,6 +19,8 @@ export const QUEUES = {
   sendingTick: 'sending_tick',
   /** Every Monday morning: the numbers of the week that ended, on the phone (ADR 0025). */
   summaryWeekly: 'summary_weekly',
+  /** Monday at 00:00: the offers of 80 or more that waited, proposed within the new quota. */
+  offersPropose: 'offers_propose',
   /** Every hour: the threads of the applications read for an answer (read-only, ADR 0025). */
   repliesCheck: 'replies_check',
 } as const;

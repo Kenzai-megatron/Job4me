@@ -142,6 +142,31 @@ function cites(text: string, phrase: string): boolean {
   return haystack.includes(` ${needle} `);
 }
 
+/**
+ * A role that may interest (phase 6 plan, section 6; specification, section 5, Hypothèse): the
+ * title answers in full no target job and no priority keyword, yet the offer cites at least
+ * `minSkills` of the profile's skills. Returns the skills it cites, or null. Free and
+ * deterministic: no AI.
+ */
+export function otherRoleSkills(
+  offer: { title: string; description: string },
+  profile: {
+    targetJobs: readonly string[];
+    priorityKeywords: readonly string[];
+    skills: readonly string[];
+  },
+  minSkills: number,
+): string[] | null {
+  const title = tokens(offer.title);
+  const named = [...profile.targetJobs, ...profile.priorityKeywords].some(
+    (text) => coverage(title, tokens(text)) === 1,
+  );
+  if (named) return null;
+  const text = `${offer.title} ${offer.description}`;
+  const cited = profile.skills.filter((skill) => cites(text, skill));
+  return cited.length >= minSkills ? cited : null;
+}
+
 function titleFactor(offer: ScoreOffer, profile: ScoreProfile): [number, ScoreFactor] {
   const title = tokens(offer.title);
   const candidates = [

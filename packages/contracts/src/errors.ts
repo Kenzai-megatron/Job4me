@@ -43,6 +43,7 @@ export const errorCodes = [
   'send_blocked',
   'already_decided',
   'quota_reached',
+  'offer_waiting',
   'plan_required',
   'payment_unavailable',
   'import_in_progress',

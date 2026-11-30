@@ -4,6 +4,7 @@ import {
   DEDUP_VERSION,
   employerWords,
   identify,
+  otherRoleSkills,
   placePostings,
   remoteOf,
 } from '@job4me/collect';
@@ -15,6 +16,7 @@ import {
   type OfferPosting,
   offerPostingSchema,
   offerRatingInputSchema,
+  offerRolesSchema,
   offerSchema,
   offersQuerySchema,
   offersResponseSchema,
@@ -35,6 +37,7 @@ import {
   isNull,
   type JobOfferRow,
   lt,
+  lte,
   ne,
   recordAudit,
   refreshOffers,
@@ -43,6 +46,7 @@ import {
   type Transaction,
   withUser,
 } from '@job4me/db';
+import { currentPlan, weekStart } from '@job4me/plans';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
@@ -79,6 +83,8 @@ export async function loadOffers(
   tx: Transaction,
   userId: string,
   ids: readonly string[],
+  /** The score from which an offer is proposed (configuration; ADR 0026). */
+  threshold: number,
 ): Promise<Offer[]> {
   if (ids.length === 0) return [];
   const rows = await tx
@@ -157,6 +163,17 @@ export async function loadOffers(
             ? { value: row.rating, note: row.note, ratedAt: row.updatedAt.toISOString() }
             : null;
         })(),
+        proposal: (() => {
+          if (offer.alertedAt) return 'proposed';
+          const score = scores.get(offer.id)?.score;
+          const manual = list.some((posting) => posting.origin === 'manual');
+          return offer.excludedReason === null &&
+            !manual &&
+            score !== undefined &&
+            score >= threshold
+            ? 'waiting'
+            : null;
+        })(),
         postings: [retained, ...list.filter((posting) => posting !== retained)].map(toPosting),
       }),
     ];
@@ -175,6 +192,8 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
   /** Calling order: the first source called wins a tie for the retained posting. */
   const sourceOrder = () =>
     (deps.connectors ?? availableConnectors(settings)).map((connector) => connector.name);
+
+  const threshold = settings.scoring.alert.threshold;
 
   return async (app) => {
     app.get(
@@ -214,6 +233,10 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             ...scope,
             view === 'excluded' ? isNotNull(offers.excludedReason) : isNull(offers.excludedReason),
           ];
+          // Proposed this week within the quota of the plan (ADR 0026): the home page shows them.
+          if (view === 'proposed') {
+            conditions.push(gte(offers.alertedAt, weekStart(now(), settings.plans.timeZone)));
+          }
           if (band) {
             const low = Number(band);
             const high = low === 80 ? 101 : low === 0 ? 40 : low + 20;
@@ -247,9 +270,81 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               tx,
               userId,
               page.map((row) => row.id),
+              threshold,
             ),
             nextCursor: rows.length > limit ? page.at(-1)!.id : null,
             counts: counts ?? { kept: 0, excluded: 0 },
+          };
+        });
+      },
+    );
+
+    // Roles that may interest (Premium; specification, section 5; ADR 0026): the offers of 65 to
+    // 79 under another title than the target jobs and the priority keywords, citing skills of the
+    // profile. Deterministic: no AI, no cost.
+    app.get(
+      '/api/offers/roles',
+      { schema: { response: { 200: offerRolesSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const roles = settings.scoring.roles;
+        return withUser(deps.db, userId, async (tx) => {
+          const plan = await currentPlan(tx, settings, userId);
+          if (!plan.features.roleSuggestions) return { allowed: false, roles: [] };
+          const offers = schema.offers;
+          const scores = schema.offerScores;
+          const rows = await tx
+            .select({ id: offers.id })
+            .from(offers)
+            .innerJoin(scores, eq(scores.offerId, offers.id))
+            .where(
+              and(
+                eq(offers.userId, userId),
+                isNull(offers.excludedReason),
+                gte(scores.score, roles.minScore),
+                lte(scores.score, roles.maxScore),
+              ),
+            )
+            .orderBy(desc(scores.score), desc(offers.firstSeenAt), desc(offers.id))
+            .limit(roles.limit * 5);
+          const targetJobs = await tx
+            .select({ title: schema.targetJobs.title })
+            .from(schema.targetJobs)
+            .where(eq(schema.targetJobs.userId, userId));
+          const keywords = await tx
+            .select({ keyword: schema.searchKeywords.keyword })
+            .from(schema.searchKeywords)
+            .where(
+              and(
+                eq(schema.searchKeywords.userId, userId),
+                eq(schema.searchKeywords.status, 'validated'),
+                eq(schema.searchKeywords.priority, true),
+              ),
+            );
+          const skills = await tx
+            .select({ name: schema.skills.name })
+            .from(schema.skills)
+            .where(eq(schema.skills.userId, userId))
+            .orderBy(asc(schema.skills.createdAt), asc(schema.skills.id));
+          const profile = {
+            targetJobs: targetJobs.map((row) => row.title),
+            priorityKeywords: keywords.map((row) => row.keyword),
+            skills: skills.map((row) => row.name),
+          };
+          const loaded = await loadOffers(
+            tx,
+            userId,
+            rows.map((row) => row.id),
+            threshold,
+          );
+          return {
+            allowed: true,
+            roles: loaded
+              .flatMap((offer) => {
+                const cited = otherRoleSkills(offer, profile, roles.minSkills);
+                return cited ? [{ offer, skills: cited }] : [];
+              })
+              .slice(0, roles.limit),
           };
         });
       },
@@ -261,7 +356,7 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request) => {
         const { userId } = requireSession(request);
         const [offer] = await withUser(deps.db, userId, (tx) =>
-          loadOffers(tx, userId, [request.params.id]),
+          loadOffers(tx, userId, [request.params.id], threshold),
         );
         if (!offer) throw new HttpError(404, 'not_found');
         return offer;
@@ -298,7 +393,7 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             .insert(schema.offerRatings)
             .values({ userId, offerId: id, ...values })
             .onConflictDoUpdate({ target: schema.offerRatings.offerId, set: values });
-          return loadOffers(tx, userId, [id]);
+          return loadOffers(tx, userId, [id], threshold);
         });
         if (!offer) throw new HttpError(404, 'not_found');
         return offer;
@@ -317,7 +412,7 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             .where(
               and(eq(schema.offerRatings.offerId, id), eq(schema.offerRatings.userId, userId)),
             );
-          return loadOffers(tx, userId, [id]);
+          return loadOffers(tx, userId, [id], threshold);
         });
         if (!offer) throw new HttpError(404, 'not_found');
         return offer;
@@ -382,7 +477,7 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             requestId: request.id,
             metadata: { postingId, detachedOfferId: detachedId!, source: posting.source },
           });
-          const [offer, detached] = await loadOffers(tx, userId, [id, detachedId!]);
+          const [offer, detached] = await loadOffers(tx, userId, [id, detachedId!], threshold);
           return { offer: offer!, detached: detached! };
         }).then(async (result) => {
           // Their employers, contracts and languages changed: the filter reads them again.
@@ -492,7 +587,7 @@ export function offerRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             requestId: request.id,
             metadata: { offerId, merged: joined !== null },
           });
-          const [offer] = await loadOffers(tx, userId, [offerId]);
+          const [offer] = await loadOffers(tx, userId, [offerId], threshold);
           return { offer: offer!, merged: joined !== null };
         }).then(async (result) => {
           // The worker scores it (phase 3 plan, section 7), as every kept offer.

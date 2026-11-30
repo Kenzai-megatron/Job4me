@@ -362,12 +362,20 @@ export const offerSchema = z.object({
   score: offerScoreSchema.nullable(),
   /** Mehdi's own rating, when he gave one. */
   rating: offerRatingSchema.nullable(),
+  /**
+   * The selection (ADR 0026): proposed within a week's quota, or waiting for the next week (80
+   * or more, not yet proposed); null otherwise, an offer Mehdi added himself included.
+   */
+  proposal: z.enum(['proposed', 'waiting']).nullable(),
   postings: z.array(offerPostingSchema).min(1),
 });
 export type Offer = z.infer<typeof offerSchema>;
 
-/** The offers kept by the deterministic filter, or the ones it sets aside (« why not shown »). */
-export const offerViews = ['kept', 'excluded'] as const;
+/**
+ * The offers kept by the deterministic filter, the ones it sets aside (« why not shown »), or the
+ * ones proposed this week within the quota of the plan (ADR 0026).
+ */
+export const offerViews = ['kept', 'excluded', 'proposed'] as const;
 export type OfferView = (typeof offerViews)[number];
 
 export const offersQuerySchema = z.object({
@@ -495,3 +503,11 @@ export const benchmarksResponseSchema = z.object({
   benchmarks: z.array(benchmarkSchema),
 });
 export type BenchmarksResponse = z.infer<typeof benchmarksResponseSchema>;
+
+/** Roles that may interest (Premium; ADR 0026): offers under another title, with shared skills. */
+export const offerRolesSchema = z.object({
+  /** False: the plan does not include them (Basic). */
+  allowed: z.boolean(),
+  roles: z.array(z.object({ offer: offerSchema, skills: z.array(z.string()) })),
+});
+export type OfferRoles = z.infer<typeof offerRolesSchema>;

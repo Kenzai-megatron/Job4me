@@ -371,7 +371,7 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   // The home page (phase 5, lot 4): the summary of the week and the state of the sending; the
   // quotas left (phase 6, lot 1).
   await page.getByRole('link', { name: 'Accueil' }).first().click();
-  const week = page.getByRole('region', { name: 'Cette semaine' });
+  const week = page.getByRole('region', { name: 'Cette semaine', exact: true });
   await expect(week).toContainText('1 mail à approuver');
   await expect(week).toContainText('Aucun envoi programmé.');
   await expect(week).toContainText('1 candidature envoyée');

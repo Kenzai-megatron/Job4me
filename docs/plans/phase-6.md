@@ -220,6 +220,7 @@ Exigé par `CLAUDE.md` avant toute fonction de paiement ou d'agent IA ; il compl
 4. **Postes susceptibles d'intéresser** : calcul déterministe (seuils de la spécification, 3 compétences au moins), sans IA. Claude pourra l'affiner si le résultat te déçoit.
 5. **Coach** : préparation d'entretien, brouillon de relance et conversation à la demande seulement, jamais d'appel automatique en dehors de la note du lundi.
 6. **Paiement simulé** : ni échéance mensuelle simulée ni prorata, seulement le journal des changements avec le prix du moment.
+7. **Surplus** : une offre en attente reste candidate trois semaines après sa première apparition (lot 3), pour ne pas proposer d'annonces anciennes.
 
 ## 14. Décisions à prendre
 
