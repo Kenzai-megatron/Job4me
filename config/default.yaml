@@ -289,11 +289,30 @@ ai:
       effort: medium
       # No server-side fallback: a declined question says so, at the price of Sonnet.
       fallbacks: false
+    # The interview preparation (about 4 cents) and the follow-up draft (about 1 cent), each line
+    # citing its facts, then checked by Claude Haiku like a letter (ADR 0021).
+    interview:
+      model: claude-sonnet-5-5
+      maxTokens: 8000
+      effort: medium
+      fallbacks: false
+      offerChars: 3000
+    followUp:
+      model: claude-sonnet-5-5
+      maxTokens: 2000
+      effort: low
+      fallbacks: false
+    check:
+      model: claude-haiku-5-5
+      maxTokens: 4000
+      effort: low
     # Hypothèse: 40 messages a day, of 2 000 characters at most.
     messagesPerDay: 40
     messageChars: 2000
     historyMessages: 20
     shownMessages: 100
+    # Hypothèse: 10 interview preparations or follow-up drafts an hour.
+    documentsPerHour: 10
     # The reading file: the 20 best offers of the last four weeks, the 30 latest applications.
     offers: 20
     offerWeeks: 4

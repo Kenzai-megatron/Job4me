@@ -59,6 +59,8 @@ export const applications = pgTable(
     followUpMessageId: text('follow_up_message_id'),
     /** When an answer showed in the thread (read-only scope): « réponse reçue » is proposed. */
     replyDetectedAt: at('reply_detected_at'),
+    /** The coach's draft Mehdi adopted, checked: sent in place of the template (ADR 0027). */
+    followUpBody: text('follow_up_body'),
   },
   (t) => [
     uniqueIndex('application_dossier_idx').on(t.dossierId),

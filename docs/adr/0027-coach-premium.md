@@ -71,3 +71,18 @@ La spécification (section 8) donne à Premium un coach qui connaît le profil, 
   - purge ;
   - côté API : une réponse à la fois, message trop long, réponse abandonnée, limite du jour, Premium seulement, effacement et isolation entre comptes ;
   - scénario de bout en bout.
+
+## Mise en œuvre (lot 5, 30/11/2026)
+
+- **Documents du coach** (`coach_document`, RLS) : une préparation d'entretien ou un brouillon de relance par candidature, demandés depuis sa fiche (Premium, 10 demandes par heure et par compte, Hypothèse). Un document du même genre déjà en route est rendu au lieu d'en créer un autre. Le worker le réclame une fois (`coach_document`).
+- **Préparation d'entretien** (Claude Sonnet 5.5, `coach_interview`) :
+  - 4 à 6 questions tirées de l'annonce, chacune avec son passage cité, retrouvé mot pour mot ou signalé comme introuvable ;
+  - une réponse STAR par question (une phrase par partie, chaque partie citant ses faits), ou aucune quand aucun fait ne répond honnêtement ;
+  - de 3 à 5 points à vérifier sur l'entreprise : seules les questions qui ne nomment ni chiffre ni nom absents de l'annonce sont gardées ; une affirmation est écartée.
+- **Brouillon de relance** (Claude Sonnet 5.5, `coach_follow_up`) : 2 à 4 phrases dans la langue du mail de la candidature. La candidature elle-même est un fait (`a1` : poste, entreprise, date d'envoi). Seule une candidature partie par mail peut en avoir un.
+- **Contrôle** : chaque partie STAR et chaque phrase passent `checkSentence` (ADR 0021 : faits cités et connus, chiffres et noms présents dans les faits ou l'annonce). Claude Haiku relit ensuite les lignes qui passent (`coach_check`). Une ligne qu'il n'a pas pu relire reste bloquée.
+- **Adoption** : « Utiliser ce brouillon » n'accepte qu'un brouillon dont toutes les lignes passent (`document_blocked` sinon). Son texte remplace alors la phrase du modèle de relance (`application.follow_up_body`), dans l'aperçu comme dans le mail envoyé par la file, avec ses règles. On peut revenir au modèle, mais plus une fois la relance programmée ou partie.
+- **Tests** :
+  - le worker vérifie que le chiffre inventé est bloqué sans IA, qu'une ligne jugée en trop par la relecture est bloquée avec sa raison, et que le passage introuvable est signalé ;
+  - il vérifie aussi que l'affirmation sur l'entreprise est écartée, que les lignes non relues restent bloquées, que rien n'est écrit en Basic, et que ni l'identité ni l'adresse du recruteur n'est envoyée ;
+  - côté API : un document à la fois, pas de relance avant l'envoi, brouillon bloqué refusé, brouillon contrôlé adopté et visible dans l'aperçu de la relance, retour au modèle, refus une fois la relance programmée, Premium seulement, isolation entre comptes.

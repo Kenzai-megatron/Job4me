@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { lineCheckSchema } from './documents';
 
 // The Premium coach (phase 6 plan, section 7; ADR 0027): a conversation with Claude Sonnet 5.5,
 // which reads what Job4me prepares and proposes actions that only Mehdi can start.
@@ -53,3 +54,80 @@ export const coachMessageInputSchema = z
   .object({ text: z.string().trim().min(1).max(10_000) })
   .strict();
 export type CoachMessageInput = z.infer<typeof coachMessageInputSchema>;
+
+// What the coach writes that may leave Job4me (ADR 0027): interview answers, follow-up drafts.
+// Every line cites the facts of the profile it draws on, and is checked like a letter (ADR 0021).
+
+export const coachDocumentKinds = ['interview_prep', 'follow_up_draft', 'strategy_note'] as const;
+export type CoachDocumentKind = (typeof coachDocumentKinds)[number];
+
+/** A line of the coach, with the identifiers of its facts and the verdict of the check. */
+export const coachLineSchema = z.object({
+  text: z.string(),
+  facts: z.array(z.string()),
+  check: lineCheckSchema,
+});
+export type CoachLine = z.infer<typeof coachLineSchema>;
+
+export const interviewPrepSchema = z.object({
+  type: z.literal('interview_prep'),
+  questions: z.array(
+    z.object({
+      question: z.string(),
+      /** The passage of the announcement it comes from, and whether it was found word for word. */
+      excerpt: z.string(),
+      excerptFound: z.boolean(),
+      /** Situation, task, action, result; null when no fact of the profile answers it. */
+      answer: z
+        .object({
+          situation: coachLineSchema,
+          task: coachLineSchema,
+          action: coachLineSchema,
+          result: coachLineSchema,
+        })
+        .nullable(),
+    }),
+  ),
+  /** Points to check about the employer: questions, never statements. */
+  checks: z.array(z.object({ text: z.string(), check: lineCheckSchema })),
+});
+export type InterviewPrep = z.infer<typeof interviewPrepSchema>;
+
+export const followUpDraftSchema = z.object({
+  type: z.literal('follow_up_draft'),
+  lines: z.array(coachLineSchema),
+});
+export type FollowUpDraft = z.infer<typeof followUpDraftSchema>;
+
+export const strategyNoteSchema = z.object({
+  type: z.literal('strategy_note'),
+  /** What works and what to adjust, each point with the numbers of the code it rests on. */
+  findings: z.array(z.object({ text: z.string(), kept: z.boolean() })),
+  adjustments: z.array(z.object({ text: z.string(), kept: z.boolean() })),
+});
+export type StrategyNote = z.infer<typeof strategyNoteSchema>;
+
+export const coachDocumentSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(coachDocumentKinds),
+  applicationId: z.uuid().nullable(),
+  status: z.enum(coachMessageStatuses),
+  errorCode: z.string().nullable(),
+  content: z
+    .discriminatedUnion('type', [interviewPrepSchema, followUpDraftSchema, strategyNoteSchema])
+    .nullable(),
+  createdAt: z.string(),
+});
+export type CoachDocument = z.infer<typeof coachDocumentSchema>;
+
+/** The coach's documents of an application, and the follow-up text in use. */
+export const applicationCoachSchema = z.object({
+  allowed: z.boolean(),
+  interview: coachDocumentSchema.nullable(),
+  followUp: coachDocumentSchema.nullable(),
+  /** The adopted draft, sent in place of the template; null: the template. */
+  followUpBody: z.string().nullable(),
+});
+export type ApplicationCoach = z.infer<typeof applicationCoachSchema>;
+
+export const followUpDraftUseSchema = z.object({ documentId: z.uuid().nullable() }).strict();

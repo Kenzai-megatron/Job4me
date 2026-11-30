@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { DEDUP_VERSION, identify } from '@job4me/collect';
+import type { FollowUpDraft, InterviewPrep } from '@job4me/contracts';
 import { loadConfig, type Settings } from '@job4me/config';
 import { and, connect, eq, schema, withUser } from '@job4me/db';
 import { createTestDatabase, type TestDatabase } from '@job4me/db/testing';
@@ -8,6 +9,7 @@ import { aadFor, deriveKey, encrypt } from '@job4me/security';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiService } from './ai/service';
 import { COACH_PROMPT, replyToCoach } from './coach/chat';
+import { COACH_REVIEW_PROMPT, INTERVIEW_PROMPT, writeCoachDocument } from './coach/documents';
 import { purgeCoach } from './jobs/purge';
 
 // The Premium coach (phase 6 plan, lot 4; ADR 0027) on a simulated transport: what the reading
@@ -336,5 +338,232 @@ describe('the coach', () => {
       tx.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId)),
     );
     expect(left).toEqual([]);
+  });
+});
+
+/** A transport that answers each request in turn, and remembers them. */
+function sequence(answers: unknown[]) {
+  const sent: Array<Sent & { model: string }> = [];
+  const fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      model: string;
+      system: Array<{ text: string }>;
+      messages: Array<{ content: string }>;
+    };
+    sent.push({
+      model: body.model,
+      system: body.system.map((block) => block.text),
+      user: body.messages[0]?.content ?? '',
+    });
+    const answer = answers.shift();
+    const headers = { 'content-type': 'application/json', 'request-id': 'req_doc' };
+    if (answer && typeof answer === 'object' && 'status' in answer) {
+      return new Response(JSON.stringify({ type: 'error', error: { type: 'api_error' } }), {
+        status: (answer as { status: number }).status,
+        headers,
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        id: `msg_${sent.length}`,
+        type: 'message',
+        role: 'assistant',
+        model: body.model,
+        content: [{ type: 'text', text: JSON.stringify(answer) }],
+        stop_reason: 'end_turn',
+        stop_sequence: null,
+        usage: { input_tokens: 2000, output_tokens: 600 },
+      }),
+      { status: 200, headers },
+    );
+  }) as typeof globalThis.fetch;
+  return { fetch, sent };
+}
+
+const withTransport = (transport: { fetch: typeof globalThis.fetch }) => ({
+  db: handle.db,
+  settings,
+  logger,
+  ai: createAiService({
+    db: handle.db,
+    settings,
+    logger,
+    apiKey: 'sk-ant-test',
+    fetch: transport.fetch,
+  }),
+});
+
+/** A document of the coach waiting for the worker, as the API queues it. */
+async function queuedDocument(
+  userId: string,
+  applicationId: string,
+  kind: 'interview_prep' | 'follow_up_draft',
+) {
+  const [row] = await withUser(handle.db, userId, (tx) =>
+    tx
+      .insert(schema.coachDocuments)
+      .values({ userId, kind, applicationId, status: 'queued' })
+      .returning(),
+  );
+  return row!.id;
+}
+
+const documentOf = async (userId: string, id: string) =>
+  (
+    await withUser(handle.db, userId, (tx) =>
+      tx
+        .select()
+        .from(schema.coachDocuments)
+        .where(and(eq(schema.coachDocuments.id, id), eq(schema.coachDocuments.userId, userId))),
+    )
+  )[0]!;
+
+describe('the documents of the coach', () => {
+  it('prepares an interview from the facts, every line checked', async () => {
+    const { userId, applicationId } = await candidate();
+    // The announcement of the application: what the questions must quote.
+    await withUser(handle.db, userId, async (tx) => {
+      const [offer] = await tx.insert(schema.offers).values({ userId }).returning();
+      const { key, bare, refs } = identify('Comptable (H/F/X)', 'Exemple Retail');
+      const [posting] = await tx
+        .insert(schema.jobOffers)
+        .values({
+          userId,
+          offerId: offer!.id,
+          source: 'forem',
+          externalId: 'interview',
+          title: 'Comptable (H/F/X)',
+          company: 'Exemple Retail',
+          description: 'Vous assurez les clôtures mensuelles et le suivi de la TVA.',
+          contentKey: key,
+          bareTitle: bare,
+          titleRefs: refs,
+          dedupVersion: DEDUP_VERSION,
+          url: 'https://jobs.example.org/forem/interview',
+        })
+        .returning();
+      await tx
+        .update(schema.offers)
+        .set({ retainedId: posting!.id })
+        .where(eq(schema.offers.id, offer!.id));
+      await tx
+        .update(schema.applications)
+        .set({ offerId: offer!.id })
+        .where(eq(schema.applications.id, applicationId));
+    });
+    const documentId = await queuedDocument(userId, applicationId, 'interview_prep');
+    const claude = sequence([
+      {
+        questions: [
+          {
+            question: 'Comment organisez-vous une clôture mensuelle ?',
+            excerpt: 'les clôtures mensuelles',
+            answer: {
+              situation: { text: 'Comptable chez Exemple SA depuis 2021.', facts: ['e1'] },
+              task: { text: "J'encode les factures sous Winbooks.", facts: ['f1'] },
+              // A figure absent from the facts: blocked without AI.
+              action: { text: "J'ai encodé 5 000 factures par an.", facts: ['f1'] },
+              result: { text: 'Les factures sont encodées chaque année.', facts: ['f1'] },
+            },
+          },
+          {
+            question: 'Quelle est votre expérience de la consolidation ?',
+            excerpt: 'la consolidation des comptes du groupe',
+            answer: null,
+          },
+        ],
+        checks: [
+          "Quelle est la taille de l'équipe comptable ?",
+          'Exemple Retail compte 200 salariés.',
+        ],
+      },
+      {
+        verdicts: [
+          { id: 'p1', supported: true, reason: null },
+          { id: 'p2', supported: true, reason: null },
+          { id: 'p4', supported: false, reason: 'ajoute un résultat' },
+        ],
+      },
+    ]);
+    await writeCoachDocument(withTransport(claude), { userId, documentId });
+
+    expect(claude.sent.map((request) => request.model)).toEqual([
+      settings.ai.coach.interview.model,
+      settings.ai.coach.check.model,
+    ]);
+    expect(claude.sent[0]!.system[0]).toBe(INTERVIEW_PROMPT);
+    expect(claude.sent[0]!.user).toContain('clôtures mensuelles');
+    expect(claude.sent[1]!.system[0]).toBe(COACH_REVIEW_PROMPT);
+    for (const secret of [IDENTITY.fullName, IDENTITY.email, IDENTITY.phone, RECRUITER]) {
+      expect(claude.sent[0]!.user).not.toContain(secret);
+    }
+
+    const document = await documentOf(userId, documentId);
+    expect(document.status).toBe('done');
+    const content = document.content as unknown as InterviewPrep;
+    const [first, second] = content.questions;
+    expect(first).toMatchObject({ excerpt: 'les clôtures mensuelles', excerptFound: true });
+    expect(first!.answer!.situation.check).toEqual({ status: 'ok', reason: null, detail: null });
+    expect(first!.answer!.task.check.status).toBe('ok');
+    expect(first!.answer!.action.check).toMatchObject({
+      status: 'blocked',
+      reason: 'number',
+      detail: '5000',
+    });
+    expect(first!.answer!.result.check).toMatchObject({
+      status: 'blocked',
+      reason: 'review',
+      detail: 'ajoute un résultat',
+    });
+    expect(second).toMatchObject({ excerptFound: false, answer: null });
+    // A statement on the employer is never kept: only questions.
+    expect(content.checks.map((point) => point.text)).toEqual([
+      "Quelle est la taille de l'équipe comptable ?",
+    ]);
+    const calls = await withUser(handle.db, userId, (tx) =>
+      tx.select().from(schema.aiCalls).where(eq(schema.aiCalls.userId, userId)),
+    );
+    expect(calls.map((call) => call.usage).sort()).toEqual(['coach_check', 'coach_interview']);
+  });
+
+  it('drafts a follow-up whose lines stay blocked when the check cannot be made', async () => {
+    const { userId, applicationId } = await candidate();
+    const documentId = await queuedDocument(userId, applicationId, 'follow_up_draft');
+    const claude = sequence([
+      {
+        sentences: [
+          {
+            text: 'Je reviens vers vous au sujet de ma candidature au poste de comptable.',
+            facts: ['a1'],
+          },
+          { text: "J'encode les factures sous Winbooks.", facts: ['f1'] },
+        ],
+      },
+      // The review is out of reach: nothing passes unchecked.
+      { status: 500 },
+    ]);
+    await writeCoachDocument(withTransport(claude), { userId, documentId });
+    const content = (await documentOf(userId, documentId)).content as unknown as FollowUpDraft;
+    expect(content.lines).toHaveLength(2);
+    expect(
+      content.lines.every(
+        (line) => line.check.status === 'blocked' && line.check.reason === 'review',
+      ),
+    ).toBe(true);
+  });
+
+  it('writes nothing in Basic', async () => {
+    const { userId, applicationId } = await candidate();
+    await withUser(handle.db, userId, (tx) =>
+      tx.insert(schema.subscriptions).values({ userId, plan: 'basic' }),
+    );
+    const documentId = await queuedDocument(userId, applicationId, 'interview_prep');
+    const claude = sequence([]);
+    await writeCoachDocument(withTransport(claude), { userId, documentId });
+    expect(claude.sent).toHaveLength(0);
+    expect(await documentOf(userId, documentId)).toMatchObject({
+      status: 'failed',
+      errorCode: 'plan_required',
+    });
   });
 });

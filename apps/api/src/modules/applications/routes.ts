@@ -110,6 +110,7 @@ async function followUpOf(tx: Transaction, deps: AppDeps, userId: string, row: A
         labelsOf(language).formulas.mailSubject(row.offerTitle),
       sentAt: row.sentAt,
       name: identity.fullName?.trim() || null,
+      body: row.followUpBody,
     });
   }
   return {

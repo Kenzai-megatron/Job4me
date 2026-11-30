@@ -23,6 +23,8 @@ export const QUEUES = {
   offersPropose: 'offers_propose',
   /** The reply of the Premium coach to one message of Mehdi (ADR 0027). */
   coachReply: 'coach_reply',
+  /** An interview preparation, a follow-up draft or a strategy note of the coach. */
+  coachDocument: 'coach_document',
   /** Every hour: the threads of the applications read for an answer (read-only, ADR 0025). */
   repliesCheck: 'replies_check',
 } as const;
@@ -72,4 +74,9 @@ export interface CoachReplyJob {
   userId: string;
   /** The coach's message to fill, queued with Mehdi's. */
   messageId: string;
+}
+
+export interface CoachDocumentJob {
+  userId: string;
+  documentId: string;
 }

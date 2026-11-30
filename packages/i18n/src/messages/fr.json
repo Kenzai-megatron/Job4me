@@ -261,6 +261,10 @@
       "application.to_verify": "Envoi à vérifier",
       "subscription.changed": "Formule changée (paiement simulé)",
       "coach.cleared": "Conversation avec le coach effacée",
+      "coach.interview_prep_requested": "Préparation d'entretien demandée au coach",
+      "coach.follow_up_draft_requested": "Brouillon de relance demandé au coach",
+      "application.follow_up_draft_used": "Brouillon de relance du coach adopté",
+      "application.follow_up_template_used": "Retour au modèle de relance",
       "unknown": "Événement"
     }
   },
@@ -1510,7 +1514,34 @@
       "ai_failed": "Le coach n'a pas pu répondre. Réessayez dans un moment.",
       "ai_refused": "Le coach a refusé de répondre à ce message.",
       "ai_invalid_output": "La réponse du coach était inexploitable. Réessayez.",
-      "plan_required": "Le coach est réservé à la formule Premium."
+      "plan_required": "Le coach est réservé à la formule Premium.",
+      "not_found": "La candidature n'existe plus."
+    },
+    "documents": {
+      "title": "Coach",
+      "intro": "Le coach prépare l'entretien et propose une relance à partir des seuls faits de votre profil. Chaque phrase est contrôlée comme une lettre : une phrase bloquée dit pourquoi.",
+      "writing": "Le coach rédige…",
+      "interviewTitle": "Préparation d'entretien",
+      "interview": "Préparer l'entretien",
+      "interviewAgain": "Préparer à nouveau",
+      "excerpt": "Tiré de l'annonce : « {{excerpt}} »",
+      "excerptMissing": "Passage introuvable mot pour mot dans l'annonce : « {{excerpt}} »",
+      "star": {
+        "situation": "Situation",
+        "task": "Tâche",
+        "action": "Action",
+        "result": "Résultat"
+      },
+      "noAnswer": "Aucun fait de votre profil ne répond directement à cette question : préparez une réponse honnête.",
+      "checksTitle": "À vérifier sur l'entreprise",
+      "followUpTitle": "Brouillon de relance",
+      "followUpTemplate": "La relance utilisera le modèle habituel, sauf si vous adoptez un brouillon du coach.",
+      "followUpInUse": "La relance utilisera le brouillon que vous avez adopté.",
+      "draft": "Proposer un brouillon",
+      "draftAgain": "Proposer un autre brouillon",
+      "use": "Utiliser ce brouillon",
+      "template": "Revenir au modèle",
+      "draftBlocked": "Une phrase bloquée empêche d'adopter ce brouillon : demandez-en un autre ou gardez le modèle."
     }
   }
 }

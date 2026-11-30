@@ -1,6 +1,7 @@
 import { assertSourceSettings, availableConnectors, Gazetteer } from '@job4me/collect';
 import { loadConfig, loadSecrets } from '@job4me/config';
 import {
+  type CoachDocumentJob,
   type CoachReplyJob,
   type CollectPassJob,
   type KeywordsProposeJob,
@@ -18,6 +19,7 @@ import { deriveKey, parseKey, parseMasterKey } from '@job4me/security';
 import { PgBoss } from 'pg-boss';
 import { createAiService } from './ai/service';
 import { replyToCoach } from './coach/chat';
+import { writeCoachDocument } from './coach/documents';
 import { runBenchmark } from './collect/benchmark';
 import { scoreWithClaude } from './collect/claude';
 import { runPass } from './collect/pass';
@@ -278,6 +280,19 @@ async function main(): Promise<void> {
   await boss.work<CoachReplyJob>(QUEUES.coachReply, async (jobs) => {
     for (const job of jobs) {
       await replyToCoach({ db: database.db, ai, settings: config.settings, logger }, job.data);
+    }
+  });
+  // The interview preparations and follow-up drafts of the coach, each line checked (ADR 0021).
+  await ensureQueue(boss, QUEUES.coachDocument, {
+    expireInSeconds: Math.ceil(config.settings.ai.coach.staleAfterMs / 1000),
+    retryLimit: 0,
+  });
+  await boss.work<CoachDocumentJob>(QUEUES.coachDocument, async (jobs) => {
+    for (const job of jobs) {
+      await writeCoachDocument(
+        { db: database.db, ai, settings: config.settings, logger },
+        job.data,
+      );
     }
   });
 

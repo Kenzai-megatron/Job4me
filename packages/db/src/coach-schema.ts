@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, pgTable, text } from 'drizzle-orm/pg-core';
+import { check, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { applications } from './applications-schema';
 import { common, ownerPolicy } from './profile-schema';
 
 // The Premium coach (phase 6 plan, section 7; ADR 0027): the conversation of each account under
@@ -37,3 +38,37 @@ export const coachMessages = pgTable(
 );
 
 export type CoachMessageRow = typeof coachMessages.$inferSelect;
+
+/**
+ * What the coach writes (ADR 0027): an interview preparation or a follow-up draft for an
+ * application, a strategy note for the week. Queued, then written by the worker with the check of
+ * each line; its content follows the contracts of @job4me/contracts.
+ */
+export const coachDocuments = pgTable(
+  'coach_document',
+  {
+    ...common(),
+    kind: text('kind').notNull(),
+    applicationId: uuid('application_id').references(() => applications.id, {
+      onDelete: 'cascade',
+    }),
+    status: text('status').notNull().default('queued'),
+    errorCode: text('error_code'),
+    content: jsonb('content').$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    index('coach_document_user_idx').on(t.userId, t.kind, t.createdAt),
+    index('coach_document_application_idx').on(t.applicationId),
+    check(
+      'coach_document_kind_check',
+      sql`${t.kind} in ('interview_prep', 'follow_up_draft', 'strategy_note')`,
+    ),
+    check(
+      'coach_document_status_check',
+      sql`${t.status} in ('queued', 'running', 'done', 'failed')`,
+    ),
+    ownerPolicy('coach_document'),
+  ],
+);
+
+export type CoachDocumentRow = typeof coachDocuments.$inferSelect;
