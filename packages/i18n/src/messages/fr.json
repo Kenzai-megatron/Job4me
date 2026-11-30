@@ -197,6 +197,10 @@
       "mail.test_sent": "Mail de test envoyé",
       "application.created": "Candidature suivie",
       "application.status_changed": "Statut d’une candidature changé",
+      "application.channel_changed": "Canal d’une candidature changé",
+      "sending.rules_changed": "Règles d’envoi modifiées",
+      "sending.stopped": "Envois arrêtés",
+      "sending.resumed": "Envois repris",
       "unknown": "Événement"
     }
   },
@@ -270,7 +274,8 @@
     "mail_not_linked": "Aucune boîte mail n’est liée : liez-en une depuis Paramètres > Boîte mail.",
     "mail_link_unavailable": "La liaison depuis cet écran n’est pas possible sur ce serveur.",
     "mail_link_invalid": "La liaison de la boîte n’est plus valide : liez-la à nouveau depuis Paramètres > Boîte mail.",
-    "mail_send_failed": "Le service de mail a refusé l’envoi ou n’a pas répondu : réessayez plus tard."
+    "mail_send_failed": "Le service de mail a refusé l’envoi ou n’a pas répondu : réessayez plus tard.",
+    "no_recipient": "L’annonce ne donne aucune adresse : la candidature passe par le site."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
@@ -563,7 +568,8 @@
     "tabs": "Pages des paramètres",
     "security": "Sécurité",
     "ai": "IA",
-    "mail": "Boîte mail"
+    "mail": "Boîte mail",
+    "sending": "Envois"
   },
   "ai": {
     "title": "IA",
@@ -1136,6 +1142,7 @@
     },
     "moves": {
       "ready": "Dossier prêt",
+      "awaiting_approval": "Dossier prêt, à approuver",
       "sent": "Marquer envoyée",
       "followed_up": "Marquer relancée",
       "replied": "Réponse reçue",
@@ -1208,6 +1215,78 @@
       "failed": "Google n’a pas pu finaliser la liaison : réessayez plus tard.",
       "missing_scope": "L’envoi d’e-mails en votre nom n’a pas été accordé : recommencez et cochez cette autorisation.",
       "unverified": "Google n’a pas donné d’adresse vérifiée pour cette boîte : rien n’a été lié."
+    }
+  },
+  "sending": {
+    "title": "Envois",
+    "intro": "Vos règles d’envoi des candidatures par mail : rien ne part sans elles, et chaque modification demande de confirmer votre identité.",
+    "stateTitle": "État des envois",
+    "running": "Les envois suivent vos règles. Le bouton d’arrêt les bloque tous, d’un geste.",
+    "stoppedSince": "Envois arrêtés depuis le {{date}} : rien ne part.",
+    "suspendedSince": "Envois suspendus depuis le {{date}}, après trop d’envois en une heure : rien ne part.",
+    "quota_one": "{{count}} envoi réel sur les 7 derniers jours, pour un quota de {{quota}}.",
+    "quota_other": "{{count}} envois réels sur les 7 derniers jours, pour un quota de {{quota}}.",
+    "stop": "Arrêter tous les envois",
+    "resume": "Reprendre les envois",
+    "rulesTitle": "Vos règles",
+    "rulesIntro": "Les gardes valent pour chaque mail : arrêt, suspension, quota, boîte liée, destinataire trouvé dans l’annonce, entreprises et mots-clés exclus, dossier prêt et contrôlé. Le score, sa confiance et l’employeur déjà contacté décident de ce qui peut partir sans vous.",
+    "testMode": "Mode test : tout part vers votre propre adresse",
+    "testModeHint": "Activé par défaut. L’objet du mail le dit, et aucun employeur ne reçoit rien.",
+    "automatic": "Envoi automatique selon ces règles",
+    "automaticHint": "Désactivé par défaut : chaque mail attend votre approbation. Activé, un mail qui passe toutes les règles est programmé sans vous, avec le délai d’annulation.",
+    "minScore": "Score minimum",
+    "between": "Entre {{min}} et {{max}}.",
+    "cancelDelay": "Délai d’annulation (minutes)",
+    "companyInterval": "Délai avant de recontacter un employeur (jours)",
+    "days": "Jours d’envoi",
+    "from": "À partir de (heure)",
+    "to": "Jusqu’à (heure)",
+    "keywords": "Mots-clés exclus",
+    "keywordsHint": "Un par ligne : une annonce qui en contient un ne part jamais par mail.",
+    "attachDocx": "Joindre aussi le CV et la lettre en DOCX",
+    "save": "Enregistrer les règles",
+    "saved": "Règles enregistrées.",
+    "recipientReasons": {
+      "company_domain": "adresse de l’employeur, trouvée dans l’annonce",
+      "free_mail": "messagerie gratuite ou privée",
+      "other_domain": "domaine différent de celui de l’employeur",
+      "none": "aucune adresse"
+    },
+    "guards": {
+      "stopped": "les envois sont arrêtés (bouton d’arrêt) ;",
+      "suspended": "les envois sont suspendus après trop d’envois en une heure ;",
+      "quota": "le quota de {{detail}} envois sur 7 jours est atteint ;",
+      "mailbox": "aucune boîte Gmail valide n’est liée ;",
+      "recipient": "l’annonce ne donne aucune adresse ;",
+      "excluded_company": "l’employeur fait partie de vos entreprises exclues ;",
+      "excluded_keyword": "l’annonce contient le mot-clé exclu « {{detail}} » ;",
+      "pieces": "le dossier ne passe pas le contrôle final ;"
+    },
+    "pieces": {
+      "not_ready": "le dossier n’est pas marqué prêt ;",
+      "blocked_line": "une ligne du dossier reste bloquée par le contrôle ;",
+      "language": "les pièces ne sont pas toutes dans la langue du dossier ;",
+      "title_missing": "l’intitulé de l’offre manque dans l’objet de la lettre ou du mail ;",
+      "company_missing": "l’employeur n’est pas nommé dans la lettre ;"
+    },
+    "gates": {
+      "score": "le score ({{detail}}) est sous votre minimum ;",
+      "noScore": "l’offre n’a pas encore de score ;",
+      "confidence": "le score n’est pas un score de Claude à confiance normale ;",
+      "company_contacted": "cet employeur a déjà reçu une candidature le {{date}} ;",
+      "recipient_doubt": "l’adresse n’est pas celle de l’employeur : {{reason}} ;"
+    },
+    "application": {
+      "title": "Envoi par mail",
+      "recipient": "Destinataire : {{address}} ({{reason}}).",
+      "others": "Autres adresses de l’annonce : {{addresses}}.",
+      "testMode": "Mode test : le mail partira vers votre propre adresse, pas vers l’employeur.",
+      "guardsTitle": "Rien ne peut partir tant que :",
+      "gatesTitle": "À vous de juger avant d’approuver :",
+      "notYet": "L’approbation et la file d’envoi arrivent avec le prochain lot : aucun mail ne part encore.",
+      "bySite": "Postuler par le site plutôt",
+      "byMail": "Postuler par mail",
+      "mailPossible": "L’annonce donne une adresse : {{address}}."
     }
   }
 }

@@ -75,6 +75,11 @@ const timeZoneSchema = z.string().refine((value) => {
   }
 }, 'must be an IANA time zone such as Europe/Brussels');
 
+/** A setting Mehdi changes within a range of the configuration. */
+const bounds = z
+  .object({ min: z.number().int().min(0), max: z.number().int().min(0) })
+  .refine((range) => range.min <= range.max, 'min must not exceed max');
+
 export const settingsSchema = z
   .object({
     app: z.object({
@@ -160,6 +165,30 @@ export const settingsSchema = z
         callbackRequestsPerMinute: z.number().int().min(1).max(120),
         testSendsPerHour: z.number().int().min(1).max(20),
       }),
+    }),
+    /** The sending rules (ADR 0024): Mehdi's values start from these and stay within bounds. */
+    sending: z.object({
+      defaults: z.object({
+        minScore: z.number().int().min(0).max(100),
+        windowDays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+        windowStartHour: z.number().int().min(0).max(23),
+        windowEndHour: z.number().int().min(1).max(24),
+        cancelDelayMinutes: z.number().int().min(1),
+        companyIntervalDays: z.number().int().min(0),
+      }),
+      bounds: z.object({
+        minScore: bounds,
+        cancelDelayMinutes: bounds,
+        companyIntervalDays: bounds,
+      }),
+      /** Real mails per 7 days (Hypothèse: the Premium quota until the formulas of phase 6). */
+      weeklyQuota: z.number().int().min(1).max(100),
+      /** More than this many mails in an hour suspends the queue (Hypothèse). */
+      suspendAbovePerHour: z.number().int().min(1).max(50),
+      /** Mailboxes anyone may open: an address there needs Mehdi's approval. */
+      freeMailDomains: z.array(z.string().min(3)).max(200),
+      /** Excluded keywords Mehdi may keep, and their length. */
+      maxExcludedKeywords: z.number().int().min(0).max(200),
     }),
     push: z.object({
       vapidSubject: z
@@ -434,6 +463,24 @@ export const settingsSchema = z
     }),
   })
   .superRefine((settings, ctx) => {
+    // The sending defaults sit within their bounds, and the window opens before it closes.
+    const { defaults, bounds: limits } = settings.sending;
+    for (const name of ['minScore', 'cancelDelayMinutes', 'companyIntervalDays'] as const) {
+      if (defaults[name] < limits[name].min || defaults[name] > limits[name].max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sending', 'defaults', name],
+          message: `must be within ${limits[name].min} and ${limits[name].max}`,
+        });
+      }
+    }
+    if (defaults.windowStartHour >= defaults.windowEndHour) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sending', 'defaults', 'windowEndHour'],
+        message: 'must come after windowStartHour',
+      });
+    }
     const weights = Object.values(settings.profile.completeness).reduce(
       (sum, rubric) => sum + rubric.weight,
       0,

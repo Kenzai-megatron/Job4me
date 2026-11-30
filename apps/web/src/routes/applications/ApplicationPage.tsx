@@ -10,6 +10,136 @@ import { api, ApiError } from '../../api/client';
 import { safeLink } from '../../api/collect';
 import { errorMessage } from '../../components/errors';
 
+/** By mail: the recipient found in the offer, what holds the mail and what Mehdi decides. */
+function SendingSection({
+  application,
+  onChange,
+}: {
+  application: Application;
+  onChange: (updated: Application) => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sending = application.sending;
+  const switchable = ['to_review', 'ready', 'awaiting_approval'].includes(application.status);
+
+  const switchTo = async (channel: 'mail' | 'site') => {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(
+        await api.post<Application>(`/api/applications/${application.id}/channel`, { channel }),
+      );
+    } catch (caught) {
+      setError(errorMessage(t, caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!sending) {
+    return switchable && application.recipient ? (
+      <Card aria-labelledby="application-sending-title">
+        <div className="flex flex-col gap-3">
+          <h2 id="application-sending-title" className="text-lg font-semibold">
+            {t('sending.application.title')}
+          </h2>
+          <p className="text-sm">
+            {t('sending.application.mailPossible', { address: application.recipient })}
+          </p>
+          {error ? <Alert tone="error">{error}</Alert> : null}
+          <Button
+            className="self-start"
+            variant="secondary"
+            loading={busy}
+            onClick={() => void switchTo('mail')}
+          >
+            {t('sending.application.byMail')}
+          </Button>
+        </div>
+      </Card>
+    ) : null;
+  }
+
+  const { recipient } = sending;
+  return (
+    <Card aria-labelledby="application-sending-title">
+      <div className="flex flex-col gap-3">
+        <h2 id="application-sending-title" className="text-lg font-semibold">
+          {t('sending.application.title')}
+        </h2>
+        {recipient.address ? (
+          <p className="text-sm">
+            {t('sending.application.recipient', {
+              address: recipient.address,
+              reason: t(`sending.recipientReasons.${recipient.reason}`),
+            })}
+          </p>
+        ) : null}
+        {recipient.candidates.filter((address) => address !== recipient.address).length > 0 ? (
+          <p className="text-sm text-muted">
+            {t('sending.application.others', {
+              addresses: recipient.candidates
+                .filter((address) => address !== recipient.address)
+                .join(', '),
+            })}
+          </p>
+        ) : null}
+        {sending.testMode ? (
+          <p className="text-sm font-medium">{t('sending.application.testMode')}</p>
+        ) : null}
+        {sending.guards.length > 0 ? (
+          <Alert tone="error">
+            <p>{t('sending.application.guardsTitle')}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {sending.guards.map((guard, index) => (
+                <li key={`${guard.name}-${index}`}>
+                  {guard.name === 'pieces'
+                    ? t(`sending.pieces.${guard.detail ?? 'not_ready'}`)
+                    : t(`sending.guards.${guard.name}`, { detail: guard.detail ?? '' })}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        ) : null}
+        {sending.gates.length > 0 ? (
+          <div className="text-sm">
+            <p className="font-medium">{t('sending.application.gatesTitle')}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {sending.gates.map((gate) => (
+                <li key={gate.name}>
+                  {gate.name === 'company_contacted' && gate.detail
+                    ? t('sending.gates.company_contacted', { date: formatDateTime(gate.detail) })
+                    : gate.name === 'recipient_doubt'
+                      ? t(`sending.gates.recipient_doubt`, {
+                          reason: t(`sending.recipientReasons.${gate.detail ?? 'other_domain'}`),
+                        })
+                      : gate.name === 'score' && !gate.detail
+                        ? t('sending.gates.noScore')
+                        : t(`sending.gates.${gate.name}`, { detail: gate.detail ?? '' })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p className="text-sm text-muted">{t('sending.application.notYet')}</p>
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {switchable ? (
+          <Button
+            className="self-start"
+            variant="secondary"
+            loading={busy}
+            onClick={() => void switchTo('site')}
+          >
+            {t('sending.application.bySite')}
+          </Button>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
 /**
  * An application (phase 5 plan, section 6): where it stands, the link to apply by the site, the
  * changes Mehdi may make by hand, and its history. No mail leaves from here.
@@ -99,6 +229,14 @@ export function ApplicationPage() {
               ) : null}
             </div>
           </div>
+
+          <SendingSection
+            application={application}
+            onChange={(updated) => {
+              queryClient.setQueryData(applicationQuery(id).queryKey, updated);
+              void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
+            }}
+          />
 
           <Card aria-labelledby="application-actions-title">
             <div className="flex flex-col gap-3">

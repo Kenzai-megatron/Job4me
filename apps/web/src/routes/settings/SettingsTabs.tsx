@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-/** The settings pages: security, the AI and what it costs, the mailbox. */
+/** The settings pages: security, the AI and what it costs, the mailbox, the sending rules. */
 export function SettingsTabs() {
   const { t } = useTranslation();
   const tab =
@@ -28,6 +28,13 @@ export function SettingsTabs() {
         activeProps={{ className: 'bg-accent-soft text-accent', 'aria-current': 'page' }}
       >
         {t('settings.mail')}
+      </Link>
+      <Link
+        to="/settings/sending"
+        className={tab}
+        activeProps={{ className: 'bg-accent-soft text-accent', 'aria-current': 'page' }}
+      >
+        {t('settings.sending')}
       </Link>
     </nav>
   );

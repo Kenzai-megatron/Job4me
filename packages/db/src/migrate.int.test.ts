@@ -71,6 +71,7 @@ describe('migrations', () => {
       'scoring_benchmark',
       'search_keyword',
       'sector_preference',
+      'send_rules',
       'session',
       'skill',
       'source_run',
@@ -117,6 +118,7 @@ describe('migrations', () => {
       'application',
       'application_event',
       'mail_account',
+      'send_rules',
     ]) {
       expect(guarded).toContain(table);
     }

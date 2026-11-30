@@ -1,6 +1,7 @@
 import {
   type Application,
   type ApplicationStatus,
+  applicationChannelChangeSchema,
   applicationListSchema,
   applicationSchema,
   applicationStatusChangeSchema,
@@ -26,6 +27,7 @@ import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
 import { loadOffers } from '../collect/offers';
+import { recipientOf, sendingOf } from '../sending/context';
 
 // Applications (phase 5 plan, sections 3 and 6; ADR 0025): one per dossier, followed from « dossier
 // prêt » to « archivée ». No mail leaves here: an application by a site is marked sent by Mehdi,
@@ -51,16 +53,26 @@ function summaryOf(row: ApplicationRow) {
 }
 
 /**
- * The statuses Mehdi may move an application to by hand: a mail is never marked sent by hand, and
- * « dossier prêt » waits for its dossier to be ready.
+ * The statuses Mehdi may move an application to by hand. By the site: « dossier prêt », then
+ * marked sent. By mail: « en attente d'approbation » instead, and « envoyée » only for a mail
+ * that may have left (« à vérifier »): the queue alone sends. Leaving « à examiner » waits for a
+ * ready dossier.
  */
 function nextOf(row: ApplicationRow, dossierStatus: DossierStatus | null): ApplicationStatus[] {
   const next = manualTransitions[row.status as ApplicationStatus] ?? [];
-  return next.filter(
-    (status) =>
-      !(row.channel === 'mail' && status === 'sent') &&
-      !(status === 'ready' && row.status === 'to_review' && dossierStatus !== 'ready'),
-  );
+  const mail = row.channel === 'mail';
+  return next.filter((status) => {
+    if (status === (mail ? 'ready' : 'awaiting_approval')) return false;
+    if (mail && status === 'sent' && row.status !== 'to_verify') return false;
+    const waiting = status === 'ready' || status === 'awaiting_approval';
+    return !(waiting && row.status === 'to_review' && dossierStatus !== 'ready');
+  });
+}
+
+/** Where an application stands once its channel is known and its dossier is (or not) ready. */
+function startingStatus(channel: 'mail' | 'site', dossierReady: boolean): ApplicationStatus {
+  if (!dossierReady) return 'to_review';
+  return channel === 'mail' ? 'awaiting_approval' : 'ready';
 }
 
 async function dossierStatusOf(tx: Transaction, userId: string, row: ApplicationRow) {
@@ -82,6 +94,7 @@ async function applicationRow(tx: Transaction, userId: string, id: string) {
 
 async function loadApplication(
   tx: Transaction,
+  deps: AppDeps,
   userId: string,
   row: ApplicationRow,
 ): Promise<Application> {
@@ -99,6 +112,8 @@ async function loadApplication(
   return applicationSchema.parse({
     ...summaryOf(row),
     dossierStatus,
+    recipient: row.recipient,
+    sending: await sendingOf(tx, deps, userId, row),
     events: events.map((event) => ({
       fromStatus: event.fromStatus,
       toStatus: event.toStatus,
@@ -135,9 +150,18 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
                 eq(schema.applications.userId, userId),
               ),
             );
-          if (existing) return loadApplication(tx, userId, existing);
+          if (existing) return loadApplication(tx, deps, userId, existing);
           const [offer] = dossier.offerId ? await loadOffers(tx, userId, [dossier.offerId]) : [];
-          const status: ApplicationStatus = dossier.status === 'ready' ? 'ready' : 'to_review';
+          // By mail when the offer gives an address, found by code (ADR 0024); else by its site.
+          const recipient = await recipientOf(
+            tx,
+            deps,
+            userId,
+            dossier.offerId,
+            dossier.offerCompany,
+          );
+          const channel = recipient.address ? 'mail' : 'site';
+          const status = startingStatus(channel, dossier.status === 'ready');
           const [row] = await tx
             .insert(schema.applications)
             .values({
@@ -146,9 +170,10 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               dossierId: dossier.id,
               offerTitle: dossier.offerTitle,
               offerCompany: dossier.offerCompany,
-              channel: 'site',
+              channel,
               status,
               applyUrl: offer?.url ?? null,
+              recipient: recipient.address,
             })
             .returning();
           await tx.insert(schema.applicationEvents).values({
@@ -166,9 +191,9 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             targetType: 'application',
             targetId: row!.id,
             requestId: request.id,
-            metadata: { channel: 'site' },
+            metadata: { channel, recipient: recipient.reason },
           });
-          return loadApplication(tx, userId, row!);
+          return loadApplication(tx, deps, userId, row!);
         });
       },
     );
@@ -204,7 +229,74 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
         return withUser(deps.db, userId, async (tx) => {
           const row = await applicationRow(tx, userId, request.params.id);
           if (!row) throw new HttpError(404, 'not_found');
-          return loadApplication(tx, userId, row);
+          return loadApplication(tx, deps, userId, row);
+        });
+      },
+    );
+
+    // By mail to the offer's address, or through its site, while nothing is on its way.
+    app.post(
+      '/api/applications/:id/channel',
+      {
+        schema: {
+          params: profileIdParamsSchema,
+          body: applicationChannelChangeSchema,
+          response: { 200: applicationSchema },
+        },
+      },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const { channel } = request.body;
+        return withUser(deps.db, userId, async (tx) => {
+          const [row] = await tx
+            .select()
+            .from(schema.applications)
+            .where(
+              and(
+                eq(schema.applications.id, request.params.id),
+                eq(schema.applications.userId, userId),
+              ),
+            )
+            .for('update');
+          if (!row) throw new HttpError(404, 'not_found');
+          if (!['to_review', 'ready', 'awaiting_approval'].includes(row.status)) {
+            throw new HttpError(409, 'status_not_allowed');
+          }
+          if (row.channel === channel) return loadApplication(tx, deps, userId, row);
+          let recipient = row.recipient;
+          if (channel === 'mail') {
+            recipient = (await recipientOf(tx, deps, userId, row.offerId, row.offerCompany))
+              .address;
+            if (!recipient) throw new HttpError(409, 'no_recipient');
+          }
+          const dossierStatus = await dossierStatusOf(tx, userId, row);
+          const status = startingStatus(channel, dossierStatus === 'ready');
+          const now = new Date();
+          const [updated] = await tx
+            .update(schema.applications)
+            .set({ channel, recipient, status, updatedAt: now })
+            .where(and(eq(schema.applications.id, row.id), eq(schema.applications.userId, userId)))
+            .returning();
+          if (status !== row.status) {
+            await tx.insert(schema.applicationEvents).values({
+              userId,
+              applicationId: row.id,
+              fromStatus: row.status,
+              toStatus: status,
+              actor: 'user',
+            });
+          }
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'application.channel_changed',
+            outcome: 'success',
+            targetType: 'application',
+            targetId: row.id,
+            requestId: request.id,
+            metadata: { channel },
+          });
+          return loadApplication(tx, deps, userId, updated!);
         });
       },
     );
@@ -266,7 +358,7 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             requestId: request.id,
             metadata: { from: row.status, to: status },
           });
-          return loadApplication(tx, userId, updated!);
+          return loadApplication(tx, deps, userId, updated!);
         });
       },
     );

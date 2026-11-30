@@ -1,0 +1,135 @@
+import { sendRulesSchema, sendRulesViewSchema } from '@job4me/contracts';
+import { recordAudit, withUser } from '@job4me/db';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { AppDeps } from '../../context';
+import { HttpError } from '../../errors';
+import { clock } from '../auth/clock';
+import { requireRecentAuth, requireSession } from '../auth/guards';
+import { mailsSentSince, rulesOf, writeRules } from './rules';
+
+// Settings > Envois (phase 5 plan, section 9; ADR 0024): Mehdi's rules, changed only after a fresh
+// identity check, and the stop button, one gesture, which only a fresh check lifts.
+
+const DAY_MS = 86_400_000;
+
+export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
+  const settings = deps.config.settings;
+  const view = async (userId: string) =>
+    withUser(deps.db, userId, async (tx) => {
+      const rules = await rulesOf(tx, userId, settings);
+      const { stoppedAt, suspendedAt, ...values } = rules;
+      const now = clock(deps)();
+      return {
+        rules: values,
+        bounds: {
+          ...settings.sending.bounds,
+          excludedKeywords: settings.sending.maxExcludedKeywords,
+        },
+        weeklyQuota: settings.sending.weeklyQuota,
+        sentLast7Days: await mailsSentSince(tx, userId, new Date(now.getTime() - 7 * DAY_MS)),
+        stoppedAt: stoppedAt?.toISOString() ?? null,
+        suspendedAt: suspendedAt?.toISOString() ?? null,
+      };
+    });
+
+  return async (app) => {
+    app.get(
+      '/api/send-rules',
+      { schema: { response: { 200: sendRulesViewSchema } } },
+      async (request) => view(requireSession(request).userId),
+    );
+
+    app.put(
+      '/api/send-rules',
+      { schema: { body: sendRulesSchema, response: { 200: sendRulesViewSchema } } },
+      async (request) => {
+        const { userId } = requireRecentAuth(request, deps);
+        const values = request.body;
+        const { bounds } = settings.sending;
+        const outside = (['minScore', 'cancelDelayMinutes', 'companyIntervalDays'] as const).filter(
+          (name) => values[name] < bounds[name].min || values[name] > bounds[name].max,
+        );
+        if (
+          outside.length > 0 ||
+          values.windowStartHour >= values.windowEndHour ||
+          values.excludedKeywords.length > settings.sending.maxExcludedKeywords
+        ) {
+          throw new HttpError(400, 'validation_error');
+        }
+        const now = clock(deps)();
+        await withUser(deps.db, userId, async (tx) => {
+          const before = await rulesOf(tx, userId, settings);
+          await writeRules(
+            tx,
+            userId,
+            settings,
+            { ...values, windowDays: [...new Set(values.windowDays)].sort() },
+            now,
+          );
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'sending.rules_changed',
+            outcome: 'success',
+            requestId: request.id,
+            metadata: {
+              automatic: values.automatic,
+              testMode: values.testMode,
+              minScore: values.minScore,
+              cancelDelayMinutes: values.cancelDelayMinutes,
+              companyIntervalDays: values.companyIntervalDays,
+              keywords: values.excludedKeywords.length,
+              automaticChanged: before.automatic !== values.automatic,
+              testModeChanged: before.testMode !== values.testMode,
+            },
+          });
+        });
+        return view(userId);
+      },
+    );
+
+    // The stop button: one gesture, no identity check, so it is always within reach.
+    app.post(
+      '/api/sending/stop',
+      { schema: { response: { 200: sendRulesViewSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const now = clock(deps)();
+        await withUser(deps.db, userId, async (tx) => {
+          const current = await rulesOf(tx, userId, settings);
+          if (current.stoppedAt) return;
+          await writeRules(tx, userId, settings, { stoppedAt: now }, now);
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'sending.stopped',
+            outcome: 'success',
+            requestId: request.id,
+          });
+        });
+        return view(userId);
+      },
+    );
+
+    // Sending again lifts the stop and a suspension: a fresh identity check first.
+    app.post(
+      '/api/sending/resume',
+      { schema: { response: { 200: sendRulesViewSchema } } },
+      async (request) => {
+        const { userId } = requireRecentAuth(request, deps);
+        const now = clock(deps)();
+        await withUser(deps.db, userId, async (tx) => {
+          await writeRules(tx, userId, settings, { stoppedAt: null, suspendedAt: null }, now);
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'sending.resumed',
+            outcome: 'success',
+            requestId: request.id,
+          });
+        });
+        return view(userId);
+      },
+    );
+  };
+}

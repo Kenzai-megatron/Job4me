@@ -1,0 +1,85 @@
+import type { Settings } from '@job4me/config';
+import type { SendRulesValues } from '@job4me/contracts';
+import { and, eq, gte, isNotNull, schema, sql, type Transaction } from '@job4me/db';
+
+// Mehdi's sending rules (ADR 0024): his row, else the configuration's defaults.
+
+export interface StoredRules extends SendRulesValues {
+  stoppedAt: Date | null;
+  suspendedAt: Date | null;
+}
+
+export function defaultRules(settings: Settings): SendRulesValues {
+  const defaults = settings.sending.defaults;
+  return {
+    automatic: false,
+    testMode: true,
+    minScore: defaults.minScore,
+    windowDays: [...defaults.windowDays],
+    windowStartHour: defaults.windowStartHour,
+    windowEndHour: defaults.windowEndHour,
+    cancelDelayMinutes: defaults.cancelDelayMinutes,
+    companyIntervalDays: defaults.companyIntervalDays,
+    excludedKeywords: [],
+    attachDocx: false,
+  };
+}
+
+export async function rulesOf(
+  tx: Transaction,
+  userId: string,
+  settings: Settings,
+): Promise<StoredRules> {
+  const [row] = await tx.select().from(schema.sendRules).where(eq(schema.sendRules.userId, userId));
+  if (!row) return { ...defaultRules(settings), stoppedAt: null, suspendedAt: null };
+  return {
+    automatic: row.automatic,
+    testMode: row.testMode,
+    minScore: row.minScore,
+    windowDays: row.windowDays,
+    windowStartHour: row.windowStartHour,
+    windowEndHour: row.windowEndHour,
+    cancelDelayMinutes: row.cancelDelayMinutes,
+    companyIntervalDays: row.companyIntervalDays,
+    excludedKeywords: row.excludedKeywords,
+    attachDocx: row.attachDocx,
+    stoppedAt: row.stoppedAt,
+    suspendedAt: row.suspendedAt,
+  };
+}
+
+/** Writes Mehdi's rules, or the stop and the suspension, creating his row on first use. */
+export async function writeRules(
+  tx: Transaction,
+  userId: string,
+  settings: Settings,
+  values: Partial<StoredRules>,
+  now: Date,
+) {
+  const current = await rulesOf(tx, userId, settings);
+  const next = { ...current, ...values };
+  await tx
+    .insert(schema.sendRules)
+    .values({ userId, ...next, updatedAt: now })
+    .onConflictDoUpdate({
+      target: schema.sendRules.userId,
+      set: { ...values, updatedAt: now },
+    });
+  return next;
+}
+
+/** Real mails since a moment (the quota counts the last 7 days). */
+export async function mailsSentSince(tx: Transaction, userId: string, since: Date) {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(schema.applications)
+    .where(
+      and(
+        eq(schema.applications.userId, userId),
+        eq(schema.applications.channel, 'mail'),
+        isNotNull(schema.applications.sentAt),
+        gte(schema.applications.sentAt, since),
+      ),
+    );
+  return row?.count ?? 0;
+}

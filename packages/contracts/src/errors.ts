@@ -39,6 +39,7 @@ export const errorCodes = [
   'mail_link_unavailable',
   'mail_link_invalid',
   'mail_send_failed',
+  'no_recipient',
   'already_decided',
   'import_in_progress',
   'source_unknown',

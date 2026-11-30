@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dossierStatuses } from './documents';
+import { applicationSendingSchema } from './sending';
 
 // The applications (phase 5 plan, sections 3 and 6; ADR 0025): one per offer, from its dossier,
 // its statuses those of the specification (section 7), each change kept in its history.
@@ -35,12 +36,12 @@ export const applicationActors = ['user', 'rule', 'service'] as const;
  */
 export const manualTransitions: Readonly<Record<ApplicationStatus, readonly ApplicationStatus[]>> =
   {
-    to_review: ['ready', 'archived'],
+    to_review: ['ready', 'awaiting_approval', 'archived'],
     ready: ['sent', 'archived'],
     awaiting_approval: ['archived'],
     scheduled: [],
     sending: [],
-    to_verify: ['sent', 'ready'],
+    to_verify: ['sent', 'ready', 'awaiting_approval'],
     sent: ['followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived'],
     followed_up: ['replied', 'interview', 'rejected', 'offer', 'archived'],
     replied: ['interview', 'rejected', 'offer', 'archived'],
@@ -81,11 +82,18 @@ export type ApplicationList = z.infer<typeof applicationListSchema>;
 export const applicationSchema = applicationSummarySchema.extend({
   /** Its dossier's status, null once the dossier is deleted: « dossier prêt » needs a ready one. */
   dossierStatus: z.enum(dossierStatuses).nullable(),
+  /** The address a mail goes to, found in the offer by code (ADR 0024). */
+  recipient: z.string().nullable(),
+  /** What the sending rules say now, for an application by mail; null by the site. */
+  sending: applicationSendingSchema.nullable(),
   events: z.array(applicationEventSchema),
   /** The statuses Mehdi may move it to by hand. */
   next: z.array(z.enum(applicationStatuses)),
 });
 export type Application = z.infer<typeof applicationSchema>;
+
+/** By mail to the address of the offer, or through its site (phase 5 plan, section 5). */
+export const applicationChannelChangeSchema = z.object({ channel: z.enum(applicationChannels) });
 
 /** A change of status by hand, with an optional note (« entretien le 3 décembre »). */
 export const applicationStatusChangeSchema = z.object({

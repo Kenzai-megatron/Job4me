@@ -271,3 +271,6 @@ export * from './applications-schema';
 
 // Phase 5 mailbox: the linked Gmail account (ADR 0023).
 export * from './mail-schema';
+
+// Phase 5 sending rules (ADR 0024).
+export * from './sending-schema';

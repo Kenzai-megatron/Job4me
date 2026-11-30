@@ -22,6 +22,7 @@ import { ProfilePage } from './routes/profile/ProfilePage';
 import { SecurityPage } from './routes/settings/SecurityPage';
 import { AiPage } from './routes/settings/AiPage';
 import { MailPage } from './routes/settings/MailPage';
+import { SendingPage } from './routes/settings/SendingPage';
 import { ImportReviewPage } from './routes/profile/ImportReviewPage';
 import { OfferPage } from './routes/offers/OfferPage';
 import { OffersPage } from './routes/offers/OffersPage';
@@ -135,6 +136,11 @@ const mailRoute = createRoute({
   },
   component: MailPage,
 });
+const sendingRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/settings/sending',
+  component: SendingPage,
+});
 
 const devRoutes = import.meta.env.DEV
   ? [
@@ -164,6 +170,7 @@ const routeTree = rootRoute.addChildren([
     securityRoute,
     aiRoute,
     mailRoute,
+    sendingRoute,
   ]),
   ...devRoutes,
 ]);
