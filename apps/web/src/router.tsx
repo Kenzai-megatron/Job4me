@@ -24,6 +24,7 @@ import { AiPage } from './routes/settings/AiPage';
 import { MailPage } from './routes/settings/MailPage';
 import { SendingPage } from './routes/settings/SendingPage';
 import { SubscriptionPage } from './routes/settings/SubscriptionPage';
+import { CoachPage } from './routes/coach/CoachPage';
 import { ImportReviewPage } from './routes/profile/ImportReviewPage';
 import { OfferPage } from './routes/offers/OfferPage';
 import { OffersPage } from './routes/offers/OffersPage';
@@ -147,6 +148,11 @@ const subscriptionRoute = createRoute({
   path: '/settings/subscription',
   component: SubscriptionPage,
 });
+const coachRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/coach',
+  component: CoachPage,
+});
 
 const devRoutes = import.meta.env.DEV
   ? [
@@ -178,6 +184,7 @@ const routeTree = rootRoute.addChildren([
     mailRoute,
     sendingRoute,
     subscriptionRoute,
+    coachRoute,
   ]),
   ...devRoutes,
 ]);

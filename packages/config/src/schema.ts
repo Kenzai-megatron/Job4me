@@ -335,6 +335,25 @@ export const settingsSchema = z
         /** The CV of the dossier translated into the language of the letter (decision D3). */
         translation: aiTaskSchema,
       }),
+      /** The Premium coach (phase 6 plan, section 7; ADR 0027): its model and its limits. */
+      coach: z.object({
+        chat: aiTaskSchema.extend({ fallbacks: z.boolean() }),
+        /** Messages of Mehdi a day, from midnight in Brussels (Hypothèse). */
+        messagesPerDay: z.number().int().min(1).max(500),
+        messageChars: z.number().int().min(100).max(10_000),
+        /** The latest messages of the conversation sent with each request. */
+        historyMessages: z.number().int().min(0).max(100),
+        /** The latest messages shown on the Coach screen. */
+        shownMessages: z.number().int().min(1).max(1000),
+        /** The reading file: the best offers of these weeks, the latest applications. */
+        offers: z.number().int().min(0).max(100),
+        offerWeeks: z.number().int().min(1).max(26),
+        applications: z.number().int().min(0).max(200),
+        /** A reply still queued or running after this long is given up. */
+        staleAfterMs: z.number().int().min(60_000),
+        /** The conversation is erased this long after each message (Hypothèse). */
+        retentionDays: z.number().int().min(1).max(3650),
+      }),
       structuring: z.object({
         pollIntervalMs: z.number().int().min(500).max(60_000),
         staleAfterMs: z.number().int().min(60_000),

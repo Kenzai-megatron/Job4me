@@ -27,7 +27,8 @@
     "profile": "Profil",
     "settings": "Paramètres",
     "account": "Compte",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "coach": "Coach"
   },
   "login": {
     "title": "Connexion",
@@ -259,6 +260,7 @@
       "application.held": "Envoi remis à l’approbation",
       "application.to_verify": "Envoi à vérifier",
       "subscription.changed": "Formule changée (paiement simulé)",
+      "coach.cleared": "Conversation avec le coach effacée",
       "unknown": "Événement"
     }
   },
@@ -359,7 +361,9 @@
     "quota_reached": "Le quota de la semaine est atteint. Il repart à zéro lundi à 0 h (Paramètres, Abonnement).",
     "plan_required": "Cette fonction est réservée à la formule Premium (Paramètres, Abonnement).",
     "payment_unavailable": "Le changement de formule est fermé : il faudrait un vrai paiement.",
-    "offer_waiting": "Cette offre attend le quota de la semaine prochaine : elle sera proposée lundi si elle reste parmi les meilleures."
+    "offer_waiting": "Cette offre attend le quota de la semaine prochaine : elle sera proposée lundi si elle reste parmi les meilleures.",
+    "coach_busy": "Le coach répond encore à votre message précédent.",
+    "coach_daily_limit": "La limite de messages au coach est atteinte pour aujourd'hui : reprenez demain."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
@@ -679,7 +683,12 @@
       "scoring_detailed": "Analyse détaillée des offres",
       "scoring_benchmark": "Mesure du jeu de référence",
       "document_writing": "Rédaction des documents",
-      "document_check": "Contrôle des documents"
+      "document_check": "Contrôle des documents",
+      "coach_chat": "Conversation avec le coach",
+      "coach_interview": "Préparation d'entretien",
+      "coach_follow_up": "Brouillon de relance",
+      "coach_strategy": "Note de stratégie",
+      "coach_check": "Contrôle des textes du coach"
     },
     "statuses": {
       "succeeded": "réussi",
@@ -1467,5 +1476,41 @@
     "historyTitle": "Changements de formule",
     "noHistory": "Aucun changement pour le moment.",
     "historyItem": "{{date}} : de {{from}} à {{to}}, {{price}} TTC par mois, paiement simulé"
+  },
+  "coach": {
+    "title": "Coach",
+    "intro": "Un coach qui connaît votre profil, vos candidatures et vos scores, pour décider quoi faire ensuite. Il ne fait rien sans vous et n'envoie jamais de mail.",
+    "premiumTitle": "Réservé à la formule Premium",
+    "premium": "Le coach répond à vos questions, prépare vos entretiens, rédige des brouillons de relance et vous remet une note de stratégie chaque lundi.",
+    "toSubscription": "Voir l'abonnement",
+    "conversation": "Conversation",
+    "hint": "Le coach ne lit que ce que Job4me lui prépare : votre profil sans identité ni coordonnées, vos candidatures sans les adresses des recruteurs, vos meilleures offres et les chiffres de la semaine. Ses actions ne partent qu'après votre clic, par les règles habituelles.",
+    "empty": "Posez votre première question : quelle offre viser, comment améliorer une candidature, quand relancer…",
+    "you": "Vous",
+    "coach": "Coach",
+    "thinking": "Le coach réfléchit…",
+    "message": "Votre message",
+    "remaining_one": "{{count}} message encore possible aujourd'hui",
+    "remaining_other": "{{count}} messages encore possibles aujourd'hui",
+    "send": "Envoyer",
+    "clear": "Effacer la conversation",
+    "clearTitle": "Effacer la conversation ?",
+    "clearBody": "Tous les messages échangés avec le coach seront effacés, sans retour possible.",
+    "cancel": "Annuler",
+    "clearConfirm": "Effacer",
+    "actions": {
+      "prepare_dossier": "Préparer le dossier : {{title}}",
+      "schedule_follow_up": "Programmer la relance : {{title}}",
+      "interview_prep": "Préparer l'entretien : {{title}}"
+    },
+    "followUpScheduled": "Relance programmée : elle part par la file d'envoi, avec ses règles et son délai d'annulation.",
+    "errors": {
+      "ai_disabled": "Le coach n'est pas disponible : l'IA n'est pas configurée sur cette machine.",
+      "ai_cap_reached": "Le coach n'a pas répondu : le plafond de dépense de l'IA est atteint.",
+      "ai_failed": "Le coach n'a pas pu répondre. Réessayez dans un moment.",
+      "ai_refused": "Le coach a refusé de répondre à ce message.",
+      "ai_invalid_output": "La réponse du coach était inexploitable. Réessayez.",
+      "plan_required": "Le coach est réservé à la formule Premium."
+    }
   }
 }

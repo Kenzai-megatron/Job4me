@@ -89,3 +89,17 @@ export function monthStart(now: Date, timeZone = 'Europe/Brussels'): Date {
   const guess = midnight - offsetAt(new Date(midnight), timeZone) * 60_000;
   return new Date(midnight - offsetAt(new Date(guess), timeZone) * 60_000);
 }
+
+/** Midnight of the day of `now` in the time zone: the day of the coach's daily limit. */
+export function dayStart(now: Date, timeZone = 'Europe/Brussels'): Date {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value ?? 0);
+  const midnight = Date.UTC(part('year'), part('month') - 1, part('day'));
+  const guess = midnight - offsetAt(new Date(midnight), timeZone) * 60_000;
+  return new Date(midnight - offsetAt(new Date(guess), timeZone) * 60_000);
+}

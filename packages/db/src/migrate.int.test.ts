@@ -40,6 +40,7 @@ describe('migrations', () => {
       'auth_challenge',
       'auth_throttle',
       'certification',
+      'coach_message',
       'collection_pass',
       'dataset',
       'document',
@@ -127,6 +128,7 @@ describe('migrations', () => {
       'subscription_event',
       'quota_usage',
       'ai_budget_hold',
+      'coach_message',
     ]) {
       expect(guarded).toContain(table);
     }

@@ -1,6 +1,7 @@
 import { assertSourceSettings, availableConnectors, Gazetteer } from '@job4me/collect';
 import { loadConfig, loadSecrets } from '@job4me/config';
 import {
+  type CoachReplyJob,
   type CollectPassJob,
   type KeywordsProposeJob,
   type DossierWriteJob,
@@ -16,6 +17,7 @@ import { googleFor, parseGoogleClient, readerFor, transportFor } from '@job4me/m
 import { deriveKey, parseKey, parseMasterKey } from '@job4me/security';
 import { PgBoss } from 'pg-boss';
 import { createAiService } from './ai/service';
+import { replyToCoach } from './coach/chat';
 import { runBenchmark } from './collect/benchmark';
 import { scoreWithClaude } from './collect/claude';
 import { runPass } from './collect/pass';
@@ -31,7 +33,7 @@ import { sendWeeklySummaries } from './jobs/weekly-summary';
 import { checkReplies } from './jobs/replies';
 import { alertsMailbox } from './collect/mailbox';
 import { proposeKeywords } from './jobs/keywords';
-import { purgeExpired, purgeImports, purgeRecruiters } from './jobs/purge';
+import { purgeCoach, purgeExpired, purgeImports, purgeRecruiters } from './jobs/purge';
 import { sendTestNotification } from './jobs/push-test';
 import { type PushMessage, pushToUser } from './notify';
 import { startStructurer } from './jobs/structurer';
@@ -261,7 +263,22 @@ async function main(): Promise<void> {
     const imports = await purgeImports(database.db, config.settings);
     const collected = await purgeCollection(database.db, config.settings);
     const recruiters = await purgeRecruiters(database.db, config.settings);
-    logger.info({ ...result, ...imports, ...collected, recruiters }, 'expired records purged');
+    const coach = await purgeCoach(database.db, config.settings);
+    logger.info(
+      { ...result, ...imports, ...collected, recruiters, coach },
+      'expired records purged',
+    );
+  });
+
+  // The Premium coach (ADR 0027): one reply per message of Mehdi, never retried (a doubt fails it).
+  await ensureQueue(boss, QUEUES.coachReply, {
+    expireInSeconds: Math.ceil(config.settings.ai.coach.staleAfterMs / 1000),
+    retryLimit: 0,
+  });
+  await boss.work<CoachReplyJob>(QUEUES.coachReply, async (jobs) => {
+    for (const job of jobs) {
+      await replyToCoach({ db: database.db, ai, settings: config.settings, logger }, job.data);
+    }
   });
 
   await boss.work<KeywordsProposeJob>(QUEUES.keywordsPropose, async (jobs) => {

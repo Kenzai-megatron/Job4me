@@ -277,3 +277,6 @@ export * from './sending-schema';
 
 // Phase 6 plans and their weekly quotas (ADR 0026).
 export * from './plans-schema';
+
+// Phase 6 Premium coach (ADR 0027).
+export * from './coach-schema';

@@ -11,4 +11,4 @@ export {
   subscriptionOf,
 } from './plans';
 export { type Consumption, consume, consumeMany, limitOf, type UnitKind, unitsUsed } from './quota';
-export { type LocalTime, localTime, monthStart, nextWeekStart, weekStart } from './week';
+export { dayStart, type LocalTime, localTime, monthStart, nextWeekStart, weekStart } from './week';

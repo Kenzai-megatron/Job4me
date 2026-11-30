@@ -79,6 +79,15 @@ export function AppShell() {
         </nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-line pt-4">
           <Link
+            to="/coach"
+            activeProps={{ 'aria-current': 'page', className: 'bg-accent-soft text-accent' }}
+            inactiveProps={{ className: 'text-muted hover:text-ink' }}
+            className={linkClasses(false)}
+          >
+            <Icon name="coach" />
+            {t('nav.coach')}
+          </Link>
+          <Link
             to="/settings/security"
             activeProps={{ 'aria-current': 'page', className: 'bg-accent-soft text-accent' }}
             inactiveProps={{ className: 'text-muted hover:text-ink' }}
@@ -104,6 +113,13 @@ export function AppShell() {
             <Logo />
           </Link>
           <div className="flex items-center gap-1">
+            <Link
+              to="/coach"
+              aria-label={t('nav.coach')}
+              className="grid size-11 place-items-center rounded-md text-muted hover:bg-surface-muted hover:text-ink"
+            >
+              <Icon name="coach" />
+            </Link>
             <Link
               to="/settings/security"
               aria-label={t('nav.settings')}

@@ -1,5 +1,6 @@
 export * from './ai';
 export * from './auth';
+export * from './coach';
 export * from './collect';
 export * from './documents';
 export * from './errors';

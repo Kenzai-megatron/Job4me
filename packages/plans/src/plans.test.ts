@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localTime, monthStart, nextWeekStart, weekStart } from './index';
+import { dayStart, localTime, monthStart, nextWeekStart, weekStart } from './index';
 
 describe('the week of the quotas', () => {
   it('starts on Monday at midnight, Brussels time', () => {
@@ -55,6 +55,20 @@ describe('the week of the quotas', () => {
     // 30 November at 23:30 UTC is already 1 December in Brussels.
     expect(monthStart(new Date('2026-11-30T23:30:00Z')).toISOString()).toBe(
       '2026-11-30T23:00:00.000Z',
+    );
+  });
+
+  it('starts the day of the coach at midnight, Brussels time', () => {
+    expect(dayStart(new Date('2026-11-30T12:00:00Z')).toISOString()).toBe(
+      '2026-11-29T23:00:00.000Z',
+    );
+    // 23:30 UTC is already the next day in Brussels.
+    expect(dayStart(new Date('2026-11-30T23:30:00Z')).toISOString()).toBe(
+      '2026-11-30T23:00:00.000Z',
+    );
+    // Summer time: midnight is 22:00 UTC.
+    expect(dayStart(new Date('2026-07-01T09:00:00Z')).toISOString()).toBe(
+      '2026-06-30T22:00:00.000Z',
     );
   });
 });
