@@ -280,6 +280,27 @@ ai:
       model: claude-sonnet-5-5
       maxTokens: 8000
       effort: low
+  # The Premium coach (plan of phase 6, section 7; ADR 0027): Claude Sonnet 5.5, reading what the
+  # code prepares, without any tool. About 1 to 3 cents a message, under the caps of ADR 0026.
+  coach:
+    chat:
+      model: claude-sonnet-5-5
+      maxTokens: 4000
+      effort: medium
+      # No server-side fallback: a declined question says so, at the price of Sonnet.
+      fallbacks: false
+    # Hypothèse: 40 messages a day, of 2 000 characters at most.
+    messagesPerDay: 40
+    messageChars: 2000
+    historyMessages: 20
+    shownMessages: 100
+    # The reading file: the 20 best offers of the last four weeks, the 30 latest applications.
+    offers: 20
+    offerWeeks: 4
+    applications: 30
+    staleAfterMs: 300000
+    # Hypothèse: the conversation is kept 90 days.
+    retentionDays: 90
   structuring:
     pollIntervalMs: 3000
     # A structuring still running after this long is taken again (the worker stopped).

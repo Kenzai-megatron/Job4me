@@ -44,6 +44,8 @@ export const errorCodes = [
   'already_decided',
   'quota_reached',
   'offer_waiting',
+  'coach_busy',
+  'coach_daily_limit',
   'plan_required',
   'payment_unavailable',
   'import_in_progress',

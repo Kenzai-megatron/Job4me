@@ -21,6 +21,8 @@ export const QUEUES = {
   summaryWeekly: 'summary_weekly',
   /** Monday at 00:00: the offers of 80 or more that waited, proposed within the new quota. */
   offersPropose: 'offers_propose',
+  /** The reply of the Premium coach to one message of Mehdi (ADR 0027). */
+  coachReply: 'coach_reply',
   /** Every hour: the threads of the applications read for an answer (read-only, ADR 0025). */
   repliesCheck: 'replies_check',
 } as const;
@@ -64,4 +66,10 @@ export interface OffersAiScoreJob {
 export interface ScoringBenchmarkJob {
   userId: string;
   benchmarkId: string;
+}
+
+export interface CoachReplyJob {
+  userId: string;
+  /** The coach's message to fill, queued with Mehdi's. */
+  messageId: string;
 }

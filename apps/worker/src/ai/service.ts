@@ -25,6 +25,11 @@ export interface AiTask<T> {
   fallbacks: boolean;
   /** Stable instructions: cached between calls. */
   system: string;
+  /**
+   * Data that changes rarely, such as the coach's reading file (ADR 0027): sent after the
+   * instructions and cached with them, between its tags.
+   */
+  context?: string;
   /** The data, already wrapped in its tags. */
   user: string;
   schema: z.ZodType<T>;
@@ -168,7 +173,7 @@ export function createAiService(deps: AiDeps): AiService {
   async function reserve(task: AiTask<unknown>): Promise<Hold | null> {
     const estimate = worstCase(settings, {
       model: task.model,
-      inputChars: task.system.length + task.user.length,
+      inputChars: task.system.length + (task.context?.length ?? 0) + task.user.length,
       maxTokens: task.maxTokens,
       fallback: task.fallbacks,
     });
@@ -246,7 +251,18 @@ export function createAiService(deps: AiDeps): AiService {
           .create({
             model: task.model,
             max_tokens: task.maxTokens,
-            system: [{ type: 'text', text: task.system, cache_control: { type: 'ephemeral' } }],
+            system: [
+              { type: 'text', text: task.system, cache_control: { type: 'ephemeral' } },
+              ...(task.context
+                ? [
+                    {
+                      type: 'text' as const,
+                      text: task.context,
+                      cache_control: { type: 'ephemeral' as const },
+                    },
+                  ]
+                : []),
+            ],
             messages: [{ role: 'user', content: task.user }],
             output_config: {
               effort: task.effort,

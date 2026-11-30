@@ -387,5 +387,29 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
     .getByRole('button', { name: 'Passer en Premium' })
     .click();
   await expect(page.getByRole('status')).toHaveText('Formule Premium en vigueur.');
+
+  // The coach (phase 6, lot 4): a message queued; the reply on its way here (no worker), or failed
+  // on the stack (no AI key); then the conversation erased in one gesture.
+  await page.getByRole('link', { name: 'Coach', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Coach', level: 1 })).toBeVisible();
+  const conversation = page.getByRole('region', { name: 'Conversation' });
+  await expect(conversation).toContainText('Posez votre première question');
+  await conversation.getByLabel('Votre message').fill('Quelle offre viser cette semaine ?');
+  await conversation.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(conversation).toContainText('Quelle offre viser cette semaine ?');
+  if (stack) {
+    await expect(conversation.getByRole('alert')).toContainText("l'IA n'est pas configurée", {
+      timeout: 30_000,
+    });
+  } else {
+    await expect(conversation.getByRole('status')).toHaveText('Le coach réfléchit…');
+  }
+  await expectAccessible(page);
+  await conversation.getByRole('button', { name: 'Effacer la conversation' }).click();
+  await page
+    .getByRole('dialog', { name: 'Effacer la conversation ?' })
+    .getByRole('button', { name: 'Effacer', exact: true })
+    .click();
+  await expect(conversation).toContainText('Posez votre première question');
   expect(problems).toEqual([]);
 });

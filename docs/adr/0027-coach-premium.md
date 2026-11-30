@@ -39,3 +39,35 @@ La spécification (section 8) donne à Premium un coach qui connaît le profil, 
 - Le coach ne voit pas le texte complet des offres hors préparation d'entretien. Il peut juger une offre sur son intitulé, son score et sa raison, pas sur des détails absents du dossier de lecture.
 - Un brouillon de relance trop libre est bloqué plutôt qu'envoyé : l'erreur coûte une retouche à Mehdi, jamais un mail faux.
 - Des outils de lecture pourront venir si le dossier de lecture se révèle trop étroit, avec la même liste fermée d'actions.
+
+## Mise en œuvre (lot 4, 30/11/2026)
+
+- **Conversation** (`coach_message`, RLS) : un message de Mehdi et la réponse du coach, mise en file pour le worker (`coach_reply`). L'API vérifie avant de l'accepter :
+  - la formule (`plan_required` en Basic) ;
+  - la longueur (2 000 caractères, Hypothèse) ;
+  - la limite du jour, depuis minuit à Bruxelles (40 messages, Hypothèse, `coach_daily_limit`) ;
+  - une seule réponse à la fois, sous verrou (`coach_busy`).
+
+  Une réponse restée en attente au-delà de 5 minutes est montrée en échec et ne bloque plus. L'écran relit la conversation toutes les deux secondes tant qu'une réponse est attendue.
+- **Dossier de lecture** (`apps/worker/src/coach/reading.ts`), construit à chaque réponse, avec ses alias :
+  - les métiers cibles, puis les faits du profil sous les identifiants des dossiers ; jamais l'identité, que le dossier de lecture ne lit pas ;
+  - les 30 dernières candidatures : intitulé, entreprise, statut, canal, dates, score, mais ni l'adresse ni le nom du recruteur ;
+  - les 20 meilleures offres des quatre dernières semaines, avec leur score et sa raison ;
+  - les chiffres et les quotas de la semaine.
+
+  Tout texte y passe par la neutralisation des balises. Le dossier est envoyé comme second bloc des consignes, mis en cache avec elles ; la conversation (20 derniers messages) forme la demande.
+- **Réponse** : Claude Sonnet 5.5, sans outil, au schéma `{ reply, actions }`, actions prises dans la liste fermée.
+  - Le code rattache chaque action à un objet du compte et écarte celles qui visent un alias inconnu, ainsi que la relance d'une candidature qui n'est pas partie par mail.
+  - Les boutons passent par l'API normale : création du dossier (quota, offre en attente), relance (règles d'envoi). La préparation d'entretien ouvre la candidature, en attendant le lot 5.
+  - Chaque réponse est réclamée une fois (`queued` vers `running`) : la même tâche relancée n'envoie rien.
+- **Vie privée** :
+  - la conversation est effacée après 90 jours par la purge de maintenance, ou d'un geste par Mehdi (audit `coach.cleared`, avec le nombre de messages et jamais leur contenu) ;
+  - **écart** : l'export des données du compte prévu par la spécification (`/account/export`) n'existe pas encore ; la conversation y entrera avec lui.
+- **Tests** :
+  - le dossier de lecture contient profil, candidature et offres, mais ni l'identité ni l'adresse du recruteur ;
+  - les actions sont rattachées, l'alias inconnu écarté, l'appel journalisé avec la formule ;
+  - la tâche n'est réclamée qu'une fois ;
+  - refus en Basic, historique envoyé dans l'ordre, échec net sans clé ;
+  - purge ;
+  - côté API : une réponse à la fois, message trop long, réponse abandonnée, limite du jour, Premium seulement, effacement et isolation entre comptes ;
+  - scénario de bout en bout.

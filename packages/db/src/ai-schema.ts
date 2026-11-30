@@ -43,7 +43,7 @@ export const aiCalls = pgTable(
     check('ai_call_plan_check', sql`${t.plan} is null or ${t.plan} in ('basic', 'premium')`),
     check(
       'ai_call_usage_check',
-      sql`${t.usage} in ('cv_structuring', 'keywords', 'scoring_quick', 'scoring_detailed', 'scoring_benchmark', 'document_writing', 'document_check')`,
+      sql`${t.usage} in ('cv_structuring', 'keywords', 'scoring_quick', 'scoring_detailed', 'scoring_benchmark', 'document_writing', 'document_check', 'coach_chat', 'coach_interview', 'coach_follow_up', 'coach_strategy', 'coach_check')`,
     ),
     check(
       'ai_call_status_check',

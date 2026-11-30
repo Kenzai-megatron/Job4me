@@ -108,3 +108,25 @@ export async function purgeRecruiters(db: Database, settings: Settings, now: Dat
   }
   return erased;
 }
+
+/**
+ * The coach's conversation is kept the days of the configuration (Hypothèse: 90, ADR 0027), then
+ * erased message by message.
+ */
+export async function purgeCoach(db: Database, settings: Settings, now: Date = new Date()) {
+  const cutoff = new Date(now.getTime() - settings.ai.coach.retentionDays * DAY_MS);
+  const users = await db.select({ id: schema.users.id }).from(schema.users);
+  let erased = 0;
+  for (const user of users) {
+    const rows = await withUser(db, user.id, (tx) =>
+      tx
+        .delete(schema.coachMessages)
+        .where(
+          and(eq(schema.coachMessages.userId, user.id), lt(schema.coachMessages.createdAt, cutoff)),
+        )
+        .returning({ id: schema.coachMessages.id }),
+    );
+    erased += rows.length;
+  }
+  return erased;
+}

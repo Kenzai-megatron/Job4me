@@ -17,6 +17,13 @@ export const aiUsages = [
   // Phase 4 (ADR 0022 and 0021): the letter and the mail written on demand, then checked.
   'document_writing',
   'document_check',
+  // Phase 6 (ADR 0027): the Premium coach, its interview preparations, follow-up drafts and
+  // weekly strategy note, and the check of what may leave Job4me.
+  'coach_chat',
+  'coach_interview',
+  'coach_follow_up',
+  'coach_strategy',
+  'coach_check',
 ] as const;
 export type AiUsage = (typeof aiUsages)[number];
 
