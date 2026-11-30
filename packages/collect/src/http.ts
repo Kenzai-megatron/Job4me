@@ -33,6 +33,11 @@ export interface RequestOptions {
   /** Extra headers, such as Content-Type; credentials and identity headers are refused. */
   headers?: Record<string, string>;
   accept?: string;
+  /**
+   * `stop`: a redirect is answered as it is (status and empty text), never followed, for a site
+   * that sends an unknown page to a neighbouring one (the VDAB's job pages).
+   */
+  redirects?: 'follow' | 'stop';
 }
 
 export interface PoliteResponse {
@@ -125,7 +130,7 @@ export class PoliteClient {
     const headers = this.headers(options);
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await this.follow(url, method, body, headers);
+        return await this.follow(url, method, body, headers, options.redirects ?? 'follow');
       } catch (error) {
         const failure = error instanceof CollectError ? error : new CollectError('network_error');
         const retryable =
@@ -177,13 +182,14 @@ export class PoliteClient {
     initialMethod: 'GET' | 'POST',
     initialBody: string | undefined,
     headers: Record<string, string>,
+    redirects: 'follow' | 'stop',
   ): Promise<PoliteResponse> {
     let url = this.check(input);
     let method = initialMethod;
     let body = initialBody;
     for (let hop = 0; ; hop += 1) {
       const result = await this.exchange(url, method, body, headers);
-      if (result.location === null) return result.response;
+      if (result.location === null || redirects === 'stop') return result.response;
       if (hop >= this.options.http.maxRedirects) {
         throw new CollectError('http_error', result.response.status);
       }

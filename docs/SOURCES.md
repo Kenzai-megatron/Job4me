@@ -211,19 +211,26 @@ GET https://www.vdab.be/vindeenjob/jobs/<page>          (ex. business-controller
 - **Piège majeur : le VDAB rabat une adresse inconnue sur sa page la plus proche.** Vérifier chaque page à la main : `controleur-de-gestion` mène à « controleur » (ponts roulants), `financieel-analist` à « financieel » (8 782 offres), `management-accountant` à « account manager », `witgoedtechnicus` à « commercieel medewerker », `servicetechnieker` à « monteur », `hvac-technieker` à « calculator HVAC », `stage` à « hotel stage ». Une page inexistante rend 404.
 - La page d'annonce est rendue en JavaScript.
 
+- **Sondé par Job4me le 30/11/2026** : `business-controller` rend 28 cartes `.product-tile` ; le lien porte des paramètres de gabarit (`?trefwoord={trefwoordparam}…`) à retirer. Une page inconnue (`controleur-de-gestion`) répond **301** vers sa voisine (`/jobs/controleur`) : ne pas suivre la redirection suffit à reconnaître une page absente.
+
 #### BOSA, travaillerpour.be (emploi public fédéral, HTML)
 
 `GET https://travaillerpour.be/fr/jobs?page=N` (N à partir de 0, environ 6 pages). Cartes `<article class="node node--type-job…">`, lien `/fr/jobs/…` avec l'intitulé dans un `<span>`, organisme dans `<div class="organization-wrapper">`. Pas de lieu dans la liste (inconnu). Tous métiers : pré-filtre de titre.
 
+**Sondé par Job4me le 30/11/2026** : la page sert désormais un **défi anti-robot en JavaScript** (F5, `window["bobcmn"]`, `/TSPD/`) au lieu des offres. Pas de lecture directe, jamais de contournement : les postes fédéraux passent par Actiris, le VDAB et le Forem.
+
 #### talent.brussels (emploi public régional, HTML)
 
 `GET https://www.talent.brussels/fr/offres-d-emploi?page=N` (environ 4 pages). **Retirer les commentaires HTML avant de lire** : depuis le 30/10/2026, le site sert ses pages en mode débogage de Drupal (`<!-- THEME DEBUG -->` entre chaque balise). Cartes `<div class="info-job">`, lien `/fr/offres-d-emploi/…`, titre `field--name-title`, organisme `<p class="division">`.
+
+**Sondé par Job4me le 30/11/2026** : toujours en mode débogage ; `ul.job-list li .info-job`, lien, titre `field--name-title`, référence `p.req`, organisme `p.division` et logo (`alt`). **Chaque poste figure deux fois**, en français (`/fr/offres-d-emploi/…`) et en néerlandais (`/nl/vacatures/…`) : 10 cartes lues, 6 postes en français.
 
 #### EU Careers (EPSO) et eujobsalert : postes de l'Union européenne
 
 - `GET https://eu-careers.europa.eu/jobs_en?page=N` (site refait mi-octobre 2026 ; les anciennes listes renvoient vers une page « Access denied »). Blocs `<div class="eujmp-vacancy-result">` : titre `eujmp-vacancy-result__title`, `__top-meta` (institution, date limite dans `<time datetime>`), `__bottom-meta` (type : Temporary staff, Contract staff, Seconded national experts ; grade ; lieu marqué `location-icon`). 90 à 130 postes sur environ 7 pages ; la dernière page se lit dans les liens de pagination. Garder agents temporaires et contractuels (un expert national détaché doit déjà être fonctionnaire).
 - `GET https://eujobsalert.com/jobs/?location=brussels&page=N` : `<article>`, lien `/jobs/<slug>/`, titre en `h2` ou `h3`, institution, salaire.
 - **Nationalité d'un État membre exigée** : le dire à la notation.
+- **Sondé par Job4me le 30/11/2026** : 20 postes par page ; la date de `<time datetime>` est la **date limite**, pas la publication ; le lieu suit l'icône `eujmp-vacancy-result__location-icon`. Postes ouverts en Belgique : 13 sur la première page.
 
 ### 2.2 Généralistes
 

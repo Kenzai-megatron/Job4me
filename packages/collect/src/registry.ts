@@ -4,6 +4,7 @@ import { actirisConnector } from './sources/actiris';
 import { adzunaConnector } from './sources/adzuna';
 import { demoConnector } from './sources/demo';
 import { emailAlertsConnector } from './sources/email-alerts';
+import { euCareersConnector } from './sources/eu-careers';
 import { foremConnector } from './sources/forem';
 import { googleJobsConnector } from './sources/google-jobs';
 import { greenhouseConnector } from './sources/greenhouse';
@@ -16,6 +17,8 @@ import { profileGroupConnector } from './sources/profile-group';
 import { robertHalfConnector } from './sources/robert-half';
 import { stepstoneConnector } from './sources/stepstone';
 import { talentConnector } from './sources/talent';
+import { talentBrusselsConnector } from './sources/talent-brussels';
+import { vdabConnector } from './sources/vdab';
 import { workdayConnector } from './sources/workday';
 
 // Every connector, in calling order: the best informed sources first (Actiris gives the commune
@@ -26,9 +29,14 @@ import { workdayConnector } from './sources/workday';
 const CONNECTORS: readonly Connector[] = [
   actirisConnector,
   foremConnector,
+  // The VDAB's job pages name the employer and the commune (ADR 0028).
+  vdabConnector,
   workdayConnector,
   greenhouseConnector,
   leverConnector,
+  // Public employment: the EU institutions and the Brussels regional bodies (ADR 0028).
+  euCareersConnector,
+  talentBrusselsConnector,
   stepstoneConnector,
   googleJobsConnector,
   adzunaConnector,
