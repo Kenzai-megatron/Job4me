@@ -2,6 +2,8 @@
 
 Proposition du 29/11/2026, **validée par Mehdi le 29/11/2026** (section 14) : liaison depuis l'écran Paramètres (D1, contre ma recommandation, avec la commande locale en secours) ; les autres options sont celles que je recommandais. Elle a été préparée pendant la démonstration de la phase 4, avec son accord (« continue », 29/11/2026). Sources : spécification, sections 7, 9, 10, 11, 12 et 14 ; `docs/SOURCES.md`, section 2.8 ; `CLAUDE.md` (« l'IA n'envoie rien »).
 
+**Réalisée le 30/11/2026** (lots 1 à 6, dont 3a et 3b) ; reste la démonstration à la maison ([guide](../guide/demonstration-phase-5.md)).
+
 ## 1. Résumé
 
 - **Candidatures** : un suivi par offre, de « à examiner » à « archivée », sur l'écran Candidatures. Une candidature par un site (Forem, site de l'employeur) se marque envoyée à la main ; aucun formulaire n'est rempli automatiquement.

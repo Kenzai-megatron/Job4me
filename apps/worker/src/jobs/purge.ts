@@ -76,3 +76,35 @@ export async function purgeImports(db: Database, settings: Settings, now: Date =
   }
   return { imports: done.length };
 }
+
+/**
+ * The recruiters' data (ADR 0025): the addresses an application went to, kept for the
+ * application only, are erased once it rested longer than the retention (12 months, Hypothèse).
+ * The application keeps its title, its employer and its history.
+ */
+export async function purgeRecruiters(db: Database, settings: Settings, now: Date = new Date()) {
+  const cutoff = new Date(now.getTime() - settings.sending.recipientRetentionDays * DAY_MS);
+  const users = await db.select({ id: schema.users.id }).from(schema.users);
+  let erased = 0;
+  for (const user of users) {
+    const rows = await withUser(db, user.id, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({ recipient: null, sentTo: null, followUpTo: null })
+        .where(
+          and(
+            eq(schema.applications.userId, user.id),
+            lt(schema.applications.updatedAt, cutoff),
+            or(
+              isNotNull(schema.applications.recipient),
+              isNotNull(schema.applications.sentTo),
+              isNotNull(schema.applications.followUpTo),
+            ),
+          ),
+        )
+        .returning({ id: schema.applications.id }),
+    );
+    erased += rows.length;
+  }
+  return erased;
+}

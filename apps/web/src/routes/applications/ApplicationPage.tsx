@@ -29,6 +29,7 @@ function findingText(t: TFunction, finding: { name: string; detail?: string | un
       return t('sending.gates.confidence');
     case 'window':
     case 'send_failed':
+    case 'test_mode_off':
       return t(`sending.held.${finding.name}`, { detail });
     default:
       return t(`sending.guards.${finding.name}`, { detail });

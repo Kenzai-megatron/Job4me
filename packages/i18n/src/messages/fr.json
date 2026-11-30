@@ -1367,7 +1367,8 @@
     },
     "held": {
       "window": "la fenêtre d’envoi n’a aucune heure ouverte ;",
-      "send_failed": "l’envoi a échoué ({{detail}}) : rien n’est parti ;"
+      "send_failed": "l’envoi a échoué ({{detail}}) : rien n’est parti ;",
+      "test_mode_off": "le mode test a été coupé après l’approbation : approuvez à nouveau, le mail partira cette fois chez l’employeur ;"
     },
     "application": {
       "title": "Envoi par mail",
