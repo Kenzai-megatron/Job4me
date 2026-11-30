@@ -17,6 +17,14 @@ export function textOf(element: { first(): { text(): string } }): string {
   return cleanLine(element.first().text());
 }
 
+/** The text of an HTML fragment, on one line; nothing of it is ever executed. */
+export function htmlText(html: string): string {
+  const $ = parsePage(html);
+  // Blocks keep a space between them once on one line.
+  $('p, div, li, br, h1, h2, h3, h4, h5, h6, tr').after(' ');
+  return cleanLine($.root().text());
+}
+
 /** An absolute http or https address from a link of the page, or null. */
 export function absoluteLink(href: string | undefined, base: string): string | null {
   if (!href) return null;

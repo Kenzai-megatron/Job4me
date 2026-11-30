@@ -49,6 +49,7 @@ describe('migrations', () => {
       'dossier',
       'education',
       'elimination_rule',
+      'employer_page',
       'excluded_company',
       'experience',
       'fact',
@@ -131,6 +132,7 @@ describe('migrations', () => {
       'ai_budget_hold',
       'coach_message',
       'coach_document',
+      'employer_page',
     ]) {
       expect(guarded).toContain(table);
     }

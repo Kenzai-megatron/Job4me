@@ -6,18 +6,25 @@ import { demoConnector } from './sources/demo';
 import { emailAlertsConnector } from './sources/email-alerts';
 import { foremConnector } from './sources/forem';
 import { googleJobsConnector } from './sources/google-jobs';
+import { greenhouseConnector } from './sources/greenhouse';
 import { jobijobaConnector } from './sources/jobijoba';
 import { jobrapidoConnector } from './sources/jobrapido';
+import { leverConnector } from './sources/lever';
 import { stepstoneConnector } from './sources/stepstone';
 import { talentConnector } from './sources/talent';
+import { workdayConnector } from './sources/workday';
 
 // Every connector, in calling order: the best informed sources first (Actiris gives the commune
 // and the postal code, the Forem the languages, StepStone the employer and a teaser), so that
 // phase 3 keeps the richer version of an offer seen twice (phase 2 plan, section 5); the
-// aggregators last. LinkedIn arrives in lot 4.
+// aggregators last. LinkedIn arrives in lot 4. The career pages of chosen employers (ADR 0028)
+// name the employer and often describe the offer in full: right after the public services.
 const CONNECTORS: readonly Connector[] = [
   actirisConnector,
   foremConnector,
+  workdayConnector,
+  greenhouseConnector,
+  leverConnector,
   stepstoneConnector,
   googleJobsConnector,
   adzunaConnector,

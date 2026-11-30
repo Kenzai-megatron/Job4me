@@ -1,0 +1,85 @@
+[
+  {
+    "additional": "<div>Texte fictif.</div>",
+    "additionalPlain": "Texte fictif.",
+    "applyUrl": "https://jobs.lever.co/exemple/0b5c7a8e-1111-4c3b-9a01-000000000001/apply",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "Brussels, Belgium",
+      "team": "Finance",
+      "allLocations": [
+        "Brussels, Belgium"
+      ]
+    },
+    "country": "BE",
+    "createdAt": 1795000000000,
+    "description": "<div>Vous tenez la comptabilité fictive d'Exemple.</div>",
+    "descriptionBody": "<div>Vous tenez la comptabilité fictive d'Exemple.</div>",
+    "descriptionBodyPlain": "Vous tenez la comptabilité fictive d'Exemple.",
+    "descriptionPlain": "Vous tenez la comptabilité\nfictive d'Exemple.",
+    "hostedUrl": "https://jobs.lever.co/exemple/0b5c7a8e-1111-4c3b-9a01-000000000001",
+    "id": "0b5c7a8e-1111-4c3b-9a01-000000000001",
+    "lists": [
+      {
+        "text": "Profil",
+        "content": "<li>Comptabilité</li>"
+      }
+    ],
+    "opening": "",
+    "openingPlain": "",
+    "text": "Comptable",
+    "workplaceType": "hybrid"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "applyUrl": "https://jobs.lever.co/exemple/0b5c7a8e-1111-4c3b-9a01-000000000002/apply",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "Antwerp, NY",
+      "team": "Finance",
+      "allLocations": [
+        "Antwerp, NY"
+      ]
+    },
+    "country": "US",
+    "createdAt": 1795000000000,
+    "description": "",
+    "descriptionBody": "",
+    "descriptionBodyPlain": "",
+    "descriptionPlain": "Fictitious.",
+    "hostedUrl": "https://jobs.lever.co/exemple/0b5c7a8e-1111-4c3b-9a01-000000000002",
+    "id": "0b5c7a8e-1111-4c3b-9a01-000000000002",
+    "lists": [],
+    "opening": "",
+    "openingPlain": "",
+    "text": "Accountant",
+    "workplaceType": "onsite"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "applyUrl": "https://jobs.lever.co/exemple/0b5c7a8e-1111-4c3b-9a01-000000000003/apply",
+    "categories": {
+      "commitment": "Part-time",
+      "location": "Remote",
+      "team": "Finance",
+      "allLocations": [
+        "Remote"
+      ]
+    },
+    "country": "BE",
+    "createdAt": 1795100000000,
+    "description": "",
+    "descriptionBody": "",
+    "descriptionBodyPlain": "",
+    "descriptionPlain": "Télétravail fictif.",
+    "hostedUrl": "https://jobs.lever.co/exemple/0b5c7a8e-1111-4c3b-9a01-000000000003",
+    "id": "0b5c7a8e-1111-4c3b-9a01-000000000003",
+    "lists": [],
+    "opening": "",
+    "openingPlain": "",
+    "text": "Payroll Officer",
+    "workplaceType": "remote"
+  }
+]

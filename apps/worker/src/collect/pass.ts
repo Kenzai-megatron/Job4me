@@ -7,6 +7,9 @@ import {
   compileTitleFilter,
   type Connector,
   type ConnectorContext,
+  employerPageHost,
+  type EmployerPageOutcome,
+  type EmployerPageRef,
   type FetchLike,
   type Gazetteer,
   lockedByUsageMode,
@@ -18,6 +21,7 @@ import {
   SourceSkipped,
   sourceSettings,
   type MailboxReader,
+  validEmployerPage,
 } from '@job4me/collect';
 import type { CollectPassJob, PassTrigger, RunStatus, SkipReason } from '@job4me/contracts';
 import { and, asc, type Database, desc, eq, inArray, lt, schema, sql, withUser } from '@job4me/db';
@@ -157,12 +161,44 @@ async function loadProfile(deps: CollectDeps, userId: string): Promise<Profile> 
   });
 }
 
+/**
+ * The career pages of a software that the account follows and keeps on (ADR 0028), each checked
+ * again against its software's patterns before it may give a host to the client.
+ */
+async function employerPagesOf(
+  deps: CollectDeps,
+  userId: string,
+  connector: Connector,
+): Promise<EmployerPageRef[]> {
+  if (!connector.employerPages) return [];
+  const ats = connector.employerPages;
+  const pages = schema.employerPages;
+  const rows = await withUser(deps.db, userId, (tx) =>
+    tx
+      .select()
+      .from(pages)
+      .where(and(eq(pages.userId, userId), eq(pages.ats, ats), eq(pages.enabled, true)))
+      .orderBy(asc(pages.createdAt), asc(pages.id)),
+  );
+  return rows
+    .map((row) => ({
+      id: row.id,
+      ats,
+      name: row.name,
+      board: row.board,
+      instance: row.instance,
+      site: row.site,
+    }))
+    .filter((page) => validEmployerPage(page));
+}
+
 /** Why a source is not called this time, or null when it is. */
 function skipReason(
   deps: CollectDeps,
   connector: Connector,
   profile: Profile,
   keywords: readonly string[],
+  pages: readonly EmployerPageRef[],
   now: Date,
   remainingMs: number,
 ): SkipReason | null {
@@ -174,6 +210,7 @@ function skipReason(
   if (setting?.cooldownUntil && setting.cooldownUntil > now) return 'cooldown';
   if (connector.secrets.some((name) => !deps.secrets[name])) return 'missing_key';
   if (connector.family === 'keywords' && keywords.length === 0) return 'no_keywords';
+  if (connector.employerPages && pages.length === 0) return 'no_employer_pages';
   if (remainingMs < 1000) return 'pass_budget';
   return null;
 }
@@ -217,8 +254,9 @@ async function runSource(
     pass.trigger,
     deps.settings.profile.keywords.priority,
   );
+  const pages = await employerPagesOf(deps, userId, connector);
   const remaining = passDeadline - Date.now();
-  const reason = skipReason(deps, connector, profile, keywords, now, remaining);
+  const reason = skipReason(deps, connector, profile, keywords, pages, now, remaining);
   const base = { userId, passId: pass.id, source: connector.name, trigger: pass.trigger };
 
   if (reason) {
@@ -259,7 +297,8 @@ async function runSource(
   const log = deps.logger.child({ source: connector.name, passId: pass.id });
   const http = new PoliteClient({
     source: connector.name,
-    hosts: connector.hosts,
+    // A career-page source reaches the fixed host of each page it follows, and nothing else.
+    hosts: [...new Set([...connector.hosts, ...pages.map(employerPageHost)])],
     pauseMs: config.pauseMs,
     retries: config.retries,
     http: deps.settings.collect.http,
@@ -276,6 +315,7 @@ async function runSource(
   let readCount = 0;
   let open = true;
   let quota: number | null = null;
+  const outcomes = new Map<string, EmployerPageOutcome>();
   const context: ConnectorContext = {
     trigger: pass.trigger,
     keywords,
@@ -312,6 +352,14 @@ async function runSource(
       quota = remaining;
     },
     ...(mailbox ? { mailbox } : {}),
+    ...(connector.employerPages
+      ? {
+          employerPages: pages,
+          reportPage(id: string, outcome: EmployerPageOutcome) {
+            if (open) outcomes.set(id, outcome);
+          },
+        }
+      : {}),
   };
 
   let failure: CollectError | null = null;
@@ -330,6 +378,7 @@ async function runSource(
     open = false;
   }
   if (quota !== null) await storeQuota(deps, userId, connector.name, quota);
+  if (outcomes.size > 0) await storePageOutcomes(deps, userId, outcomes);
   if (skipped !== null) {
     // Found by the connector before its first search (a quota under its reserve).
     const at = deps.now?.() ?? new Date();
@@ -463,6 +512,30 @@ async function runSource(
     newCount,
     mergedCount,
   };
+}
+
+/** What a career-page source found at each page, tests included (ADR 0028). */
+async function storePageOutcomes(
+  deps: CollectDeps,
+  userId: string,
+  outcomes: ReadonlyMap<string, EmployerPageOutcome>,
+) {
+  const at = deps.now?.() ?? new Date();
+  const pages = schema.employerPages;
+  await withUser(deps.db, userId, async (tx) => {
+    for (const [id, outcome] of outcomes) {
+      await tx
+        .update(pages)
+        .set({
+          status: outcome.status,
+          readCount: outcome.read,
+          foundCount: outcome.found,
+          checkedAt: at,
+          updatedAt: at,
+        })
+        .where(and(eq(pages.id, id), eq(pages.userId, userId)));
+    }
+  });
 }
 
 /** The searches left on a rationed source, as its account told just now. */

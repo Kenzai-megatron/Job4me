@@ -1,0 +1,29 @@
+{
+  "jobPostingInfo": {
+    "id": "0000000000000000000000000000c001",
+    "title": "Contrôleur de gestion",
+    "jobDescription": "<div><p style=\"text-align:left\"><b><u>QUI SOMMES-NOUS</u></b></p><p>Texte fictif : vous pilotez le budget d'Exemple.</p><ul><li>Excel</li><li>SAP</li></ul></div>",
+    "location": "Brussels area, Belgium",
+    "postedOn": "Offre publiée il y a 4 jours",
+    "startDate": "2026-11-19",
+    "timeType": "Full time",
+    "jobReqId": "2026-10002",
+    "jobPostingId": "Controleur-de-gestion_2026-10002",
+    "jobPostingSiteId": "Exemple-Careers",
+    "country": {
+      "descriptor": "Belgique",
+      "id": "a04ea128f43a42e59b1e6a19e8f0b374"
+    },
+    "canApply": true,
+    "posted": true,
+    "includeResumeParsing": true,
+    "externalUrl": "https://exemple.wd3.myworkdayjobs.com/Exemple-Careers/job/Brussels-area-Belgium/Controleur-de-gestion_2026-10002",
+    "questionnaireId": "0000000000000000000000000000q001"
+  },
+  "hiringOrganization": {
+    "name": "BE00 Exemple s.c.",
+    "url": ""
+  },
+  "similarJobs": [],
+  "userAuthenticated": false
+}

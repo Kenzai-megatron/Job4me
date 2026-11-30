@@ -225,6 +225,13 @@
       "when": 1796062070507,
       "tag": "0031_posting_keyword",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796064092092,
+      "tag": "0032_employer_pages",
+      "breakpoints": true
     }
   ]
 }

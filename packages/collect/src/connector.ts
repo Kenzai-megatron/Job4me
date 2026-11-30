@@ -1,9 +1,16 @@
-import type { KeywordLevel, PassTrigger, SourceAccess, SourceFamily } from '@job4me/contracts';
+import type {
+  EmployerPageAts,
+  KeywordLevel,
+  PassTrigger,
+  SourceAccess,
+  SourceFamily,
+} from '@job4me/contracts';
 import type { Logger } from '@job4me/logger';
 import type { ZodType } from 'zod';
 import { asCollectError, type CollectError } from './errors';
 import type { PoliteClient } from './http';
 import type { RawOffer } from './offer';
+import type { EmployerPageOutcome, EmployerPageRef } from './employer-pages';
 import type { MailboxReader } from './sources/email-alerts';
 
 // The contract of a connector (docs/SOURCES.md, section 1.2; ADR 0013). A connector hands over
@@ -54,6 +61,13 @@ export interface ConnectorContext {
    * once the read-only access to the mailbox is granted.
    */
   mailbox?: MailboxReader;
+  /**
+   * The career pages of the source's software that Mehdi follows and keeps on (ADR 0028): given
+   * to the career-page sources only, every one checked against its software's patterns.
+   */
+  employerPages?: readonly EmployerPageRef[];
+  /** What the source found at one of those pages, stored with it for the Sources screen. */
+  reportPage?(id: string, outcome: EmployerPageOutcome): void;
 }
 
 export interface Connector {
@@ -71,6 +85,8 @@ export interface Connector {
   secrets: readonly string[];
   /** The shape of collect.sources.<name>.params, checked at start-up. */
   params?: ZodType;
+  /** The recruitment software whose followed career pages this source reads (ADR 0028). */
+  employerPages?: EmployerPageAts;
   run(context: ConnectorContext): Promise<void>;
 }
 
@@ -102,4 +118,43 @@ export async function eachKeyword(
     context.searching(null);
   }
   if (last !== null && failures === context.keywords.length) throw last;
+}
+
+/** A career page that no longer answers at its address: its software does not know it. */
+const UNKNOWN_PAGE = new Set([404, 410, 422]);
+
+/**
+ * Runs `visit` for each followed career page, and stores what it found there. A page unknown to
+ * its software (404, 410, or 422 for an unknown Workday tenant) or failing is recorded and the
+ * next one tried; a 403, a 429, a host outside the list or the end of the budget stops
+ * everything. When every page fails, the source fails with the last error.
+ */
+export async function eachPage(
+  context: ConnectorContext,
+  visit: (page: EmployerPageRef) => Promise<{ read: number; found: number }>,
+): Promise<void> {
+  const pages = context.employerPages ?? [];
+  let last: CollectError | null = null;
+  let failures = 0;
+  for (const page of pages) {
+    try {
+      const { read, found } = await visit(page);
+      context.reportPage?.(page.id, { status: 'ok', read, found });
+    } catch (error) {
+      const failure = asCollectError(error);
+      if (failure.fatal) throw failure;
+      failures += 1;
+      last = failure;
+      context.reportPage?.(page.id, {
+        status:
+          failure.code === 'http_error' && UNKNOWN_PAGE.has(failure.httpStatus ?? 0)
+            ? 'not_found'
+            : 'failed',
+        read: 0,
+        found: 0,
+      });
+      context.warn(failure);
+    }
+  }
+  if (last !== null && failures === pages.length) throw last;
 }

@@ -49,6 +49,8 @@ export const skipReasons = [
   'pass_budget',
   /** The alerts' source: the read-only access to the mailbox is not granted (ADR 0025). */
   'no_mailbox',
+  /** A career-page source: no employer page of its software is followed and on (ADR 0028). */
+  'no_employer_pages',
 ] as const;
 export type SkipReason = (typeof skipReasons)[number];
 
@@ -212,6 +214,61 @@ export const keywordsRelevanceResponseSchema = z.object({
   keywords: z.array(keywordRelevanceSchema),
 });
 export type KeywordsRelevanceResponse = z.infer<typeof keywordsRelevanceResponseSchema>;
+
+/** The recruitment software behind an employer's career page (docs/SOURCES.md, section 2.6). */
+export const employerPageAts = ['workday', 'greenhouse', 'lever'] as const;
+export type EmployerPageAts = (typeof employerPageAts)[number];
+
+/** What the last pass or test found at a page: its offers, nothing at that address, a failure. */
+export const employerPageStatuses = ['ok', 'not_found', 'failed'] as const;
+export type EmployerPageStatus = (typeof employerPageStatuses)[number];
+
+/** A career page Mehdi follows (ADR 0028): one employer, on one recruitment software. */
+export const employerPageSchema = z.object({
+  id: z.string(),
+  ats: z.enum(employerPageAts),
+  name: z.string(),
+  /** Greenhouse and Lever: the board's name; Workday: the tenant. */
+  board: z.string(),
+  /** Workday only: N of its wdN server. */
+  instance: z.number().int().nullable(),
+  /** Workday only: the career site. */
+  site: z.string().nullable(),
+  /** The career page's address, rebuilt from its parts. */
+  url: z.string(),
+  enabled: z.boolean(),
+  status: z.enum(employerPageStatuses).nullable(),
+  /** At the last check: the offers read, and those located in Belgium. */
+  read: z.number().int().min(0).nullable(),
+  found: z.number().int().min(0).nullable(),
+  checkedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type EmployerPage = z.infer<typeof employerPageSchema>;
+
+export const employerPagesResponseSchema = z.object({
+  pages: z.array(employerPageSchema),
+  /** How many pages an account may follow. */
+  max: z.number().int().min(0),
+});
+export type EmployerPagesResponse = z.infer<typeof employerPagesResponseSchema>;
+
+/** The address of a career page, pasted as it is; it is read, never opened by the server. */
+export const employerPageCreateSchema = z.object({
+  url: z.string().trim().min(1).max(500),
+  name: z.string().trim().min(1).max(120).optional(),
+});
+export type EmployerPageCreate = z.infer<typeof employerPageCreateSchema>;
+
+export const employerPageUpdateSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+  })
+  .refine((value) => value.enabled !== undefined || value.name !== undefined);
+export type EmployerPageUpdate = z.infer<typeof employerPageUpdateSchema>;
+
+export const employerPageParamsSchema = z.object({ id: z.uuid() });
 
 export const sourceParamsSchema = z.object({ name: sourceNameSchema });
 export const sourceToggleSchema = z.object({ enabled: z.boolean() });
