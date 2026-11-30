@@ -66,6 +66,7 @@ describe('migrations', () => {
       'profile',
       'profile_identity',
       'push_subscription',
+      'quota_usage',
       'recovery_code',
       'saved_offer',
       'scoring_benchmark',
@@ -76,6 +77,8 @@ describe('migrations', () => {
       'skill',
       'source_run',
       'source_setting',
+      'subscription',
+      'subscription_event',
       'target_job',
       'title_filter_rule',
       'totp_secret',
@@ -119,6 +122,9 @@ describe('migrations', () => {
       'application_event',
       'mail_account',
       'send_rules',
+      'subscription',
+      'subscription_event',
+      'quota_usage',
     ]) {
       expect(guarded).toContain(table);
     }
@@ -227,6 +233,16 @@ describe('audit log', () => {
     );
     await expect(app.query('delete from document_version')).rejects.toThrow(/permission denied/);
     await expect(app.query('truncate document_version')).rejects.toThrow(/permission denied/);
+  });
+
+  it('keep the changes of plan and the units of a quota, never rewritten (ADR 0026)', async () => {
+    for (const table of ['subscription_event', 'quota_usage']) {
+      await expect(app.query(`update ${table} set updated_at = now()`)).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(app.query(`delete from ${table}`)).rejects.toThrow(/permission denied/);
+      await expect(app.query(`truncate ${table}`)).rejects.toThrow(/permission denied/);
+    }
   });
 
   it('refuses updates, deletes and truncation even from the owner', async () => {
