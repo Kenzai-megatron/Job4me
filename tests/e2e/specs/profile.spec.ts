@@ -237,6 +237,45 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   await expect(page.getByRole('heading', { name: 'Envoyée (1)', level: 2 })).toBeVisible();
   await expectAccessible(page);
 
+  // An application by mail (phase 5, lot 3): the offer gives the employer's address. Approved, it
+  // is scheduled after the cancellation delay, then cancelled before it leaves. On the stack,
+  // without a linked Gmail mailbox, the guard holds it.
+  await page.getByRole('link', { name: 'Offres' }).first().click();
+  await page.getByRole('button', { name: 'Ajouter une offre' }).click();
+  const mailOffer = page.locator('form');
+  await mailOffer.getByLabel('Intitulé').fill('Contrôleur de gestion (H/F/X)');
+  await mailOffer.getByLabel('Employeur').fill('Exemple Retail');
+  await mailOffer
+    .getByLabel("Texte de l'annonce")
+    .fill('Reporting mensuel. Envoyez votre CV à jobs@exemple-retail.be.');
+  await mailOffer.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(page.getByRole('status')).toHaveText('Offre ajoutée.');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Contrôleur de gestion (H/F/X)' })
+    .getByRole('link', { name: 'Contrôleur de gestion (H/F/X)' })
+    .click();
+  await page.getByRole('button', { name: 'Préparer le dossier' }).click();
+  const mailDossier = page.getByRole('region', { name: 'Statut du dossier' });
+  await mailDossier.getByRole('button', { name: 'Marquer prêt' }).click();
+  await expect(mailDossier.getByRole('button', { name: 'Repasser en brouillon' })).toBeVisible();
+  await page.getByRole('button', { name: 'Suivre la candidature' }).click();
+  const byMail = page.getByRole('region', { name: 'Envoi par mail' });
+  await expect(byMail).toContainText(
+    'Destinataire : jobs@exemple-retail.be (adresse de l’employeur, trouvée dans l’annonce).',
+  );
+  if (stack) {
+    await expect(byMail.getByRole('alert')).toContainText('aucune boîte Gmail valide n’est liée');
+    await expect(byMail.getByRole('button', { name: 'Approuver l’envoi' })).toHaveCount(0);
+  } else {
+    await expect(byMail).toContainText('Mode test : le mail partira vers votre propre adresse');
+    await byMail.getByRole('button', { name: 'Approuver l’envoi' }).click();
+    await expect(byMail).toContainText('Programmée : part le');
+    await expectAccessible(page);
+    await byMail.getByRole('button', { name: 'Annuler l’envoi' }).click();
+    await expect(byMail.getByRole('button', { name: 'Approuver l’envoi' })).toBeVisible();
+  }
+
   // Settings > AI: the spending against the caps, never the content of the calls.
   await page.getByRole('link', { name: 'Paramètres' }).first().click();
   await page

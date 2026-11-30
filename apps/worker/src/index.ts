@@ -12,6 +12,7 @@ import {
 } from '@job4me/contracts';
 import { connect, queueOptions, readLocalities, withUser } from '@job4me/db';
 import { createLogger } from '@job4me/logger';
+import { googleFor, parseGoogleClient, transportFor } from '@job4me/mail';
 import { deriveKey, parseKey, parseMasterKey } from '@job4me/security';
 import { PgBoss } from 'pg-boss';
 import { createAiService } from './ai/service';
@@ -24,6 +25,7 @@ import { scoreOffers, scoringContextOf } from './collect/scoring';
 import { purgeCollection, schedulePasses } from './collect/schedule';
 import { alertTopOffers } from './collect/top-offers';
 import { writeDossier } from './jobs/dossier-write';
+import { type SendDeps, sendingTick } from './jobs/send';
 import { proposeKeywords } from './jobs/keywords';
 import { purgeExpired, purgeImports } from './jobs/purge';
 import { sendTestNotification } from './jobs/push-test';
@@ -156,6 +158,32 @@ async function main(): Promise<void> {
       ...collectDeps,
       queue: { send: (name, data) => boss.send(name, data) },
     });
+  });
+  // The sending queue (ADR 0024): every minute, each account's due mails leave one at a time,
+  // every rule checked again; never retried by the queue. The environment picks the transport:
+  // Gmail in production only (ADR 0023).
+  const master = parseMasterKey(secrets.masterKey);
+  const sendDeps: SendDeps = {
+    db: database.db,
+    config,
+    logger,
+    keys: { mailToken: deriveKey(master, 'mail-token'), identity: deriveKey(master, 'identity') },
+    mail: {
+      transport: transportFor(config.env, {
+        host: config.settings.mail.smtpHost,
+        port: config.settings.mail.smtpPort,
+      }),
+      google: googleFor(config.env),
+      client: parseGoogleClient(secrets.googleOAuthClient),
+    },
+    ...(notify ? { notify } : {}),
+  };
+  await ensureQueue(boss, QUEUES.sendingTick, { expireInSeconds: 600, retryLimit: 0 });
+  await boss.schedule(QUEUES.sendingTick, config.settings.sending.tickCron, null, {
+    tz: 'Europe/Brussels',
+  });
+  await boss.work(QUEUES.sendingTick, async () => {
+    await sendingTick(sendDeps);
   });
   // One pass at a time (localConcurrency 1): never two calls to the same site at once.
   await boss.work<CollectPassJob>(QUEUES.collectPass, async (jobs) => {

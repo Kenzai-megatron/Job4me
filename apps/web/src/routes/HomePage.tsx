@@ -4,8 +4,10 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { offersQuery, sourcesQuery } from '../api/collect';
 import { securityQuery, sessionQuery } from '../api/queries';
+import { sendRulesQuery } from '../api/sending';
 import { OfferScoreBadge } from './offers/score';
 import { usePlaceLabel } from './offers/OffersPage';
+import { StopCard } from './settings/SendingPage';
 
 const TOP_SHOWN = 5;
 
@@ -60,6 +62,7 @@ function TopOffers() {
 
 export function HomePage() {
   const { t } = useTranslation();
+  const sending = useQuery(sendRulesQuery);
   const session = useQuery(sessionQuery);
   const security = useQuery(securityQuery);
   const needsTotp = security.data && !security.data.totpEnabled;
@@ -104,6 +107,7 @@ export function HomePage() {
           </Link>
         </Alert>
       ) : null}
+      {sending.data ? <StopCard view={sending.data} /> : null}
       <TopOffers />
       <Card>
         <p className="text-sm font-semibold uppercase tracking-wide text-muted">

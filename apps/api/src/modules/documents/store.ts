@@ -1,4 +1,4 @@
-import { type Identity, identitySchema } from '@job4me/contracts';
+import type { Identity } from '@job4me/contracts';
 import type { CvProfile, DossierPractical } from '@job4me/documents';
 import {
   and,
@@ -9,7 +9,8 @@ import {
   schema,
   type Transaction,
 } from '@job4me/db';
-import { aadFor, decrypt } from '@job4me/security';
+import { fileName } from '@job4me/render';
+import { loadIdentity } from '@job4me/sending';
 import type { AppDeps } from '../../context';
 
 // What the documents read of the account (phase 4 plan, sections 4 and 5; ADR 0020), shared by
@@ -61,35 +62,9 @@ export async function versionOf(
   return row ?? null;
 }
 
-const NO_IDENTITY: Identity = {
-  fullName: null,
-  email: null,
-  phone: null,
-  commune: null,
-  drivingLicences: [],
-  transport: [],
-};
-
 /** The identity, decrypted for the header of an export only: never stored with a document. */
-export async function identityOf(
-  tx: Transaction,
-  deps: AppDeps,
-  userId: string,
-): Promise<Identity> {
-  const [secret] = await tx
-    .select({ ciphertext: schema.profileIdentities.ciphertext })
-    .from(schema.profileIdentities)
-    .where(eq(schema.profileIdentities.userId, userId));
-  if (!secret) return NO_IDENTITY;
-  return identitySchema.parse(
-    JSON.parse(
-      decrypt(
-        deps.keys.identity,
-        secret.ciphertext,
-        aadFor('profile_identity', 'ciphertext', userId),
-      ).toString('utf8'),
-    ),
-  );
+export function identityOf(tx: Transaction, deps: AppDeps, userId: string): Promise<Identity> {
+  return loadIdentity(tx, deps.keys.identity, userId);
 }
 
 export const MEDIA_TYPES = {
@@ -99,12 +74,7 @@ export const MEDIA_TYPES = {
 
 /** « CV - Comptable.pdf », with a plain ASCII fallback for the old browsers. */
 export function disposition(name: string, format: keyof typeof MEDIA_TYPES): string {
-  const clean = [...name]
-    .map((char) => ((char.codePointAt(0) ?? 0) < 32 || '\\/:*?"<>|'.includes(char) ? ' ' : char))
-    .join('')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const file = `${clean || 'document'}.${format}`;
+  const file = fileName(name, format);
   const ascii = file
     .normalize('NFD')
     .replace(/\p{M}/gu, '')

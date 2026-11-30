@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The sending rules of applications: recipient, window, rules and final checks (ADR 0024)",
+  "description": "The sending of applications by mail: recipient, window, rules, final check, and their reading from the database (ADR 0024)",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -12,7 +12,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@job4me/contracts": "workspace:*"
+    "@job4me/collect": "workspace:*",
+    "@job4me/config": "workspace:*",
+    "@job4me/contracts": "workspace:*",
+    "@job4me/db": "workspace:*",
+    "@job4me/mail": "workspace:*",
+    "@job4me/security": "workspace:*"
   },
   "devDependencies": {
     "@job4me/tooling": "workspace:*"

@@ -168,16 +168,7 @@ export function MailPreview({ content, name }: { content: MailContent; name: str
 }
 
 /** The mail as it is pasted: a blank line between its parts, the identity's name at the end. */
-export function mailText(content: MailContent, name: string | null): string {
-  const breaks = new Set(['application', 'attachments', 'signoff']);
-  const parts: string[] = [];
-  for (const line of content.lines) {
-    if (breaks.has(line.key) && parts.length > 0) parts.push('');
-    parts.push(line.text);
-  }
-  if (name) parts.push(name);
-  return parts.join('\n');
-}
+export { mailText } from '@job4me/documents';
 
 /** The words of a document, as a recruiter counts them. */
 export function wordCount(texts: readonly string[]): number {

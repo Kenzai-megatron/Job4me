@@ -2,7 +2,8 @@ import type { Settings } from '@job4me/config';
 import type { SendRulesValues } from '@job4me/contracts';
 import { and, eq, gte, isNotNull, schema, sql, type Transaction } from '@job4me/db';
 
-// Mehdi's sending rules (ADR 0024): his row, else the configuration's defaults.
+// Mehdi's sending rules (ADR 0024): his row, else the configuration's defaults. The API and the
+// queue read them the same way.
 
 export interface StoredRules extends SendRulesValues {
   stoppedAt: Date | null;
@@ -68,8 +69,13 @@ export async function writeRules(
   return next;
 }
 
-/** Real mails since a moment (the quota counts the last 7 days). */
-export async function mailsSentSince(tx: Transaction, userId: string, since: Date) {
+/** Mails sent since a moment; `realOnly` leaves out the test mails (the quota counts real ones). */
+export async function mailsSentSince(
+  tx: Transaction,
+  userId: string,
+  since: Date,
+  options: { realOnly: boolean } = { realOnly: true },
+) {
   const [row] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(schema.applications)
@@ -79,6 +85,7 @@ export async function mailsSentSince(tx: Transaction, userId: string, since: Dat
         eq(schema.applications.channel, 'mail'),
         isNotNull(schema.applications.sentAt),
         gte(schema.applications.sentAt, since),
+        ...(options.realOnly ? [eq(schema.applications.sentInTestMode, false)] : []),
       ),
     );
   return row?.count ?? 0;

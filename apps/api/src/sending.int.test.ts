@@ -6,6 +6,7 @@ import type {
   SendRulesView,
 } from '@job4me/contracts';
 import { schema, withUser } from '@job4me/db';
+import { inWindow } from '@job4me/sending';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from './testing/app';
 import { signedInBrowser } from './testing/session';
@@ -69,7 +70,7 @@ describe('the sending rules', () => {
       },
       bounds: { minScore: { min: 80, max: 100 } },
       weeklyQuota: 10,
-      sentLast7Days: 0,
+      sentThisWeek: 0,
       stoppedAt: null,
       suspendedAt: null,
     });
@@ -219,5 +220,70 @@ describe('an application by mail', () => {
     });
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ error: 'no_recipient' });
+  });
+});
+
+describe('the approval', () => {
+  it('schedules after the cancellation delay, in the window; cancellable until it leaves', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'approve');
+    const application = await applicationFor(
+      browser,
+      userId,
+      'Envoyez votre CV à jobs@exemple-retail.be',
+    );
+    const approved = await browser.post(`/api/applications/${application.id}/approve`, {});
+    expect(approved.statusCode).toBe(200);
+    const scheduled = approved.json<Application>();
+    expect(scheduled).toMatchObject({ status: 'scheduled', heldReasons: [] });
+    const at = new Date(scheduled.scheduledAt ?? 0);
+    expect(at.getTime()).toBeGreaterThanOrEqual(now.getTime() + 30 * 60_000);
+    expect(inWindow(at, { days: [1, 2, 3, 4, 5], startHour: 8, endHour: 18 })).toBe(true);
+    expect(scheduled.approvedAt).not.toBeNull();
+
+    const cancelled = (
+      await browser.post(`/api/applications/${application.id}/cancel`, {})
+    ).json<Application>();
+    expect(cancelled).toMatchObject({ status: 'awaiting_approval', scheduledAt: null });
+    expect(cancelled.events.map((event) => event.toStatus)).toEqual([
+      'awaiting_approval',
+      'scheduled',
+      'awaiting_approval',
+    ]);
+    // Nothing to cancel any more.
+    expect((await browser.post(`/api/applications/${application.id}/cancel`, {})).statusCode).toBe(
+      409,
+    );
+  });
+
+  it('the stop button takes back every scheduled mail, and a guard refuses the approval', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'approve-stop');
+    const application = await applicationFor(
+      browser,
+      userId,
+      'Envoyez votre CV à jobs@exemple-retail.be',
+    );
+    await browser.post(`/api/applications/${application.id}/approve`, {});
+    await browser.post('/api/sending/stop', {});
+    const held = (await browser.get(`/api/applications/${application.id}`)).json<Application>();
+    expect(held).toMatchObject({
+      status: 'awaiting_approval',
+      scheduledAt: null,
+      heldReasons: [{ name: 'stopped' }],
+    });
+    const refused = await browser.post(`/api/applications/${application.id}/approve`, {});
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'send_blocked' });
+  });
+
+  it('only approves a mail waiting for it', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'approve-site');
+    const application = await applicationFor(browser, userId, 'Postulez sur notre site.');
+    const refused = await browser.post(`/api/applications/${application.id}/approve`, {});
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'status_not_allowed' });
+    const other = await signedInBrowser(ctx, 'approve-other');
+    expect(
+      (await other.browser.post(`/api/applications/${application.id}/approve`, {})).statusCode,
+    ).toBe(404);
   });
 });

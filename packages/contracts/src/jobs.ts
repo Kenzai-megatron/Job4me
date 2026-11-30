@@ -15,6 +15,8 @@ export const QUEUES = {
   scoringBenchmark: 'scoring_benchmark',
   /** The letter and the mail of a dossier written by Claude, then checked (phase 4, lot 4). */
   dossierWrite: 'dossier_write',
+  /** Every minute: the due mails of each account leave, every rule checked again (ADR 0024). */
+  sendingTick: 'sending_tick',
 } as const;
 
 /** Write the letter and the mail of a dossier with Claude, then check every line (ADR 0021). */

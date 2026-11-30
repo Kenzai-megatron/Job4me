@@ -1,24 +1,21 @@
 import type { Config } from '@job4me/config';
 import type { MailLinking } from '@job4me/contracts';
-import {
-  and,
-  type Database,
-  eq,
-  type Executor,
-  recordAudit,
-  schema,
-  type Transaction,
-  withUser,
-} from '@job4me/db';
+import { and, type Database, eq, recordAudit, schema, withUser } from '@job4me/db';
 import {
   GMAIL_SEND_SCOPE,
   type GoogleClient,
-  MailError,
   type TokenGrant,
   transportFor,
   googleFor,
 } from '@job4me/mail';
-import { aadFor, decrypt, encrypt } from '@job4me/security';
+import { encrypt } from '@job4me/security';
+import {
+  accessTokenFor as sharedAccessToken,
+  MailboxError,
+  mailboxOf,
+  refreshTokenAad,
+  refreshTokenOf as mailboxToken,
+} from '@job4me/sending';
 import type { AppDeps, Keys, MailDeps } from '../../context';
 import { HttpError } from '../../errors';
 
@@ -67,20 +64,10 @@ export function webClient(mail: MailDeps): GoogleClient | null {
     : null;
 }
 
-export async function readAccount(tx: Transaction, userId: string) {
-  const [row] = await tx
-    .select()
-    .from(schema.mailAccounts)
-    .where(eq(schema.mailAccounts.userId, userId));
-  return row ?? null;
-}
-
-const tokenAad = (userId: string) => aadFor('mail_account', 'refresh_token_ciphertext', userId);
+export const readAccount = mailboxOf;
 
 export function refreshTokenOf(deps: Pick<MailStore, 'keys'>, row: schema.MailAccountRow): string {
-  return decrypt(deps.keys.mailToken, row.refreshTokenCiphertext, tokenAad(row.userId)).toString(
-    'utf8',
-  );
+  return mailboxToken(deps.keys, row);
 }
 
 /**
@@ -123,7 +110,11 @@ export async function saveAccount(
       provider: 'gmail',
       address: grant.email,
       scopes: grant.scopes,
-      refreshTokenCiphertext: encrypt(deps.keys.mailToken, grant.refreshToken, tokenAad(userId)),
+      refreshTokenCiphertext: encrypt(
+        deps.keys.mailToken,
+        grant.refreshToken,
+        refreshTokenAad(userId),
+      ),
       keyVersion: 1,
       linkedAt: context.now,
       lastUsedAt: null,
@@ -153,41 +144,26 @@ export async function saveAccount(
   });
 }
 
-/** Marks the mailbox unusable after Google refused its token: Mehdi links it again. */
-async function invalidate(db: Executor, userId: string, now: Date) {
-  await db
-    .update(schema.mailAccounts)
-    .set({ invalidAt: now, updatedAt: now })
-    .where(eq(schema.mailAccounts.userId, userId));
-}
-
 /** An access token for the linked mailbox, asked of Google now, never stored. */
 export async function accessTokenFor(deps: AppDeps, userId: string, now: Date) {
   const mail = mailOf(deps);
-  const row = await withUser(deps.db, userId, (tx) => readAccount(tx, userId));
-  if (!row) throw new HttpError(409, 'mail_not_linked');
-  if (row.invalidAt) throw new HttpError(409, 'mail_link_invalid');
-  if (mail.client.status !== 'ready') throw new HttpError(409, 'mail_link_unavailable');
   try {
-    const token = await mail.google.refresh({
-      client: mail.client.client,
-      refreshToken: refreshTokenOf(deps, row),
+    return await sharedAccessToken({
+      db: deps.db,
+      keys: deps.keys,
+      google: mail.google,
+      client: mail.client,
+      userId,
+      now,
     });
-    return { row, accessToken: token.accessToken };
   } catch (error) {
-    if (error instanceof MailError && error.code === 'link_invalid') {
-      await withUser(deps.db, userId, async (tx) => {
-        await invalidate(tx, userId, now);
-        await recordAudit(tx, {
-          actorType: 'system',
-          actorUserId: userId,
-          action: 'mail.link_invalidated',
-          outcome: 'failure',
-          targetType: 'mail_account',
-        });
-      });
-      throw new HttpError(409, 'mail_link_invalid');
-    }
-    throw new HttpError(502, 'mail_send_failed');
+    if (!(error instanceof MailboxError)) throw error;
+    throw error.code === 'not_linked'
+      ? new HttpError(409, 'mail_not_linked')
+      : error.code === 'link_invalid'
+        ? new HttpError(409, 'mail_link_invalid')
+        : error.code === 'unavailable'
+          ? new HttpError(409, 'mail_link_unavailable')
+          : new HttpError(502, 'mail_send_failed');
   }
 }

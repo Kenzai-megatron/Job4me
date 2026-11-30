@@ -1,24 +1,22 @@
 import { employerWords, excludedEmployer } from '@job4me/collect';
+import type { Settings } from '@job4me/config';
 import type { ApplicationSending } from '@job4me/contracts';
 import { and, type ApplicationRow, eq, isNotNull, ne, schema, type Transaction } from '@job4me/db';
+import { checkPieces } from './checks';
+import { loadPieces, type Pieces } from './pieces';
 import {
-  checkPieces,
   chooseRecipient,
   domainMatchesCompany,
-  evaluate,
   extractAddresses,
   type RecipientChoice,
-} from '@job4me/sending';
-import type { AppDeps } from '../../context';
-import { clock } from '../auth/clock';
-import { dossierRow, loadDossier } from '../documents/dossiers';
-import { mailOf } from '../mail/account';
-import { mailsSentSince, rulesOf } from './rules';
+} from './recipient';
+import { evaluate, type Evaluation, type SendRules } from './rules';
+import { weekStart } from './window';
+import { mailsSentSince, rulesOf, type StoredRules } from './store';
 
 // What the sending rules say of an application by mail (ADR 0024), from the data of its account
-// only. The same evaluation runs when Mehdi approves and when the queue sends (lot 3b).
-
-const DAY_MS = 86_400_000;
+// only. The same evaluation runs on the application's page, when Mehdi approves, and when the
+// queue sends.
 
 /** The offer's postings: their text, where an address may be, and the employers they name. */
 export async function offerTextOf(tx: Transaction, userId: string, offerId: string) {
@@ -42,14 +40,14 @@ export async function offerTextOf(tx: Transaction, userId: string, offerId: stri
 /** The recipient of an offer: by code, from its text, never by the AI. */
 export async function recipientOf(
   tx: Transaction,
-  deps: AppDeps,
+  settings: Settings,
   userId: string,
   offerId: string | null,
   company: string | null,
 ): Promise<RecipientChoice> {
   if (!offerId) return { address: null, reason: 'none', candidates: [] };
   const { text } = await offerTextOf(tx, userId, offerId);
-  return chooseRecipient(text, company, deps.config.settings.sending.freeMailDomains);
+  return chooseRecipient(text, company, settings.sending.freeMailDomains);
 }
 
 /** Why the stored address was retained, against the employer and the free mailboxes. */
@@ -82,6 +80,7 @@ async function companyContactedAt(tx: Transaction, userId: string, row: Applicat
         eq(schema.applications.userId, userId),
         eq(schema.applications.channel, 'mail'),
         isNotNull(schema.applications.sentAt),
+        eq(schema.applications.sentInTestMode, false),
         ne(schema.applications.id, row.id),
       ),
     );
@@ -91,15 +90,39 @@ async function companyContactedAt(tx: Transaction, userId: string, row: Applicat
   return times.length > 0 ? new Date(Math.max(...times)) : null;
 }
 
-export async function sendingOf(
+export function windowRules(rules: StoredRules): SendRules {
+  return {
+    ...rules,
+    window: {
+      days: rules.windowDays,
+      startHour: rules.windowStartHour,
+      endHour: rules.windowEndHour,
+    },
+  };
+}
+
+export interface ApplicationEvaluation {
+  sending: ApplicationSending;
+  evaluation: Evaluation;
+  rules: StoredRules;
+  pieces: Pieces | null;
+}
+
+/**
+ * Everything the rules weigh for one application by mail. `mailboxReady` comes from the
+ * caller, who knows the transport: always true outside production.
+ */
+export async function evaluateApplication(
   tx: Transaction,
-  deps: AppDeps,
-  userId: string,
-  row: ApplicationRow,
-): Promise<ApplicationSending | null> {
-  if (row.channel !== 'mail') return null;
-  const settings = deps.config.settings;
-  const now = clock(deps)();
+  input: {
+    userId: string;
+    row: ApplicationRow;
+    settings: Settings;
+    now: Date;
+    mailboxReady: boolean;
+  },
+): Promise<ApplicationEvaluation> {
+  const { userId, row, settings, now } = input;
   const rules = await rulesOf(tx, userId, settings);
   const offer = row.offerId ? await offerTextOf(tx, userId, row.offerId) : null;
   const recipient = storedRecipient(
@@ -108,18 +131,16 @@ export async function sendingOf(
     offer ? extractAddresses(offer.text) : [],
     settings.sending.freeMailDomains,
   );
-
-  const dossier = row.dossierId ? await dossierRow(tx, userId, row.dossierId) : null;
-  const loaded = dossier ? await loadDossier(tx, userId, dossier) : null;
-  const pieces = loaded
+  const pieces = row.dossierId ? await loadPieces(tx, userId, row.dossierId) : null;
+  const problems = pieces
     ? checkPieces({
-        status: loaded.status,
-        language: loaded.language,
+        status: pieces.status,
+        language: pieces.language,
         offerTitle: row.offerTitle,
         offerCompany: row.offerCompany,
-        cv: loaded.cv.content,
-        letter: loaded.letter.content,
-        mail: loaded.mail.content,
+        cv: pieces.cv.content,
+        letter: pieces.letter.content,
+        mail: pieces.mail.content,
       })
     : (['not_ready'] as const);
 
@@ -140,31 +161,15 @@ export async function sendingOf(
     .from(schema.excludedCompanies)
     .where(eq(schema.excludedCompanies.userId, userId));
 
-  let mailboxReady = true;
-  if (mailOf(deps).transport.kind === 'gmail') {
-    const [account] = await tx
-      .select({ invalidAt: schema.mailAccounts.invalidAt })
-      .from(schema.mailAccounts)
-      .where(eq(schema.mailAccounts.userId, userId));
-    mailboxReady = Boolean(account && !account.invalidAt);
-  }
-
   const evaluation = evaluate({
-    rules: {
-      ...rules,
-      window: {
-        days: rules.windowDays,
-        startHour: rules.windowStartHour,
-        endHour: rules.windowEndHour,
-      },
-    },
+    rules: windowRules(rules),
     weeklyQuota: settings.sending.weeklyQuota,
     stopped: rules.stoppedAt !== null,
     suspended: rules.suspendedAt !== null,
-    sentLast7Days: await mailsSentSince(tx, userId, new Date(now.getTime() - 7 * DAY_MS)),
-    mailboxReady,
+    sentThisWeek: await mailsSentSince(tx, userId, weekStart(now)),
+    mailboxReady: input.mailboxReady,
     recipient,
-    pieces,
+    pieces: problems,
     excludedCompany: excludedEmployer(
       [row.offerCompany ?? '', ...(offer?.companies ?? [])],
       excludedNames.map((company) => company.name),
@@ -181,10 +186,15 @@ export async function sendingOf(
     now,
   });
   return {
-    recipient,
-    guards: evaluation.guards,
-    gates: evaluation.gates,
-    automatic: rules.automatic,
-    testMode: rules.testMode,
+    sending: {
+      recipient,
+      guards: evaluation.guards,
+      gates: evaluation.gates,
+      automatic: rules.automatic,
+      testMode: rules.testMode,
+    },
+    evaluation,
+    rules,
+    pieces,
   };
 }

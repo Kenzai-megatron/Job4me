@@ -65,3 +65,19 @@ export function nextInWindow(
   }
   return null;
 }
+
+/**
+ * The start of the quota's week: Monday 00:00, Brussels time (specification, section 8). It walks
+ * back hour by hour from the current local hour, so a change of time needs no special case.
+ */
+export function weekStart(now: Date, timeZone = 'Europe/Brussels'): Date {
+  const local = localOf(now, timeZone);
+  let hour = new Date(now.getTime() - local.minute * 60_000);
+  hour.setUTCSeconds(0, 0);
+  for (let steps = 0; steps <= 8 * 24; steps += 1) {
+    const at = localOf(hour, timeZone);
+    if (at.weekday === 1 && at.hour === 0) return hour;
+    hour = new Date(hour.getTime() - 3_600_000);
+  }
+  return hour;
+}

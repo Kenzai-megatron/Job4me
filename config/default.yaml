@@ -78,11 +78,16 @@ sending:
     minScore: { min: 80, max: 100 }
     cancelDelayMinutes: { min: 5, max: 1440 }
     companyIntervalDays: { min: 0, max: 365 }
-  # Hypothèse: 10 real mails per 7 days (the Premium quota) until the formulas of phase 6.
+  # Hypothèse: 10 real mails a week (the Premium quota) until the formulas of phase 6; the week
+  # starts on Monday at 00:00, Brussels time (specification, section 8).
   weeklyQuota: 10
   # Hypothèse: a fourth mail within an hour suspends the queue.
   suspendAbovePerHour: 3
   maxExcludedKeywords: 50
+  # The queue looks for due mails every minute, one account and one mail at a time.
+  tickCron: '* * * * *'
+  # A mail still « envoi en cours » after 10 minutes may have left: « à vérifier », never resent.
+  staleSendingMinutes: 10
   # Free and private mailboxes: an address there needs Mehdi's approval.
   freeMailDomains:
     - gmail.com
