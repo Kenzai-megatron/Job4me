@@ -48,6 +48,15 @@ export const applications = pgTable(
     sentInTestMode: boolean('sent_in_test_mode').notNull().default(false),
     /** The versions of the documents sent (ADR 0024: which versions of which documents). */
     sentVersions: jsonb('sent_versions').$type<{ cv: number; letter: number; mail: number }>(),
+    /** The Message-ID header of the mail sent, which a follow-up answers (ADR 0025). */
+    messageIdHeader: text('message_id_header'),
+    /** The follow-up, once (ADR 0025): proposed, scheduled, on its way, sent, to verify, declined. */
+    followUpStatus: text('follow_up_status'),
+    followUpProposedAt: at('follow_up_proposed_at'),
+    followUpScheduledAt: at('follow_up_scheduled_at'),
+    followUpSendingAt: at('follow_up_sending_at'),
+    followUpTo: text('follow_up_to'),
+    followUpMessageId: text('follow_up_message_id'),
   },
   (t) => [
     uniqueIndex('application_dossier_idx').on(t.dossierId),
@@ -58,6 +67,10 @@ export const applications = pgTable(
       sql`${t.status} in ('to_review', 'ready', 'awaiting_approval', 'scheduled', 'sending', 'to_verify', 'sent', 'followed_up', 'replied', 'interview', 'rejected', 'offer', 'archived')`,
     ),
     check('application_offer_title_check', sql`char_length(${t.offerTitle}) between 1 and 300`),
+    check(
+      'application_follow_up_status_check',
+      sql`${t.followUpStatus} is null or ${t.followUpStatus} in ('proposed', 'scheduled', 'sending', 'sent', 'to_verify', 'declined')`,
+    ),
     ownerPolicy('application'),
   ],
 );

@@ -25,7 +25,9 @@ import { scoreOffers, scoringContextOf } from './collect/scoring';
 import { purgeCollection, schedulePasses } from './collect/schedule';
 import { alertTopOffers } from './collect/top-offers';
 import { writeDossier } from './jobs/dossier-write';
-import { type SendDeps, sendingTick } from './jobs/send';
+import { type SendDeps } from './jobs/send';
+import { sendingTick } from './jobs/sending-tick';
+import { sendWeeklySummaries } from './jobs/weekly-summary';
 import { proposeKeywords } from './jobs/keywords';
 import { purgeExpired, purgeImports } from './jobs/purge';
 import { sendTestNotification } from './jobs/push-test';
@@ -184,6 +186,14 @@ async function main(): Promise<void> {
   });
   await boss.work(QUEUES.sendingTick, async () => {
     await sendingTick(sendDeps);
+  });
+  // Every Monday morning, the numbers of the week that ended (ADR 0025).
+  await ensureQueue(boss, QUEUES.summaryWeekly, { expireInSeconds: 600, retryLimit: 0 });
+  await boss.schedule(QUEUES.summaryWeekly, config.settings.sending.weeklySummaryCron, null, {
+    tz: 'Europe/Brussels',
+  });
+  await boss.work(QUEUES.summaryWeekly, async () => {
+    await sendWeeklySummaries(sendDeps);
   });
   // One pass at a time (localConcurrency 1): never two calls to the same site at once.
   await boss.work<CollectPassJob>(QUEUES.collectPass, async (jobs) => {

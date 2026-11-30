@@ -88,6 +88,10 @@ sending:
   tickCron: '* * * * *'
   # A mail still « envoi en cours » after 10 minutes may have left: « à vérifier », never resent.
   staleSendingMinutes: 10
+  # Hypothèse: a follow-up is proposed after 7 working days without an answer, once (ADR 0025).
+  followUpAfterWorkingDays: 7
+  # Every Monday at 07:41, Brussels time: the numbers of the week that ended, on the phone.
+  weeklySummaryCron: '41 7 * * 1'
   # Free and private mailboxes: an address there needs Mehdi's approval.
   freeMailDomains:
     - gmail.com

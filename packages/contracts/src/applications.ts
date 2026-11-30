@@ -27,6 +27,22 @@ export type ApplicationStatus = (typeof applicationStatuses)[number];
 export const applicationChannels = ['mail', 'site'] as const;
 export type ApplicationChannel = (typeof applicationChannels)[number];
 
+/** The follow-up of an application (ADR 0025): once, never more. */
+export const followUpStatuses = [
+  'proposed',
+  'scheduled',
+  'sending',
+  'sent',
+  'to_verify',
+  'declined',
+] as const;
+export type FollowUpStatus = (typeof followUpStatuses)[number];
+
+/** Mehdi schedules the follow-up, cancels it until it leaves, or declines it. */
+export const applicationFollowUpActionSchema = z.object({
+  action: z.enum(['schedule', 'cancel', 'decline']),
+});
+
 /** Who made a change: Mehdi, a rule, or the sending service. */
 export const applicationActors = ['user', 'rule', 'service'] as const;
 
@@ -95,6 +111,17 @@ export const applicationSchema = applicationSummarySchema.extend({
   /** Where the mail went: the employer, or Mehdi's own address in test mode. */
   sentTo: z.string().nullable(),
   sentInTestMode: z.boolean(),
+  /** The follow-up (ADR 0025), with the text it would send; null before it is proposed. */
+  followUp: z
+    .object({
+      status: z.enum(followUpStatuses),
+      proposedAt: z.string().nullable(),
+      scheduledAt: z.string().nullable(),
+      sentAt: z.string().nullable(),
+      to: z.string().nullable(),
+      preview: z.object({ subject: z.string(), text: z.string() }).nullable(),
+    })
+    .nullable(),
   events: z.array(applicationEventSchema),
   /** The statuses Mehdi may move it to by hand. */
   next: z.array(z.enum(applicationStatuses)),

@@ -1,6 +1,7 @@
 import type { CvContent, DocumentLine, LetterContent, MailContent } from '@job4me/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  addWorkingDays,
   checkPieces,
   chooseRecipient,
   domainMatchesCompany,
@@ -76,6 +77,17 @@ describe('the sending window', () => {
     expect(inWindow(new Date('2026-11-30T17:00:00Z'), window)).toBe(false);
     // Saturday.
     expect(inWindow(new Date('2026-12-05T10:00:00Z'), window)).toBe(false);
+  });
+
+  it('counts working days, Monday to Friday', () => {
+    // Sent on Friday 4 December 2026 at 10:00: 7 working days later is Tuesday 15 December.
+    expect(addWorkingDays(new Date('2026-12-04T09:00:00Z'), 7).toISOString()).toBe(
+      '2026-12-15T09:00:00.000Z',
+    );
+    // Sent on Monday: the Wednesday of the next week.
+    expect(addWorkingDays(new Date('2026-11-30T09:00:00Z'), 7).toISOString()).toBe(
+      '2026-12-09T09:00:00.000Z',
+    );
   });
 
   it('starts the week on Monday at midnight, Brussels time', () => {

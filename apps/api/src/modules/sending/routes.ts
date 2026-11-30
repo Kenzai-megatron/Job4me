@@ -1,6 +1,6 @@
-import { sendRulesSchema, sendRulesViewSchema } from '@job4me/contracts';
+import { sendRulesSchema, sendRulesViewSchema, weeklySummarySchema } from '@job4me/contracts';
 import { and, eq, recordAudit, schema, withUser } from '@job4me/db';
-import { mailsSentSince, rulesOf, weekStart, writeRules } from '@job4me/sending';
+import { mailsSentSince, rulesOf, weeklySummary, weekStart, writeRules } from '@job4me/sending';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
@@ -31,6 +31,18 @@ export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
     });
 
   return async (app) => {
+    // The summary of the week on the home page (ADR 0025).
+    app.get(
+      '/api/summary',
+      { schema: { response: { 200: weeklySummarySchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        return withUser(deps.db, userId, (tx) =>
+          weeklySummary(tx, userId, settings, clock(deps)()),
+        );
+      },
+    );
+
     app.get(
       '/api/send-rules',
       { schema: { response: { 200: sendRulesViewSchema } } },
@@ -115,6 +127,21 @@ export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               ),
             )
             .returning({ id: schema.applications.id });
+          await tx
+            .update(schema.applications)
+            .set({
+              followUpStatus: 'proposed',
+              followUpScheduledAt: null,
+              heldAt: now,
+              heldReasons: [{ name: 'stopped' }],
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(schema.applications.userId, userId),
+                eq(schema.applications.followUpStatus, 'scheduled'),
+              ),
+            );
           for (const { id } of pulled) {
             await tx.insert(schema.applicationEvents).values({
               userId,

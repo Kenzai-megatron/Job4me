@@ -2,6 +2,8 @@ import {
   type Application,
   type ApplicationStatus,
   applicationChannelChangeSchema,
+  applicationFollowUpActionSchema,
+  type FollowUpStatus,
   applicationListSchema,
   applicationSchema,
   applicationStatusChangeSchema,
@@ -21,14 +23,16 @@ import {
   type Transaction,
   withUser,
 } from '@job4me/db';
-import { nextInWindow, recipientOf, windowRules } from '@job4me/sending';
+import { buildFollowUp, labelsOf } from '@job4me/documents';
+import { loadPieces, nextInWindow, recipientOf, rulesOf, windowRules } from '@job4me/sending';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
 import { loadOffers } from '../collect/offers';
-import { evaluationOf, sendingOf } from '../sending/evaluate';
+import { evaluationOf, mailboxReady, sendingOf } from '../sending/evaluate';
+import { identityOf } from '../documents/store';
 import { clock } from '../auth/clock';
 
 // Applications (phase 5 plan, sections 3 and 6; ADR 0025): one per dossier, followed from « dossier
@@ -86,6 +90,38 @@ async function dossierStatusOf(tx: Transaction, userId: string, row: Application
   return (dossier?.status as DossierStatus | undefined) ?? null;
 }
 
+/** The follow-up of an application by mail, with the text it would send (ADR 0025). */
+async function followUpOf(tx: Transaction, deps: AppDeps, userId: string, row: ApplicationRow) {
+  if (!row.followUpStatus) return null;
+  let preview: { subject: string; text: string } | null = null;
+  if (
+    row.channel === 'mail' &&
+    row.sentAt &&
+    (row.followUpStatus === 'proposed' || row.followUpStatus === 'scheduled')
+  ) {
+    const pieces = row.dossierId ? await loadPieces(tx, userId, row.dossierId) : null;
+    const identity = await identityOf(tx, deps, userId);
+    const language = pieces?.mail.content.language ?? 'fr';
+    preview = buildFollowUp({
+      language,
+      title: row.offerTitle,
+      subject:
+        pieces?.mail.content.subject.text ??
+        labelsOf(language).formulas.mailSubject(row.offerTitle),
+      sentAt: row.sentAt,
+      name: identity.fullName?.trim() || null,
+    });
+  }
+  return {
+    status: row.followUpStatus as FollowUpStatus,
+    proposedAt: row.followUpProposedAt?.toISOString() ?? null,
+    scheduledAt: row.followUpScheduledAt?.toISOString() ?? null,
+    sentAt: row.followUpStatus === 'sent' ? (row.followedUpAt?.toISOString() ?? null) : null,
+    to: row.followUpTo,
+    preview,
+  };
+}
+
 /** The application, locked until the transaction ends: the queue and Mehdi never cross. */
 async function lockedApplication(tx: Transaction, userId: string, id: string) {
   const [row] = await tx
@@ -133,6 +169,7 @@ async function loadApplication(
     heldReasons: row.heldReasons ?? [],
     sentTo: row.sentTo,
     sentInTestMode: row.sentInTestMode,
+    followUp: await followUpOf(tx, deps, userId, row),
     events: events.map((event) => ({
       fromStatus: event.fromStatus,
       toStatus: event.toStatus,
@@ -353,6 +390,77 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       },
     );
 
+    // The follow-up (ADR 0025): scheduled by Mehdi after the cancellation delay, in the window;
+    // cancelled until it leaves; or declined. A site application only has the reminder.
+    app.post(
+      '/api/applications/:id/follow-up',
+      {
+        schema: {
+          params: profileIdParamsSchema,
+          body: applicationFollowUpActionSchema,
+          response: { 200: applicationSchema },
+        },
+      },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const { action } = request.body;
+        const now = clock(deps)();
+        return withUser(deps.db, userId, async (tx) => {
+          const row = await lockedApplication(tx, userId, request.params.id);
+          const where = and(
+            eq(schema.applications.id, row.id),
+            eq(schema.applications.userId, userId),
+          );
+          let values: Partial<typeof schema.applications.$inferInsert>;
+          if (action === 'schedule') {
+            if (
+              row.channel !== 'mail' ||
+              row.status !== 'sent' ||
+              row.followUpStatus !== 'proposed'
+            ) {
+              throw new HttpError(409, 'status_not_allowed');
+            }
+            const rules = await rulesOf(tx, userId, deps.config.settings);
+            if (rules.stoppedAt || rules.suspendedAt || !(await mailboxReady(tx, deps, userId))) {
+              throw new HttpError(409, 'send_blocked');
+            }
+            const at = nextInWindow(
+              new Date(now.getTime() + rules.cancelDelayMinutes * 60_000),
+              windowRules(rules).window,
+            );
+            if (!at) throw new HttpError(409, 'send_blocked');
+            values = {
+              followUpStatus: 'scheduled',
+              followUpScheduledAt: at,
+              heldAt: null,
+              heldReasons: null,
+            };
+          } else if (action === 'cancel') {
+            if (row.followUpStatus !== 'scheduled') throw new HttpError(409, 'status_not_allowed');
+            values = { followUpStatus: 'proposed', followUpScheduledAt: null };
+          } else {
+            if (row.followUpStatus !== 'proposed') throw new HttpError(409, 'status_not_allowed');
+            values = { followUpStatus: 'declined' };
+          }
+          const [updated] = await tx
+            .update(schema.applications)
+            .set({ ...values, updatedAt: now })
+            .where(where)
+            .returning();
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: `application.follow_up_${action === 'schedule' ? 'scheduled' : action === 'cancel' ? 'cancelled' : 'declined'}`,
+            outcome: 'success',
+            targetType: 'application',
+            targetId: row.id,
+            requestId: request.id,
+          });
+          return loadApplication(tx, deps, userId, updated!);
+        });
+      },
+    );
+
     // By mail to the offer's address, or through its site, while nothing is on its way.
     app.post(
       '/api/applications/:id/channel',
@@ -457,6 +565,9 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               updatedAt: now,
               ...(status === 'sent' && !row.sentAt ? { sentAt: now } : {}),
               ...(status === 'followed_up' ? { followedUpAt: now } : {}),
+              ...(row.followUpStatus === 'proposed' || row.followUpStatus === 'scheduled'
+                ? { followUpStatus: 'declined', followUpScheduledAt: null }
+                : {}),
             })
             .where(and(eq(schema.applications.id, row.id), eq(schema.applications.userId, userId)))
             .returning();

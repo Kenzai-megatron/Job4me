@@ -333,5 +333,14 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   await page.getByRole('button', { name: 'Enregistrer les règles' }).click();
   await expect(page.getByRole('status')).toHaveText('Règles enregistrées.');
   await expect(page.getByLabel('Score minimum')).toHaveValue('90');
+
+  // The home page (phase 5, lot 4): the summary of the week and the state of the sending.
+  await page.getByRole('link', { name: 'Accueil' }).first().click();
+  const week = page.getByRole('region', { name: 'Cette semaine' });
+  await expect(week).toContainText('1 mail à approuver');
+  await expect(week).toContainText('Aucun envoi programmé.');
+  await expect(week).toContainText('1 candidature envoyée');
+  await expect(page.getByRole('region', { name: 'État des envois' })).toBeVisible();
+  await expectAccessible(page);
   expect(problems).toEqual([]);
 });

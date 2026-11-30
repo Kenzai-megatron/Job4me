@@ -25,6 +25,8 @@ interface Labels {
     mailSignoff: string;
     letterSubject: (title: string) => string;
     mailSubject: (title: string) => string;
+    /** The follow-up (ADR 0025): one sentence on the application sent, never a new fact. */
+    followUp: (title: string, date: string) => string;
     /** « Objet » before the subject of a letter. */
     subjectLabel: string;
     /** The locale the date of a letter is written in. */
@@ -75,6 +77,8 @@ const FR: Labels = {
     mailSignoff: 'Bien cordialement,',
     letterSubject: (title) => `Candidature au poste « ${title} »`,
     mailSubject: (title) => `Candidature : ${title}`,
+    followUp: (title, date) =>
+      `Je me permets de revenir vers vous au sujet de ma candidature au poste « ${title} », envoyée le ${date}. Elle reste d’actualité.`,
     subjectLabel: 'Objet',
     locale: 'fr-BE',
     dateLine: (place, date) => {
@@ -125,6 +129,8 @@ const NL: Labels = {
     mailSignoff: 'Met vriendelijke groeten,',
     letterSubject: (title) => `Sollicitatie voor de functie ‘${title}’`,
     mailSubject: (title) => `Sollicitatie: ${title}`,
+    followUp: (title, date) =>
+      `Graag kom ik terug op mijn sollicitatie voor de functie « ${title} », verstuurd op ${date}. Ik blijf zeer geïnteresseerd.`,
     subjectLabel: 'Betreft',
     locale: 'nl-BE',
     dateLine: (place, date) => (place ? `${place}, ${date}` : date),
@@ -172,6 +178,8 @@ const EN: Labels = {
     mailSignoff: 'Kind regards,',
     letterSubject: (title) => `Application for the position of “${title}”`,
     mailSubject: (title) => `Application: ${title}`,
+    followUp: (title, date) =>
+      `I am following up on my application for the « ${title} » position, sent on ${date}. I remain very interested.`,
     subjectLabel: 'Subject',
     locale: 'en-GB',
     dateLine: (place, date) => (place ? `${place}, ${date}` : date),

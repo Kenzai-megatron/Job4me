@@ -18,6 +18,8 @@ export interface OutgoingMail {
   /** A follow-up (lot 4): the Gmail thread and the Message-ID it answers. */
   threadId?: string;
   inReplyTo?: string;
+  /** The Message-ID header of this mail, kept so that a follow-up can answer it. */
+  messageId?: string;
 }
 
 /** One plain address, without a display name, a list or a line break. */
@@ -36,7 +38,12 @@ export async function buildMessage(mail: OutgoingMail, now: Date = new Date()): 
   if (!isPlainAddress(mail.from.address) || !isPlainAddress(mail.to)) {
     throw new MailError('invalid_message');
   }
-  for (const value of [mail.from.name ?? '', mail.subject, mail.inReplyTo ?? '']) {
+  for (const value of [
+    mail.from.name ?? '',
+    mail.subject,
+    mail.inReplyTo ?? '',
+    mail.messageId ?? '',
+  ]) {
     if (LINE_BREAK.test(value)) throw new MailError('invalid_message');
   }
   const composer = new MailComposer({
@@ -46,6 +53,7 @@ export async function buildMessage(mail: OutgoingMail, now: Date = new Date()): 
     text: mail.text,
     date: now,
     ...(mail.inReplyTo ? { inReplyTo: mail.inReplyTo, references: mail.inReplyTo } : {}),
+    ...(mail.messageId ? { messageId: mail.messageId } : {}),
     attachments: (mail.attachments ?? []).map((attachment) => ({
       filename: attachment.filename,
       contentType: attachment.contentType,

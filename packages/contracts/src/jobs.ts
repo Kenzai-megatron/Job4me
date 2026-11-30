@@ -17,6 +17,8 @@ export const QUEUES = {
   dossierWrite: 'dossier_write',
   /** Every minute: the due mails of each account leave, every rule checked again (ADR 0024). */
   sendingTick: 'sending_tick',
+  /** Every Monday morning: the numbers of the week that ended, on the phone (ADR 0025). */
+  summaryWeekly: 'summary_weekly',
 } as const;
 
 /** Write the letter and the mail of a dossier with Claude, then check every line (ADR 0021). */

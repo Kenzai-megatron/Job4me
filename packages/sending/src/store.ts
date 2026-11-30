@@ -90,3 +90,22 @@ export async function mailsSentSince(
     );
   return row?.count ?? 0;
 }
+
+/**
+ * Every mail that left since a moment, test ones and follow-ups included: the suspension counts
+ * them all (an anomaly is an anomaly, ADR 0024).
+ */
+export async function sendsSince(tx: Transaction, userId: string, since: Date) {
+  const applications = await mailsSentSince(tx, userId, since, { realOnly: false });
+  const [followUps] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(schema.applications)
+    .where(
+      and(
+        eq(schema.applications.userId, userId),
+        eq(schema.applications.followUpStatus, 'sent'),
+        gte(schema.applications.followedUpAt, since),
+      ),
+    );
+  return applications + (followUps?.count ?? 0);
+}

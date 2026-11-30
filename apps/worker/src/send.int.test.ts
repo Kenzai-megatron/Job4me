@@ -15,7 +15,9 @@ import { MailError, type MailTransport, simulatedTransport, unavailableGoogle } 
 import { aadFor, deriveKey, encrypt } from '@job4me/security';
 import { mailsSentSince, writeRules } from '@job4me/sending';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type SendDeps, tickFor } from './jobs/send';
+import type { SendDeps } from './jobs/send';
+import { tickFor } from './jobs/sending-tick';
+import { sendWeeklySummaries } from './jobs/weekly-summary';
 
 // The sending queue (phase 5 plan, lot 3b; ADR 0024) on a simulated transport: what leaves, to
 // whom, with which pieces, and what holds it. No request leaves the process. Fictitious data.
@@ -410,5 +412,159 @@ describe('the sending queue', () => {
     });
     expect(notes).toEqual(['Candidature programmée']);
     expect(transport.sent).toHaveLength(0);
+  });
+});
+
+/** An application sent by mail on a given day, as the queue leaves it. */
+async function sentApplication(
+  userId: string,
+  sentAt: Date,
+  options: { testMode?: boolean; followUp?: 'scheduled' } = {},
+) {
+  const { applicationId } = await application(userId);
+  await withUser(handle.db, userId, (tx) =>
+    tx
+      .update(schema.applications)
+      .set({
+        status: 'sent',
+        scheduledAt: null,
+        sentAt,
+        sentTo: options.testMode ? 'alex.exemple@example.org' : 'jobs@exemple-retail.be',
+        sentInTestMode: options.testMode ?? false,
+        messageIdHeader: '<original@exemple-retail.be>',
+        ...(options.followUp
+          ? {
+              followUpStatus: 'scheduled',
+              followUpProposedAt: new Date(MONDAY.getTime() - 3_600_000),
+              followUpScheduledAt: new Date(MONDAY.getTime() - 60_000),
+            }
+          : {}),
+      })
+      .where(eq(schema.applications.id, applicationId)),
+  );
+  return applicationId;
+}
+
+describe('the follow-up', () => {
+  it('is proposed after 7 working days without an answer, once', async () => {
+    const { userId } = await candidate();
+    // Thursday 19 November: 7 working days later is Monday 30 November.
+    const due = await sentApplication(userId, new Date('2026-11-19T09:00:00Z'));
+    const early = await sentApplication(userId, new Date('2026-11-25T09:00:00Z'));
+    const transport = simulatedTransport();
+    const notes: string[] = [];
+    await tickFor(depsWith(transport, MONDAY, notes), userId);
+    expect((await read(userId, due)).row).toMatchObject({ followUpStatus: 'proposed' });
+    expect((await read(userId, early)).row.followUpStatus).toBeNull();
+    expect(notes).toEqual(['Relance proposée']);
+    await tickFor(depsWith(transport, new Date(MONDAY.getTime() + 60_000), notes), userId);
+    expect(notes).toEqual(['Relance proposée']);
+    expect(transport.sent).toHaveLength(0);
+  });
+
+  it('leaves once, in the same thread, by the same guards', async () => {
+    const { userId } = await candidate();
+    await withUser(handle.db, userId, (tx) =>
+      writeRules(tx, userId, config.settings, { testMode: false }, MONDAY),
+    );
+    const id = await sentApplication(userId, new Date('2026-11-19T09:00:00Z'), {
+      followUp: 'scheduled',
+    });
+    const transport = simulatedTransport();
+    const notes: string[] = [];
+    await tickFor(depsWith(transport, MONDAY, notes), userId);
+    expect(transport.sent).toHaveLength(1);
+    expect(transport.sent[0]!.mail).toMatchObject({
+      to: 'jobs@exemple-retail.be',
+      subject: 'Re: Candidature : Comptable (H/F/X)',
+      inReplyTo: '<original@exemple-retail.be>',
+    });
+    expect(transport.sent[0]!.mail.text).toContain(
+      'au sujet de ma candidature au poste « Comptable (H/F/X) », envoyée le 19 novembre 2026.',
+    );
+    expect(transport.sent[0]!.mail.attachments ?? []).toEqual([]);
+    const { row, events } = await read(userId, id);
+    expect(row).toMatchObject({
+      status: 'followed_up',
+      followUpStatus: 'sent',
+      followUpTo: 'jobs@exemple-retail.be',
+    });
+    expect(events.at(-1)).toBe('followed_up');
+    expect(notes).toEqual(['Relance envoyée']);
+    await tickFor(depsWith(transport, new Date(MONDAY.getTime() + 60_000)), userId);
+    expect(transport.sent).toHaveLength(1);
+  });
+
+  it('stays a test for a test mail, and is dropped once an answer came', async () => {
+    const { userId, email } = await candidate();
+    await withUser(handle.db, userId, (tx) =>
+      writeRules(tx, userId, config.settings, { testMode: false }, MONDAY),
+    );
+    const test = await sentApplication(userId, new Date('2026-11-19T09:00:00Z'), {
+      testMode: true,
+      followUp: 'scheduled',
+    });
+    const answered = await sentApplication(userId, new Date('2026-11-19T09:00:00Z'), {
+      followUp: 'scheduled',
+    });
+    await withUser(handle.db, userId, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({ status: 'replied' })
+        .where(eq(schema.applications.id, answered)),
+    );
+    const transport = simulatedTransport();
+    await tickFor(depsWith(transport, MONDAY), userId);
+    expect(transport.sent).toHaveLength(1);
+    expect(transport.sent[0]!.mail.to).toBe(email);
+    expect(transport.sent[0]!.mail.subject).toBe(
+      '[Test Job4me] Re: Candidature : Comptable (H/F/X)',
+    );
+    expect((await read(userId, test)).row.followUpStatus).toBe('sent');
+    expect((await read(userId, answered)).row).toMatchObject({
+      status: 'replied',
+      followUpStatus: 'declined',
+    });
+  });
+
+  it('is held by the stop, back to Mehdi', async () => {
+    const { userId } = await candidate();
+    const id = await sentApplication(userId, new Date('2026-11-19T09:00:00Z'), {
+      followUp: 'scheduled',
+    });
+    await withUser(handle.db, userId, (tx) =>
+      writeRules(tx, userId, config.settings, { stoppedAt: MONDAY }, MONDAY),
+    );
+    const transport = simulatedTransport();
+    await tickFor(depsWith(transport, MONDAY), userId);
+    expect(transport.sent).toHaveLength(0);
+    expect((await read(userId, id)).row).toMatchObject({
+      followUpStatus: 'proposed',
+      heldReasons: [{ name: 'stopped' }],
+    });
+  });
+});
+
+describe('the Monday notification', () => {
+  it('gives the numbers of the week that ended, nothing else', async () => {
+    const { userId } = await candidate();
+    // Sent last week, on Thursday 26 November.
+    await sentApplication(userId, new Date('2026-11-26T09:00:00Z'));
+    const messages: { title: string; body: string }[] = [];
+    await sendWeeklySummaries({
+      ...depsWith(simulatedTransport(), new Date('2026-11-30T06:41:00Z')),
+      notify: (id, message) => {
+        if (id === userId) messages.push(message);
+        return Promise.resolve();
+      },
+    });
+    expect(messages).toEqual([
+      {
+        title: 'Votre semaine',
+        body: '1 candidature envoyée, 0 réponse, 0 entretien, 0 nouvelle offre à 80 ou plus. 0 action vous attend.',
+        url: '/',
+      },
+    ]);
+    expect(JSON.stringify(messages)).not.toContain('Comptable');
   });
 });

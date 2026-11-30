@@ -94,3 +94,35 @@ export const heldReasonSchema = z.object({
   detail: z.string().optional(),
 });
 export type HeldReason = z.infer<typeof heldReasonSchema>;
+
+/** The summary of the week on the home page (ADR 0025). */
+export const weeklySummarySchema = z.object({
+  /** Monday 00:00, Brussels time. */
+  weekStart: z.string(),
+  toDo: z.object({
+    toReview: z.number(),
+    awaitingApproval: z.number(),
+    readyBySite: z.number(),
+    toVerify: z.number(),
+    followUps: z.number(),
+  }),
+  scheduled: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      kind: z.enum(['mail', 'follow_up']),
+      at: z.string(),
+    }),
+  ),
+  quota: z.object({ sent: z.number(), quota: z.number() }),
+  stopped: z.boolean(),
+  suspended: z.boolean(),
+  week: z.object({
+    topOffers: z.number(),
+    sent: z.number(),
+    replies: z.number(),
+    interviews: z.number(),
+    offers: z.number(),
+  }),
+});
+export type WeeklySummary = z.infer<typeof weeklySummarySchema>;
