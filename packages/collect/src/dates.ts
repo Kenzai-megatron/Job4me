@@ -85,7 +85,7 @@ function relative(amount: string, unit: string, today: string): string | null {
 
 /** Words of a source before or around the date itself. */
 const PREFIX =
-  /^(?:posted|published|publiee?|publie le|publiee le|mise? en ligne(?: le)?|geplaatst(?: op)?|gepubliceerd(?: op)?|date de publication|publication|depuis|active|actif|on|le|op)\s*:?\s*/;
+  /^(?:offre publiee|posted|published|publiee?|publie le|publiee le|mise? en ligne(?: le)?|geplaatst(?: op)?|gepubliceerd(?: op)?|date de publication|publication|depuis|active|actif|on|le|op)\s*:?\s*/;
 
 /** A posting date as YYYY-MM-DD, or null when the text holds none that can be trusted. */
 export function normalizeDate(raw: unknown, context: DateContext): string | null {
@@ -145,8 +145,9 @@ export function normalizeDate(raw: unknown, context: DateContext): string | null
   if (/^(hier|yesterday|gisteren)$/.test(text)) return addDays(today, -1);
   if (/^(avant-hier|eergisteren)$/.test(text)) return addDays(today, -2);
 
-  // "il y a 3 jours", "il y a plus de 30 jours", "26 days ago", "30+ days ago", "2 weken geleden".
-  const french = /^il y a (?:plus de )?(\d+|un|une)\+? ([a-z]+)$/.exec(text);
+  // "il y a 3 jours", "il y a plus de 30 jours", "il y a 30 jours ou plus" (Workday), "26 days
+  // ago", "30+ days ago", "2 weken geleden".
+  const french = /^il y a (?:plus de )?(\d+|un|une)\+? ([a-z]+)(?: ou plus)?$/.exec(text);
   if (french) return relative(french[1]!, french[2]!, today);
   const english = /^(\d+|an?|one)\+? ([a-z]+) ago$/.exec(text);
   if (english) return relative(english[1]!, english[2]!, today);

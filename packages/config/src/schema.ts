@@ -482,6 +482,8 @@ export const settingsSchema = z
        * keyword that brought fewer than `minTop` offers of scoring.alert.threshold or more over
        * `flagDays`, once it has been running that long.
        */
+      /** The career pages an account may follow (ADR 0028). */
+      employerPages: z.object({ max: z.number().int().min(0).max(500) }),
       relevance: z.object({
         weeks: z.number().int().min(1).max(12),
         flagDays: z.number().int().min(7).max(365),

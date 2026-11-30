@@ -1,0 +1,25 @@
+{
+  "total": 2,
+  "jobPostings": [
+    {
+      "title": "Contrôleur de gestion",
+      "externalPath": "/job/Brussels-area-Belgium/Controleur-de-gestion_2026-10002",
+      "locationsText": "Brussels area, Belgium",
+      "postedOn": "Offre publiée il y a 4 jours",
+      "bulletFields": [
+        "2026-10002"
+      ]
+    },
+    {
+      "title": "Analyste financier",
+      "externalPath": "/job/Brussels-area-Belgium/Analyste-financier_2026-10004",
+      "locationsText": "2 Locations",
+      "postedOn": "Offre publiée hier",
+      "bulletFields": [
+        "2026-10004"
+      ]
+    }
+  ],
+  "facets": [],
+  "userAuthenticated": false
+}

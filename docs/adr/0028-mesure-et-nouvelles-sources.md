@@ -57,3 +57,38 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
   - Les mots-clés stockés se regroupent sans casse ni accents.
   - Un mot-clé n'est jugé qu'après 30 jours de mesure : 30 jours depuis sa création et depuis la première annonce stockée avec un mot-clé. Avant, l'écran dit que la mesure commence.
 - **Tests** : le mot-clé posé à la première lecture puis gardé, aucun pour une source sans mot-clé, les semaines du lundi au dimanche à l'heure de Bruxelles, ce que seule une source a trouvé, le signalement (trop récent, au-dessous du minimum, source coupée), les mots-clés groupés sans accents, et aucun chiffre d'un autre compte.
+
+## Mise en œuvre (lot 2, 30/11/2026)
+
+- **Pages suivies** : table `employer_page` (migration `0032_employer_pages`, RLS). Une ligne par employeur et logiciel :
+  - le nom de l'employeur ;
+  - les parties de l'identifiant : `board` (tableau Greenhouse ou Lever, ou tenant Workday), `instance` et `site` pour Workday ;
+  - l'interrupteur ;
+  - ce que la dernière lecture a trouvé : statut, offres lues, offres en Belgique, date.
+
+  Les parties sont vérifiées par des motifs stricts à l'ajout, par des contraintes de la base, et encore par le worker avant toute requête. L'adresse collée n'est jamais stockée ni ouverte : `careerPageOf` la lit, et l'hôte se reconstruit à partir des parties (`employerPageHost`).
+- **Adresses reconnues** :
+  - `<tenant>.wd<N>.myworkdayjobs.com/[langue/]<site>` et `wd<N>.myworkdaysite.com/[langue/]recruiting/<tenant>/<site>` ;
+  - `boards.greenhouse.io/<tableau>` et `job-boards.greenhouse.io/<tableau>` ;
+  - `jobs.lever.co/<tableau>`.
+
+  Les instances européennes de Greenhouse et de Lever ne sont pas reconnues tant qu'elles n'ont pas été sondées.
+- **Connecteurs** (`workday`, `greenhouse`, `lever`) : liste fixe, filtre de titre du profil, usage personnel, mardi et vendredi, 3 s entre deux requêtes, un seul essai.
+  - Chacun lit les pages actives de son logiciel par `eachPage` : une page inconnue (404, 410, ou 422 chez Workday) est marquée « introuvable » et la suivante est lue ; un 403 ou un 429 arrête la source.
+  - Sans page suivie, la source est sautée (`no_employer_pages`).
+  - Le client HTTP reçoit l'hôte de chaque page suivie, rien d'autre.
+- **En Belgique** (`belgianPlace`) : le pays dans une langue, une région, ou une ville belge suivie de rien d'étranger. « Antwerp, NY » et « Halle, Germany » sont écartées. Lever donne aussi le code du pays.
+  - Workday : la recherche lit d'abord une page sans filtre pour trouver les facettes de lieu en Belgique, puis ne demande que leurs offres. Une offre « 2 Locations » prend alors le lieu de la facette. Sans facette belge, seule la première page est jugée, offre par offre.
+- **Descriptions** : Greenhouse et Workday ne les donnent qu'offre par offre. Le connecteur en lit au plus `maxDetails` par employeur (10), jamais en mode test. Lever les donne dans la liste, lue par pages de 50.
+- **Workday bride fort** : 429 à la vérification réelle depuis l'environnement de Claude. La source attend 24 heures après un 403 ou un 429, comme LinkedIn.
+- **Écran Sources** : la carte « Pages carrière suivies ».
+  - Une page s'ajoute en collant son adresse, avec un nom facultatif ; l'API en demande aussitôt le test, quand sa source peut tourner sur cette machine.
+  - Chaque page montre sa dernière lecture (offres en Belgique sur offres lues, introuvable, en échec), un interrupteur, un bouton Tester et un bouton Retirer, qui demande confirmation.
+  - 30 pages au plus par compte (`collect.employerPages.max`).
+
+  Écart à l'hypothèse 3 du plan : le test ne précède pas l'enregistrement, car l'API n'appelle jamais un site. La page est enregistrée, puis testée par le worker ; une adresse fausse s'affiche « introuvable ».
+- **Âge des offres** : la date d'une offre est celle de sa publication. Une offre ouverte depuis plus de 60 jours sur la page carrière est donc mise de côté comme trop ancienne par le filtre, et reste visible parmi les offres écartées. À revoir si cela cache des offres utiles.
+- **Vérification réelle** (30/11/2026, depuis l'environnement de Claude) :
+  - Greenhouse : 22 offres lues, 1 en Belgique, avec sa description ;
+  - Lever : 50 offres lues, aucune en Belgique pour l'employeur essayé ;
+  - Workday : arrêtée net sur 429. Sa vérification réelle se fera depuis la maison : `pnpm stack:cli sources:test --source workday`.

@@ -1,0 +1,77 @@
+{
+  "total": 4,
+  "jobPostings": [
+    {
+      "title": "HR Intern",
+      "externalPath": "/job/Kuala-Lumpur-Malaysia/HR-Intern_2026-10001",
+      "locationsText": "Kuala Lumpur, Malaysia",
+      "postedOn": "Offre publiée aujourd'hui",
+      "bulletFields": [
+        "2026-10001"
+      ]
+    },
+    {
+      "title": "Contrôleur de gestion",
+      "externalPath": "/job/Brussels-area-Belgium/Controleur-de-gestion_2026-10002",
+      "locationsText": "Brussels area, Belgium",
+      "postedOn": "Offre publiée il y a 4 jours",
+      "bulletFields": [
+        "2026-10002"
+      ]
+    },
+    {
+      "title": "Commercial Manager",
+      "externalPath": "/job/Tokyo-Japan/Commercial-Manager_2026-10003",
+      "locationsText": "Tokyo, Japan",
+      "postedOn": "Offre publiée il y a 30 jours ou plus",
+      "bulletFields": [
+        "2026-10003"
+      ]
+    }
+  ],
+  "facets": [
+    {
+      "facetParameter": "jobCategory",
+      "descriptor": "Catégorie d'emploi",
+      "values": [
+        {
+          "descriptor": "Finance",
+          "id": "1d5778c04b3101000000000000000001",
+          "count": 2
+        },
+        {
+          "descriptor": "Sales",
+          "id": "1d5778c04b3101000000000000000002",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "facetParameter": "locationMainGroup",
+      "values": [
+        {
+          "facetParameter": "locations",
+          "descriptor": "Sites",
+          "values": [
+            {
+              "descriptor": "Brussels area, Belgium",
+              "id": "8fd1e4099853000000000000000000b1",
+              "count": 2
+            },
+            {
+              "descriptor": "Kuala Lumpur, Malaysia",
+              "id": "8fd1e4099853000000000000000000b2",
+              "count": 1
+            },
+            {
+              "descriptor": "Tokyo, Japan",
+              "id": "8fd1e4099853000000000000000000b3",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "userAuthenticated": false
+}

@@ -1,0 +1,67 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://www.example.org/careers/job-listing/?gh_jid=7000101",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3000101,
+      "location": {
+        "name": "Brussels, Belgium; Prague, Czech Republic"
+      },
+      "metadata": null,
+      "id": 7000101,
+      "updated_at": "2026-11-20T08:41:52-04:00",
+      "requisition_id": "R1001",
+      "title": "Contrôleur de gestion",
+      "company_name": "Exemple Software",
+      "first_published": "2026-11-12T10:28:36-04:00",
+      "language": "fr",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://www.example.org/careers/job-listing/?gh_jid=7000102",
+      "data_compliance": [],
+      "internal_job_id": 3000102,
+      "location": {
+        "name": "Raleigh, North Carolina, USA"
+      },
+      "metadata": null,
+      "id": 7000102,
+      "updated_at": "2026-11-21T08:41:52-04:00",
+      "requisition_id": "R1002",
+      "title": "Accounting Specialist",
+      "company_name": "Exemple Software",
+      "first_published": "2026-11-13T10:28:36-04:00",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://www.example.org/careers/job-listing/?gh_jid=7000103",
+      "data_compliance": [],
+      "internal_job_id": 3000103,
+      "location": {
+        "name": "Remote, Belgium"
+      },
+      "metadata": null,
+      "id": 7000103,
+      "updated_at": "2026-11-22T08:41:52-04:00",
+      "requisition_id": "R1003",
+      "title": "Financial Analyst",
+      "company_name": "Exemple Software",
+      "first_published": "2026-11-14T10:28:36-04:00",
+      "language": "en",
+      "application_deadline": null
+    }
+  ],
+  "meta": {
+    "total": 3
+  }
+}

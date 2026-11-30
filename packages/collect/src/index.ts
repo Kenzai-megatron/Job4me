@@ -1,4 +1,5 @@
-export { type Connector, type ConnectorContext, eachKeyword } from './connector';
+export { belgianPlace, inBelgium } from './belgium';
+export { type Connector, type ConnectorContext, eachKeyword, eachPage } from './connector';
 export { addDays, type DateContext, localDate, normalizeDate } from './dates';
 export {
   type Comparable,
@@ -17,6 +18,16 @@ export {
   sameEmployer,
   type StoredPosting,
 } from './dedup';
+export {
+  careerPageOf,
+  defaultEmployerName,
+  employerPageHost,
+  type EmployerPageOutcome,
+  type EmployerPageParts,
+  type EmployerPageRef,
+  employerPageUrl,
+  validEmployerPage,
+} from './employer-pages';
 export { asCollectError, CollectError, SourceSkipped } from './errors';
 export {
   type FetchLike,
@@ -27,7 +38,7 @@ export {
   type RequestOptions,
   type Sleep,
 } from './http';
-export { absoluteLink, oneHalf, parsePage, textOf } from './html';
+export { absoluteLink, htmlText, oneHalf, parsePage, textOf } from './html';
 export { type CollectedOffer, cleanOffer, collectedOfferSchema, type RawOffer } from './offer';
 export {
   Gazetteer,
@@ -76,3 +87,6 @@ export {
   parseAlert,
   siteOfSender,
 } from './sources/email-alerts';
+export { greenhouseConnector } from './sources/greenhouse';
+export { leverConnector } from './sources/lever';
+export { workdayConnector } from './sources/workday';

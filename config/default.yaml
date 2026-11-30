@@ -443,6 +443,9 @@ collect:
     addsPerHour: 30
   test:
     requestsPerHour: 6
+  # The career pages an account may follow (ADR 0028).
+  employerPages:
+    max: 30
   # Development and tests only (JOB4ME_COLLECT_DEMO_SOURCE, written by pnpm setup:dev): the demo
   # source, offers made up without any request, replaces every real source.
   demoSource: false
@@ -485,6 +488,39 @@ collect:
       enabledByDefault: true
       maxAgeDays: 60
       params: { pageSize: 100 }
+    # The career pages of the employers Mehdi follows (ADR 0028; docs/SOURCES.md, section 2.6): the
+    # API of their recruitment software, twice a week like the public pages, one try, 3 s between
+    # two requests; only the offers located in Belgium are kept, and the first descriptions read
+    # one by one (maxDetails per employer). Skipped while no page of the software is followed.
+    # Workday's API is not published and throttles hard (429 seen on 30/11/2026): a day of rest
+    # after a 403 or 429, as for LinkedIn.
+    workday:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 600000
+      retries: 0
+      maxPages: 5
+      cooldownHoursAfterBlock: 24
+      enabledByDefault: true
+      params: { pageSize: 20, maxDetails: 10 }
+    greenhouse:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 600000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
+      params: { maxDetails: 10 }
+    lever:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 600000
+      retries: 0
+      maxPages: 5
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
+      params: { pageSize: 50 }
     adzuna:
       weekdays: [1, 2, 3, 4, 5, 6, 7]
       pauseMs: 1000

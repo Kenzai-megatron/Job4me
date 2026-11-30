@@ -64,6 +64,7 @@ export type {
   Session,
   SourceRunRow,
   SourceSettingRow,
+  EmployerPageRow,
   Upload,
   User,
 } from './schema';

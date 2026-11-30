@@ -369,7 +369,11 @@
     "payment_unavailable": "Le changement de formule est fermé : il faudrait un vrai paiement.",
     "offer_waiting": "Cette offre attend le quota de la semaine prochaine : elle sera proposée lundi si elle reste parmi les meilleures.",
     "coach_busy": "Le coach répond encore à votre message précédent.",
-    "coach_daily_limit": "La limite de messages au coach est atteinte pour aujourd'hui : reprenez demain."
+    "coach_daily_limit": "La limite de messages au coach est atteinte pour aujourd'hui : reprenez demain.",
+    "employer_page_invalid": "Adresse non reconnue : collez l'adresse d'une page carrière Workday, Greenhouse ou Lever.",
+    "employer_page_exists": "Vous suivez déjà cette page carrière.",
+    "employer_page_limit": "Vous suivez déjà le nombre maximal de pages carrière.",
+    "employer_page_not_found": "Cette page carrière n'existe plus."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
@@ -808,7 +812,10 @@
       "talent": "Talent.com",
       "linkedin": "LinkedIn « invité »",
       "email_alerts": "Alertes e-mail",
-      "manual": "Ajout manuel"
+      "manual": "Ajout manuel",
+      "workday": "Pages carrière Workday",
+      "greenhouse": "Pages carrière Greenhouse",
+      "lever": "Pages carrière Lever"
     },
     "accesses": {
       "open_data": "open data",
@@ -833,7 +840,8 @@
       "no_keywords": "aucun mot-clé validé",
       "quota": "quota épuisé",
       "pass_budget": "temps du passage épuisé",
-      "no_mailbox": "lecture des alertes non autorisée (Paramètres > Boîte mail)"
+      "no_mailbox": "lecture des alertes non autorisée (Paramètres > Boîte mail)",
+      "no_employer_pages": "aucune page carrière suivie (ajoutez-en une plus bas)"
     },
     "errorCodes": {
       "blocked": "refusée par le site",
@@ -887,6 +895,35 @@
       "scored": "Notées",
       "top": "80 ou plus",
       "topOnly": "Seule ici"
+    },
+    "employerPages": {
+      "title": "Pages carrière suivies",
+      "intro": "Collez l'adresse de la page carrière d'un employeur qui recrute avec Workday, Greenhouse ou Lever : Job4me y lit ses offres situées en Belgique, deux fois par semaine.",
+      "url": "Adresse de la page carrière",
+      "urlHint": "Par exemple https://swift.wd3.myworkdayjobs.com/Join-Swift, https://job-boards.greenhouse.io/collibra ou https://jobs.lever.co/deliverect.",
+      "name": "Nom de l'employeur (facultatif)",
+      "add": "Suivre cette page",
+      "added": "Page ajoutée : son test est demandé.",
+      "empty": "Aucune page carrière suivie.",
+      "count": "{{count}} sur {{max}}",
+      "ats": {
+        "workday": "Workday",
+        "greenhouse": "Greenhouse",
+        "lever": "Lever"
+      },
+      "never": "Pas encore lue : le test est en attente du worker.",
+      "status": {
+        "ok_one": "Dernière lecture le {{date}} : {{found}} offre en Belgique sur {{read}} lue.",
+        "ok_other": "Dernière lecture le {{date}} : {{found}} offres en Belgique sur {{read}} lues.",
+        "not_found": "Introuvable le {{date}} : vérifiez l'adresse, l'employeur a peut-être changé de page.",
+        "failed": "En échec le {{date}} : le site n'a pas répondu comme prévu."
+      },
+      "open": "Ouvrir la page carrière",
+      "enabled": "Suivie",
+      "test": "Tester",
+      "testQueued": "Test demandé : le résultat s'affiche dès que le worker l'a fait.",
+      "remove": "Retirer",
+      "removeConfirm": "Ne plus suivre {{name}} ?"
     }
   },
   "offers": {

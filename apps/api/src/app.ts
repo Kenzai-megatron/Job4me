@@ -36,6 +36,7 @@ import { coachRoutes } from './modules/coach/routes';
 import { planRoutes } from './modules/plans/routes';
 import { sendingRoutes } from './modules/sending/routes';
 import { dossierRoutes } from './modules/documents/dossiers';
+import { employerPageRoutes } from './modules/collect/employer-pages';
 import { collectRoutes } from './modules/collect/routes';
 import { reviewRoutes } from './modules/imports/review';
 import { importRoutes } from './modules/imports/routes';
@@ -93,6 +94,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}) {
   await app.register(reviewRoutes(deps));
   await app.register(aiRoutes(deps));
   await app.register(collectRoutes(deps));
+  await app.register(employerPageRoutes(deps));
   await app.register(offerRoutes(deps));
   await app.register(documentRoutes(deps));
   await app.register(dossierRoutes(deps));

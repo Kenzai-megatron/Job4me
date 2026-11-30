@@ -13,6 +13,10 @@ describe('connectors', () => {
     expect(availableConnectors(config).map((connector) => connector.name)).toEqual([
       'actiris',
       'forem',
+      // The career pages of chosen employers, right after the public services (ADR 0028).
+      'workday',
+      'greenhouse',
+      'lever',
       'stepstone',
       'google_jobs',
       'adzuna',
@@ -46,6 +50,9 @@ describe('connectors', () => {
       'jobijoba',
       'jobrapido',
       'talent',
+      'workday',
+      'greenhouse',
+      'lever',
     ]) {
       expect(byName[name]!.personalUseOnly).toBe(true);
     }

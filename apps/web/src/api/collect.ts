@@ -1,5 +1,6 @@
 import type {
   CollectionPass,
+  EmployerPagesResponse,
   KeywordsRelevanceResponse,
   Offer,
   OfferRoles,
@@ -13,6 +14,12 @@ import { api } from './client';
 export const sourcesQuery = queryOptions({
   queryKey: ['sources'],
   queryFn: () => api.get<SourcesResponse>('/api/sources'),
+});
+
+/** The career pages Mehdi follows (ADR 0028). */
+export const employerPagesQuery = queryOptions({
+  queryKey: ['sources', 'employer-pages'],
+  queryFn: () => api.get<EmployerPagesResponse>('/api/employer-pages'),
 });
 
 /** What each keyword of the profile brought over the last weeks (ADR 0028). */

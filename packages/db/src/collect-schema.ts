@@ -52,6 +52,60 @@ export const sourceSettings = pgTable(
   ],
 );
 
+/**
+ * A career page Mehdi follows (ADR 0028): one employer on one recruitment software, identified by
+ * parts checked by strict patterns, here and before every request. Its address is never stored:
+ * the connector builds the API address on the software's fixed host.
+ */
+export const employerPages = pgTable(
+  'employer_page',
+  {
+    ...common(),
+    ats: text('ats').notNull(),
+    name: text('name').notNull(),
+    /** Greenhouse and Lever: the board's name; Workday: the tenant. */
+    board: text('board').notNull(),
+    /** Workday only: N of its wdN server. */
+    instance: integer('instance'),
+    /** Workday only: the career site. */
+    site: text('site'),
+    enabled: boolean('enabled').notNull().default(true),
+    /** What the last pass or test found there. */
+    status: text('status'),
+    readCount: integer('read_count'),
+    foundCount: integer('found_count'),
+    checkedAt: at('checked_at'),
+  },
+  (t) => [
+    uniqueIndex('employer_page_user_board_idx').on(
+      t.userId,
+      t.ats,
+      t.board,
+      sql`coalesce(${t.site}, '')`,
+    ),
+    check('employer_page_ats_check', sql`${t.ats} in ('workday', 'greenhouse', 'lever')`),
+    check('employer_page_board_check', sql`${t.board} ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`),
+    check(
+      'employer_page_site_check',
+      sql`${t.site} is null or ${t.site} ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$'`,
+    ),
+    check(
+      'employer_page_instance_check',
+      sql`${t.instance} is null or ${t.instance} between 1 and 999`,
+    ),
+    check(
+      'employer_page_workday_check',
+      sql`(${t.ats} = 'workday') = (${t.instance} is not null and ${t.site} is not null)`,
+    ),
+    check('employer_page_name_check', sql`char_length(${t.name}) between 1 and 120`),
+    check(
+      'employer_page_status_check',
+      sql`${t.status} is null or ${t.status} in ('ok', 'not_found', 'failed')`,
+    ),
+    ownerPolicy('employer_page'),
+  ],
+);
+
 /** One pass: scheduled, manual or test, with the sources it plans to call. */
 export const collectionPasses = pgTable(
   'collection_pass',
@@ -117,7 +171,7 @@ export const sourceRuns = pgTable(
     ),
     check(
       'source_run_skip_reason_check',
-      sql`${t.skipReason} is null or ${t.skipReason} in ('disabled', 'commercial_mode', 'cooldown', 'missing_key', 'no_keywords', 'quota', 'pass_budget', 'no_mailbox')`,
+      sql`${t.skipReason} is null or ${t.skipReason} in ('disabled', 'commercial_mode', 'cooldown', 'missing_key', 'no_keywords', 'quota', 'pass_budget', 'no_mailbox', 'no_employer_pages')`,
     ),
     check(
       'source_run_skipped_check',
@@ -402,6 +456,7 @@ export const scoringBenchmarks = pgTable(
 );
 
 export type SourceSettingRow = typeof sourceSettings.$inferSelect;
+export type EmployerPageRow = typeof employerPages.$inferSelect;
 export type CollectionPassRow = typeof collectionPasses.$inferSelect;
 export type SourceRunRow = typeof sourceRuns.$inferSelect;
 export type JobOfferRow = typeof jobOffers.$inferSelect;

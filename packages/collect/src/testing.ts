@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createLogger } from '@job4me/logger';
 import type { Connector, ConnectorContext } from './connector';
+import { employerPageHost, type EmployerPageOutcome, type EmployerPageRef } from './employer-pages';
 import type { CollectError } from './errors';
 import { type FetchLike, PoliteClient } from './http';
 import type { RawOffer } from './offer';
@@ -70,6 +71,8 @@ export interface RunOptions {
   http?: typeof TEST_HTTP;
   /** The base city of the profile, for the searches around a point. */
   center?: { name: string; lat: number; lon: number };
+  /** The career pages a career-page source reads (ADR 0028). */
+  employerPages?: EmployerPageRef[];
 }
 
 /** Runs a connector on the fake network and returns what it handed over. */
@@ -82,9 +85,10 @@ export async function runConnector(connector: Connector, options: RunOptions) {
   const keywords: Array<string | null> = [];
   let searching: string | null = null;
   const signal = new AbortController().signal;
+  const pages = new Map<string, EmployerPageOutcome>();
   const http = new PoliteClient({
     source: connector.name,
-    hosts: connector.hosts,
+    hosts: [...connector.hosts, ...(options.employerPages ?? []).map(employerPageHost)],
     pauseMs: 0,
     retries: 0,
     http: options.http ?? TEST_HTTP,
@@ -124,6 +128,14 @@ export async function runConnector(connector: Connector, options: RunOptions) {
     reportQuota(remaining) {
       quota = remaining;
     },
+    ...(options.employerPages
+      ? {
+          employerPages: options.employerPages,
+          reportPage(id: string, outcome: EmployerPageOutcome) {
+            pages.set(id, outcome);
+          },
+        }
+      : {}),
   };
   let error: unknown = null;
   try {
@@ -131,5 +143,5 @@ export async function runConnector(connector: Connector, options: RunOptions) {
   } catch (caught) {
     error = caught;
   }
-  return { offers, keywords, read, warnings, quota, error, requests: http.requestCount };
+  return { offers, keywords, read, warnings, quota, error, pages, requests: http.requestCount };
 }

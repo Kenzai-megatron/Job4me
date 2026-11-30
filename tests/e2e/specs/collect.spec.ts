@@ -126,6 +126,25 @@ test('adds an offer by hand, then tests the sources', async ({ page }) => {
   await expect(demo).toContainText('Pas encore interrogée.');
   await expect(demo).toContainText('Aucun passage planifié ou manuel sur les 28 derniers jours.');
   await expect(demo).toContainText("Pertinence sur 28 jours : aucune offre notée pour l'instant.");
+
+  // A career page followed by its address (ADR 0028); no real site is ever called here.
+  const careers = page.getByRole('region', { name: 'Pages carrière suivies' });
+  await careers.getByLabel('Adresse de la page carrière').fill('https://jobs.example.org/nope');
+  await careers.getByRole('button', { name: 'Suivre cette page' }).click();
+  await expect(careers.getByRole('alert')).toContainText('Adresse non reconnue');
+  await careers
+    .getByLabel('Adresse de la page carrière')
+    .fill('https://job-boards.greenhouse.io/exemple');
+  await careers.getByLabel("Nom de l'employeur (facultatif)").fill('Exemple SA');
+  await careers.getByRole('button', { name: 'Suivre cette page' }).click();
+  await expect(careers.getByRole('status')).toHaveText('Page ajoutée : son test est demandé.');
+  const followed = careers.getByRole('listitem').filter({ hasText: 'Exemple SA' });
+  await expect(followed).toContainText('Greenhouse');
+  await expect(followed).toContainText('Pas encore lue');
+  await expect(followed.getByRole('link', { name: 'Ouvrir la page carrière' })).toHaveAttribute(
+    'href',
+    'https://job-boards.greenhouse.io/exemple',
+  );
   await expectAccessible(page);
 
   // The switch holds across a reload.

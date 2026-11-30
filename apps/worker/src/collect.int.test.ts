@@ -5,7 +5,9 @@ import {
   type Connector,
   eachKeyword,
   Gazetteer,
+  greenhouseConnector,
   SourceSkipped,
+  workdayConnector,
 } from '@job4me/collect';
 import { loadConfig, type Settings } from '@job4me/config';
 import {
@@ -522,6 +524,124 @@ describe('a collection pass', () => {
     const id = await pass(userId, ['alpha']);
     await runPass(deps([fixed]), { userId, passId: id });
     expect((await offersOf(userId)).map((offer) => offer.keyword)).toEqual([null]);
+  });
+
+  it('reads the career pages followed and on, and stores what each one gave (ADR 0028)', async () => {
+    const userId = await account();
+    // No page followed yet: skipped with its reason, never "0 offers".
+    const none = await pass(userId, ['greenhouse']);
+    await runPass(deps([greenhouseConnector]), { userId, passId: none });
+    expect((await runsOf(userId, none))[0]).toMatchObject({
+      status: 'skipped',
+      skipReason: 'no_employer_pages',
+    });
+
+    const [followed, off] = await withUser(handle.db, userId, (tx) =>
+      tx
+        .insert(schema.employerPages)
+        .values([
+          { userId, ats: 'greenhouse', name: 'Exemple', board: 'exemple' },
+          { userId, ats: 'greenhouse', name: 'Coupée', board: 'coupee', enabled: false },
+        ])
+        .returning(),
+    );
+    const calls: string[] = [];
+    const board = {
+      jobs: [
+        {
+          id: 101,
+          title: 'Comptable',
+          absolute_url: 'https://jobs.example.org/gh/101',
+          location: { name: 'Brussels, Belgium' },
+          first_published: '2026-11-20T10:00:00-04:00',
+          company_name: 'Exemple SA',
+        },
+        {
+          id: 102,
+          title: 'Comptable senior',
+          absolute_url: 'https://jobs.example.org/gh/102',
+          location: { name: 'Bangalore, India' },
+        },
+      ],
+    };
+    const fetch = (url: string) => {
+      calls.push(url);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(url.endsWith('/jobs') ? board : { content: '&lt;p&gt;Texte&lt;/p&gt;' }),
+          { headers: { 'content-type': 'application/json' } },
+        ),
+      );
+    };
+    const id = await pass(userId, ['greenhouse']);
+    await runPass(deps([greenhouseConnector], { fetch }), { userId, passId: id });
+    expect(calls).toEqual([
+      'https://boards-api.greenhouse.io/v1/boards/exemple/jobs',
+      'https://boards-api.greenhouse.io/v1/boards/exemple/jobs/101',
+    ]);
+    expect((await runsOf(userId, id))[0]).toMatchObject({
+      status: 'succeeded',
+      readCount: 2,
+      keptCount: 1,
+    });
+    expect(await offersOf(userId)).toMatchObject([
+      {
+        source: 'greenhouse',
+        externalId: '101',
+        company: 'Exemple SA',
+        description: 'Texte',
+        keyword: null,
+      },
+    ]);
+    const pages = await withUser(handle.db, userId, (tx) =>
+      tx.select().from(schema.employerPages).where(eq(schema.employerPages.userId, userId)),
+    );
+    expect(pages.find((page) => page.id === followed!.id)).toMatchObject({
+      status: 'ok',
+      readCount: 2,
+      foundCount: 1,
+    });
+    expect(pages.find((page) => page.id === off!.id)).toMatchObject({
+      status: null,
+      checkedAt: null,
+    });
+  });
+
+  it('gives a Workday source the host of each page it follows, and nothing else', async () => {
+    const userId = await account();
+    const [row] = await withUser(handle.db, userId, (tx) =>
+      tx
+        .insert(schema.employerPages)
+        .values({
+          userId,
+          ats: 'workday',
+          name: 'Exemple',
+          board: 'exemple',
+          instance: 3,
+          site: 'Exemple-Careers',
+        })
+        .returning(),
+    );
+    const calls: string[] = [];
+    const fetch = (url: string) => {
+      calls.push(url);
+      return Promise.resolve(
+        new Response(JSON.stringify({ errorCode: 'S22' }), {
+          status: 422,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    };
+    const id = await pass(userId, ['workday']);
+    await runPass(deps([workdayConnector], { fetch }), { userId, passId: id });
+    expect(calls).toEqual([
+      'https://exemple.wd3.myworkdayjobs.com/wday/cxs/exemple/Exemple-Careers/jobs',
+    ]);
+    expect((await runsOf(userId, id))[0]).toMatchObject({ status: 'failed', httpStatus: 422 });
+    const [page] = await withUser(handle.db, userId, (tx) =>
+      tx.select().from(schema.employerPages).where(eq(schema.employerPages.id, row!.id)),
+    );
+    expect(page).toMatchObject({ status: 'not_found', readCount: 0, foundCount: 0 });
   });
 
   it('records one failing keyword out of several as a partial run', async () => {

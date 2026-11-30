@@ -51,6 +51,11 @@ export const errorCodes = [
   'import_in_progress',
   'source_unknown',
   'source_commercial_mode',
+  /** The address is not a Workday, Greenhouse or Lever career page Job4me can read (ADR 0028). */
+  'employer_page_invalid',
+  'employer_page_exists',
+  'employer_page_limit',
+  'employer_page_not_found',
   'offer_not_merged',
   'database_unavailable',
   'migrations_pending',

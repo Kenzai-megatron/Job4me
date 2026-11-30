@@ -5,8 +5,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import { latestTestQuery, sourcesQuery } from '../../api/collect';
+import { employerPagesQuery, latestTestQuery, sourcesQuery } from '../../api/collect';
 import { errorMessage } from '../../components/errors';
+import { EmployerPagesCard } from './EmployerPages';
 import { RunSummary } from './RunSummary';
 
 /** The days of the scheduled passes ("mardi et vendredi"), "every day" when there are seven. */
@@ -281,6 +282,8 @@ export function SourcesPage() {
   useEffect(() => {
     if (seen.current !== pass?.status && pass && !pending) {
       void queryClient.invalidateQueries({ queryKey: sourcesQuery.queryKey, exact: true });
+      // A test of a career-page source also tells what it found at each page.
+      void queryClient.invalidateQueries({ queryKey: employerPagesQuery.queryKey });
     }
     seen.current = pass?.status;
   }, [pass, pending, queryClient]);
@@ -359,6 +362,8 @@ export function SourcesPage() {
           {pass ? <TestResult pass={pass} /> : null}
         </div>
       </Card>
+
+      <EmployerPagesCard />
 
       {data && data.sources.length === 0 ? (
         <p className="text-muted">{t('sources.empty')}</p>
