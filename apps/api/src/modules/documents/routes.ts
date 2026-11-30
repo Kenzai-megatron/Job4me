@@ -35,11 +35,14 @@ import {
 } from '@job4me/db';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { isDeepStrictEqual } from 'node:util';
-import { renderCvDocx } from './render/docx';
-import { headerOf, letterDate } from './render/header';
-import { renderLetterDocx } from './render/letter-docx';
-import { renderLetterPdf } from './render/letter-pdf';
-import { renderCvPdf } from './render/pdf';
+import {
+  headerOf,
+  letterDate,
+  renderCvDocx,
+  renderCvPdf,
+  renderLetterDocx,
+  renderLetterPdf,
+} from '@job4me/render';
 import { cvProfileOf, disposition, identityOf, masterCvRow, MEDIA_TYPES, versionOf } from './store';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';

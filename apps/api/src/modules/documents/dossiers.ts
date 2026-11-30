@@ -35,8 +35,6 @@ import {
   withUser,
 } from '@job4me/db';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { headerOf } from './render/header';
-import { countPages, renderCvPdf } from './render/pdf';
 import {
   brusselsDate,
   cvProfileOf,
@@ -45,6 +43,7 @@ import {
   practicalOf,
   versionOf,
 } from './store';
+import { countPages, headerOf, renderCvPdf } from '@job4me/render';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';

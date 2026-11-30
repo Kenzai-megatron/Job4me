@@ -1,0 +1,25 @@
+{
+  "name": "@job4me/render",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PDF and DOCX rendering of the documents (ADR 0020): the API's exports and the attachments of the sending queue (ADR 0024)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "@job4me/contracts": "workspace:*",
+    "@job4me/documents": "workspace:*",
+    "@react-pdf/renderer": "4.9.0",
+    "docx": "9.15.4",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@job4me/tooling": "workspace:*",
+    "@types/react": "19.3.0"
+  }
+}
