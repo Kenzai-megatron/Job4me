@@ -213,6 +213,8 @@ export const settingsSchema = z
       repliesCron: z.string().min(9),
       /** Applications sent longer ago than this are no longer watched for an answer. */
       repliesWithinDays: z.number().int().min(1).max(365),
+      /** The recruiters' addresses are erased this long after an application's last change. */
+      recipientRetentionDays: z.number().int().min(30).max(3650),
     }),
     push: z.object({
       vapidSubject: z

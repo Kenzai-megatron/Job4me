@@ -76,6 +76,51 @@ export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             { ...values, windowDays: [...new Set(values.windowDays)].sort() },
             now,
           );
+          // Out of test mode, a mail approved to reach Mehdi's own address would reach the
+          // employer: every scheduled mail and follow-up goes back to his approval (review of
+          // phase 5, finding 1).
+          if (before.testMode && !values.testMode) {
+            const held = { heldAt: now, heldReasons: [{ name: 'test_mode_off' as const }] };
+            const pulled = await tx
+              .update(schema.applications)
+              .set({
+                status: 'awaiting_approval',
+                scheduledAt: null,
+                approvedAt: null,
+                ...held,
+                updatedAt: now,
+              })
+              .where(
+                and(
+                  eq(schema.applications.userId, userId),
+                  eq(schema.applications.status, 'scheduled'),
+                ),
+              )
+              .returning({ id: schema.applications.id });
+            for (const { id } of pulled) {
+              await tx.insert(schema.applicationEvents).values({
+                userId,
+                applicationId: id,
+                fromStatus: 'scheduled',
+                toStatus: 'awaiting_approval',
+                actor: 'rule',
+              });
+            }
+            await tx
+              .update(schema.applications)
+              .set({
+                followUpStatus: 'proposed',
+                followUpScheduledAt: null,
+                ...held,
+                updatedAt: now,
+              })
+              .where(
+                and(
+                  eq(schema.applications.userId, userId),
+                  eq(schema.applications.followUpStatus, 'scheduled'),
+                ),
+              );
+          }
           await recordAudit(tx, {
             actorType: 'user',
             actorUserId: userId,

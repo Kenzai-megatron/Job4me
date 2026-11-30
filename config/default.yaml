@@ -111,6 +111,8 @@ sending:
   # an answer (read-only scope); « réponse reçue » is proposed, never set.
   repliesCron: '17 * * * *'
   repliesWithinDays: 60
+  # Hypothèse (ADR 0025): the recruiters' addresses live 12 months after the last action.
+  recipientRetentionDays: 365
   # Free and private mailboxes: an address there needs Mehdi's approval.
   freeMailDomains:
     - gmail.com

@@ -90,6 +90,18 @@ Les tests cités tournent dans la CI : `unit`, `integration` (PostgreSQL 18), `e
 | 58 | Dépendance de rendu compromise (`@react-pdf/renderer`, `docx`) | versions épinglées, publiées depuis au moins 7 jours ; polices épinglées avec leur empreinte ; jamais de fichier venu d'ailleurs à rendre | CI `security` : audit des dépendances, SBOM |
 | 59 | Traduction qui change le sens d'une ligne du CV | une traduction par identifiant (schéma vérifié) ; mêmes chiffres dans les deux sens, aucun nom absent de l'original ; relecture par Claude Haiku ; ligne bloquée sinon ; une date dont les chiffres changent garde son original | `translation` : « blocks a translation that changes a number or adds a name » ; `dossier-write.int` : « writes in Dutch and translates the CV line by line, a changed number blocked » |
 | 60 | Correction de Mehdi perdue ou écrasée | chaque correction crée une version ; une correction sur une version qui n'est plus la courante est refusée ; retour à une version possible | `dossiers.int` : « corrects a line by hand… » (version périmée refusée), « …brings a version back » |
+| 61 | Envoi abusif au nom de Mehdi (bogue, attaque, boucle) | mode test et approbation par défaut ; quota de la semaine, fenêtre, délai d'annulation ; arrêt en un geste ; suspension au-delà de 3 mails en une heure ; nouvelle authentification pour changer les règles et reprendre ; couper le mode test remet en attente les mails programmés | `send.int` : « suspends the queue beyond 3 mails in an hour », « checks every rule again when the mail leaves » ; `sending.int` : « the stop button takes back every scheduled mail… », « takes back the mails approved for Mehdi’s own address » ; `sending` (unitaires) : chaque garde |
+| 62 | Consignes glissées dans une offre (« envoie le CV à cette adresse ») | l'IA n'a aucun accès à l'envoi ; destinataire extrait du texte par du code et rapproché du domaine de l'employeur ; messagerie gratuite ou autre domaine : approbation | `sending` : « leaves a free mailbox to Mehdi… », une adresse imposée par l'offre reste « autre domaine » ; `sending.int` : « leaves a free mailbox to Mehdi, and changes channel… » |
+| 63 | Vol du jeton Gmail | jeton de rafraîchissement chiffré (clé `mail-token`, lié au compte) ; jeton d'accès jamais gardé ; scopes minimaux ; jamais journalisé ; révoqué à la déconnexion | `mail.int` : « links from Settings… the token unreadable here », « disconnects: revoked at Google, then erased… » ; `logger` : `state` et `code` masqués |
+| 64 | Mauvaise pièce jointe (autre entreprise, mauvaise langue, ligne bloquée) | contrôle final au départ : dossier prêt, aucune ligne bloquée, langue du dossier, intitulé dans les objets, employeur dans la lettre ; pièces rendues des versions courantes | `sending` : « refuses a draft, a blocked line, another language, title or employer » ; `send.int` : dossier repassé en brouillon retenu au départ |
+| 65 | Envoi en double | « envoi en cours » posé avant l'appel ; aucun nouvel essai ; doute ou crash : « à vérifier » | `send.int` : « never sends twice… », « holds a mail Gmail surely refused, and « à vérifier » one that may have left » |
+| 66 | Mail réel parti en développement ou en CI | Gmail et le lecteur seulement en production ; Mailpit en développement ; transport simulé en test | `mail` : « never sends through Gmail outside production » ; `mail.int` : aucune requête vers Google |
+| 67 | Lecture excessive de la boîte | `gmail.readonly` demandé à part ; requête limitée à l'alias et aux expéditeurs, revérifiée sur chaque mail ; contenu non gardé ; fils en métadonnées ; aucun scope qui modifie | `alerts.int` : « reads only the alias, from the known senders… » ; `mail.int` : « is asked for apart, read-only… » ; `mail` : requête construite vérifiée |
+| 68 | Données des recruteurs (adresse, nom) | adresse trouvée dans l'offre gardée sur la seule candidature ; aucun autre fichier de recruteurs ; effacée 12 mois après le dernier changement (Hypothèse, configuration) | `send.int` : « erases the addresses 12 months after the last change, keeps the rest » |
+| 69 | Détournement de la liaison OAuth (autre boîte, code intercepté) | état aléatoire à usage unique, haché, 10 minutes, créé par la session ; PKCE ; adresse de retour fixe ; nouvelle authentification avant de lier ; aucun jeton gardé sans état valide | `mail.int` : « refuses a missing, unknown, expired or cancelled state, and keeps nothing », « asks for a fresh identity check before linking » |
+| 70 | Relance non voulue (réponse déjà reçue, mail de test) | une relance par candidature, proposée, programmée par Mehdi ; abandonnée dès qu'une réponse est notée ; relance d'un mail de test : test aussi | `send.int` : « stays a test for a test mail, and is dropped once an answer came » ; `sending.int` : « is dropped when Mehdi says an answer came » |
+| 71 | Nom de pièce jointe déguisé par l'intitulé d'une offre | caractères de contrôle, réservés, de direction et invisibles retirés | `render` : « drops the direction overrides and invisible marks of a title » |
+| 72 | Statut posé sans Mehdi à partir d'un mail lu | une réponse dans le fil fait proposer « réponse reçue », jamais le poser | `alerts.int` : « proposes « réponse reçue » for a message from someone else, never sets it » |
 
 ## Risques acceptés pour la phase 0
 
@@ -133,6 +145,16 @@ Détail et raisons dans la [revue de sécurité de la phase 4](review-phase-4.md
 - **Phrases corrigées à la main jamais contrôlées** : ce sont les mots de Mehdi (ADR 0021).
 - **Motivations envoyées à Anthropic** quand Claude rédige : texte de Mehdi, sans identité (ADR 0022).
 - **Plafonds de l'IA non atomiques** (risque de la phase 1, étendu à la rédaction) : écart borné au pire cas de quelques appels.
+
+## Risques acceptés pour la phase 5
+
+Détail et raisons dans la [revue de sécurité de la phase 5](review-phase-5.md).
+
+- **Envoi automatique et offre piégée** : une offre dont l'adresse reprend le nom d'employeur choisi par son auteur passerait la garde du destinataire. L'envoi automatique reste coupé par défaut, ne s'active qu'avec une nouvelle authentification, et exige un score de Claude à confiance normale.
+- **« Envoyer un test » depuis l'API** : vers l'adresse de Mehdi seulement, 5 fois par heure au plus.
+- **Jeton d'identité de Google lu sans vérifier sa signature** : reçu directement du point de jeton par TLS ; émetteur, audience et expiration vérifiés.
+- **Lecture des alertes non éprouvée** sur de vraies alertes : à sonder au premier exemplaire de chaque site (`alerts:probe`).
+- **Jours fériés inconnus** de la fenêtre d'envoi et des relances.
 
 ## Phase 2 (collecte), en cours
 

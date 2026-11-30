@@ -413,3 +413,28 @@ describe('the summary of the week', () => {
     expect((await other.browser.get('/api/summary')).json<WeeklySummary>().scheduled).toEqual([]);
   });
 });
+
+describe('the end of test mode (review of phase 5, finding 1)', () => {
+  it('takes back the mails approved for Mehdi’s own address', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'test-mode-off');
+    const application = await applicationFor(
+      browser,
+      userId,
+      'Envoyez votre CV à jobs@exemple-retail.be',
+    );
+    await browser.post(`/api/applications/${application.id}/approve`, {});
+    const view = (await browser.get('/api/send-rules')).json<SendRulesView>();
+    await browser.send('PUT', '/api/send-rules', { ...view.rules, testMode: false });
+    const read = (await browser.get(`/api/applications/${application.id}`)).json<Application>();
+    expect(read).toMatchObject({
+      status: 'awaiting_approval',
+      scheduledAt: null,
+      heldReasons: [{ name: 'test_mode_off' }],
+    });
+    // Approved again, it now leaves for the employer.
+    const again = (
+      await browser.post(`/api/applications/${application.id}/approve`, {})
+    ).json<Application>();
+    expect(again).toMatchObject({ status: 'scheduled', sending: { testMode: false } });
+  });
+});

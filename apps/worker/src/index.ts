@@ -31,7 +31,7 @@ import { sendWeeklySummaries } from './jobs/weekly-summary';
 import { checkReplies } from './jobs/replies';
 import { alertsMailbox } from './collect/mailbox';
 import { proposeKeywords } from './jobs/keywords';
-import { purgeExpired, purgeImports } from './jobs/purge';
+import { purgeExpired, purgeImports, purgeRecruiters } from './jobs/purge';
 import { sendTestNotification } from './jobs/push-test';
 import { type PushMessage, pushToUser } from './notify';
 import { startStructurer } from './jobs/structurer';
@@ -251,7 +251,8 @@ async function main(): Promise<void> {
     const result = await purgeExpired(database.db, config.settings);
     const imports = await purgeImports(database.db, config.settings);
     const collected = await purgeCollection(database.db, config.settings);
-    logger.info({ ...result, ...imports, ...collected }, 'expired records purged');
+    const recruiters = await purgeRecruiters(database.db, config.settings);
+    logger.info({ ...result, ...imports, ...collected, recruiters }, 'expired records purged');
   });
 
   await boss.work<KeywordsProposeJob>(QUEUES.keywordsPropose, async (jobs) => {

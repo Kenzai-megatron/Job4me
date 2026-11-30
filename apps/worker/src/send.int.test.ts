@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SendDeps } from './jobs/send';
 import { tickFor } from './jobs/sending-tick';
 import { sendWeeklySummaries } from './jobs/weekly-summary';
+import { purgeRecruiters } from './jobs/purge';
 
 // The sending queue (phase 5 plan, lot 3b; ADR 0024) on a simulated transport: what leaves, to
 // whom, with which pieces, and what holds it. No request leaves the process. Fictitious data.
@@ -566,5 +567,27 @@ describe('the Monday notification', () => {
       },
     ]);
     expect(JSON.stringify(messages)).not.toContain('Comptable');
+  });
+});
+
+describe("the recruiters' data", () => {
+  it('erases the addresses 12 months after the last change, keeps the rest', async () => {
+    const { userId } = await candidate();
+    const old = await sentApplication(userId, new Date('2025-10-01T09:00:00Z'));
+    const recent = await sentApplication(userId, new Date('2026-11-19T09:00:00Z'));
+    await withUser(handle.db, userId, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({ updatedAt: new Date('2025-10-02T09:00:00Z') })
+        .where(eq(schema.applications.id, old)),
+    );
+    await purgeRecruiters(handle.db, config.settings, MONDAY);
+    expect((await read(userId, old)).row).toMatchObject({
+      recipient: null,
+      sentTo: null,
+      offerTitle: 'Comptable (H/F/X)',
+      status: 'sent',
+    });
+    expect((await read(userId, recent)).row.recipient).toBe('jobs@exemple-retail.be');
   });
 });
