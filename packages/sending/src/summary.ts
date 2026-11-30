@@ -1,8 +1,8 @@
 import type { Settings } from '@job4me/config';
 import type { WeeklySummary } from '@job4me/contracts';
 import { and, eq, gte, inArray, isNull, lt, schema, sql, type Transaction } from '@job4me/db';
+import { currentPlan, limitOf, weekStart } from '@job4me/plans';
 import { mailsSentSince, rulesOf } from './store';
-import { weekStart } from './window';
 
 // The summary of the week (phase 5 plan, section 6; ADR 0025): what waits for Mehdi, what is
 // scheduled, the quota left, and what the week brought. The home page shows the current week;
@@ -96,7 +96,7 @@ export async function weeklySummary(
   settings: Settings,
   now: Date,
 ): Promise<WeeklySummary> {
-  const since = weekStart(now);
+  const since = weekStart(now, settings.plans.timeZone);
   const rules = await rulesOf(tx, userId, settings);
   const mails = await tx
     .select({
@@ -134,7 +134,10 @@ export async function weeklySummary(
     weekStart: since.toISOString(),
     toDo: await toDoOf(tx, userId),
     scheduled,
-    quota: { sent: await mailsSentSince(tx, userId, since), quota: settings.sending.weeklyQuota },
+    quota: {
+      sent: await mailsSentSince(tx, userId, since),
+      quota: limitOf(await currentPlan(tx, settings, userId), 'mail'),
+    },
     stopped: rules.stoppedAt !== null,
     suspended: rules.suspendedAt !== null,
     week: await weekOf(tx, userId, settings, since, null),
@@ -148,8 +151,8 @@ export async function lastWeekNumbers(
   settings: Settings,
   now: Date,
 ) {
-  const until = weekStart(now);
-  const since = weekStart(new Date(until.getTime() - 3_600_000));
+  const until = weekStart(now, settings.plans.timeZone);
+  const since = weekStart(new Date(until.getTime() - 3_600_000), settings.plans.timeZone);
   const toDo = await toDoOf(tx, userId);
   return {
     ...(await weekOf(tx, userId, settings, since, until)),

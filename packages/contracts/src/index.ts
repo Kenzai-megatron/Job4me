@@ -7,6 +7,7 @@ export * from './health';
 export * from './imports';
 export * from './jobs';
 export * from './mail';
+export * from './plans';
 export * from './profile';
 export * from './push';
 export * from './sending';

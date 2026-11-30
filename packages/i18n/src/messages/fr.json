@@ -109,7 +109,10 @@
       "offers_one": "{{count}} offre d’emploi reçue",
       "offers_other": "{{count}} offres d’emploi reçues"
     },
-    "toApplications": "Voir les candidatures"
+    "toApplications": "Voir les candidatures",
+    "quotasTitle": "Quotas de la semaine",
+    "quotaItem": "{{label}} : {{used}} sur {{limit}}",
+    "quotasLink": "Voir l'abonnement"
   },
   "home": {
     "welcome": "Bonjour {{name}}",
@@ -351,7 +354,10 @@
     "mail_link_invalid": "La liaison de la boîte n’est plus valide : liez-la à nouveau depuis Paramètres > Boîte mail.",
     "mail_send_failed": "Le service de mail a refusé l’envoi ou n’a pas répondu : réessayez plus tard.",
     "no_recipient": "L’annonce ne donne aucune adresse : la candidature passe par le site.",
-    "send_blocked": "Une règle bloque cet envoi : la liste est sur la fiche de la candidature."
+    "send_blocked": "Une règle bloque cet envoi : la liste est sur la fiche de la candidature.",
+    "quota_reached": "Le quota de la semaine est atteint. Il repart à zéro lundi à 0 h (Paramètres, Abonnement).",
+    "plan_required": "Cette fonction est réservée à la formule Premium (Paramètres, Abonnement).",
+    "payment_unavailable": "Le changement de formule est fermé : il faudrait un vrai paiement."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
@@ -647,7 +653,8 @@
     "security": "Sécurité",
     "ai": "IA",
     "mail": "Boîte mail",
-    "sending": "Envois"
+    "sending": "Envois",
+    "subscription": "Abonnement"
   },
   "ai": {
     "title": "IA",
@@ -1405,5 +1412,46 @@
     "cancel": "Annuler la relance",
     "decline": "Ne pas relancer",
     "dismiss": "Ne plus me le rappeler"
+  },
+  "subscription": {
+    "title": "Abonnement",
+    "intro": "Deux formules, Basic et Premium, fixent ce que Job4me peut faire chaque semaine. Changer de formule est un paiement simulé : aucune carte, aucun prélèvement.",
+    "currentTitle": "Votre formule",
+    "current": "{{plan}} : {{price}} TTC par mois, paiement simulé.",
+    "since": "En vigueur depuis le {{date}}.",
+    "byDefault": "Formule par défaut.",
+    "quotasTitle": "Quotas de la semaine",
+    "quotasIntro": "Le serveur les vérifie avant chaque action. Ils repartent à zéro le lundi {{date}} à 0 h, et ce qui n'a pas servi ne se reporte pas.",
+    "usage": "{{used}} sur {{limit}}",
+    "quotas": {
+      "proposed_offer": "Offres à 80 ou plus proposées",
+      "dossier": "Dossiers préparés",
+      "mail": "Envois réels",
+      "ai_scored_offer": "Offres notées par l'IA"
+    },
+    "plansTitle": "Les formules",
+    "plans": {
+      "basic": "Basic",
+      "premium": "Premium"
+    },
+    "price": "{{price}} TTC par mois",
+    "perWeek": "{{count}} par semaine",
+    "aiCap": "Dépense d'IA : {{amount}} par semaine au plus",
+    "features": {
+      "coach": "Coach",
+      "roleSuggestions": "Postes susceptibles de vous intéresser"
+    },
+    "included": "inclus",
+    "notIncluded": "non inclus",
+    "inForce": "Formule en vigueur",
+    "switch": "Passer en {{plan}}",
+    "confirmTitle": "Passer en {{plan}} ?",
+    "confirmBody": "Paiement simulé : aucune carte, aucun prélèvement. Le changement prend effet tout de suite, et ce que la semaine a déjà consommé reste compté.",
+    "cancel": "Annuler",
+    "changed": "Formule {{plan}} en vigueur.",
+    "closed": "Le changement de formule est fermé : il faudrait un vrai paiement.",
+    "historyTitle": "Changements de formule",
+    "noHistory": "Aucun changement pour le moment.",
+    "historyItem": "{{date}} : de {{from}} à {{to}}, {{price}} TTC par mois, paiement simulé"
   }
 }

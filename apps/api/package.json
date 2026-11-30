@@ -28,6 +28,7 @@
     "@job4me/imports": "workspace:*",
     "@job4me/logger": "workspace:*",
     "@job4me/mail": "workspace:*",
+    "@job4me/plans": "workspace:*",
     "@job4me/render": "workspace:*",
     "@job4me/security": "workspace:*",
     "@job4me/sending": "workspace:*",

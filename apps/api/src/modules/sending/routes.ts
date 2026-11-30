@@ -1,6 +1,7 @@
 import { sendRulesSchema, sendRulesViewSchema, weeklySummarySchema } from '@job4me/contracts';
 import { and, eq, recordAudit, schema, withUser } from '@job4me/db';
-import { mailsSentSince, rulesOf, weeklySummary, weekStart, writeRules } from '@job4me/sending';
+import { currentPlan, limitOf, weekStart } from '@job4me/plans';
+import { mailsSentSince, rulesOf, weeklySummary, writeRules } from '@job4me/sending';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
@@ -23,8 +24,8 @@ export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           ...settings.sending.bounds,
           excludedKeywords: settings.sending.maxExcludedKeywords,
         },
-        weeklyQuota: settings.sending.weeklyQuota,
-        sentThisWeek: await mailsSentSince(tx, userId, weekStart(now)),
+        weeklyQuota: limitOf(await currentPlan(tx, settings, userId), 'mail'),
+        sentThisWeek: await mailsSentSince(tx, userId, weekStart(now, settings.plans.timeZone)),
         stoppedAt: stoppedAt?.toISOString() ?? null,
         suspendedAt: suspendedAt?.toISOString() ?? null,
       };

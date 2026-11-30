@@ -95,6 +95,9 @@ importers:
       '@job4me/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@job4me/plans':
+        specifier: workspace:*
+        version: link:../../packages/plans
       '@job4me/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -241,6 +244,9 @@ importers:
       '@job4me/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@job4me/plans':
+        specifier: workspace:*
+        version: link:../../packages/plans
       '@job4me/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -412,6 +418,22 @@ importers:
         specifier: workspace:*
         version: link:../tooling
 
+  packages/plans:
+    dependencies:
+      '@job4me/config':
+        specifier: workspace:*
+        version: link:../config
+      '@job4me/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@job4me/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      '@job4me/tooling':
+        specifier: workspace:*
+        version: link:../tooling
+
   packages/render:
     dependencies:
       '@fontsource/inter':
@@ -470,6 +492,9 @@ importers:
       '@job4me/mail':
         specifier: workspace:*
         version: link:../mail
+      '@job4me/plans':
+        specifier: workspace:*
+        version: link:../plans
       '@job4me/security':
         specifier: workspace:*
         version: link:../security

@@ -2,6 +2,7 @@ import { employerWords, excludedEmployer } from '@job4me/collect';
 import type { Settings } from '@job4me/config';
 import type { ApplicationSending } from '@job4me/contracts';
 import { and, type ApplicationRow, eq, isNotNull, ne, schema, type Transaction } from '@job4me/db';
+import { currentPlan, limitOf, weekStart } from '@job4me/plans';
 import { checkPieces } from './checks';
 import { loadPieces, type Pieces } from './pieces';
 import {
@@ -11,7 +12,6 @@ import {
   type RecipientChoice,
 } from './recipient';
 import { evaluate, type Evaluation, type SendRules } from './rules';
-import { weekStart } from './window';
 import { mailsSentSince, rulesOf, type StoredRules } from './store';
 
 // What the sending rules say of an application by mail (ADR 0024), from the data of its account
@@ -163,10 +163,11 @@ export async function evaluateApplication(
 
   const evaluation = evaluate({
     rules: windowRules(rules),
-    weeklyQuota: settings.sending.weeklyQuota,
+    // The plan's quota (ADR 0026): what the week already used stays counted after a change.
+    weeklyQuota: limitOf(await currentPlan(tx, settings, userId), 'mail'),
     stopped: rules.stoppedAt !== null,
     suspended: rules.suspendedAt !== null,
-    sentThisWeek: await mailsSentSince(tx, userId, weekStart(now)),
+    sentThisWeek: await mailsSentSince(tx, userId, weekStart(now, settings.plans.timeZone)),
     mailboxReady: input.mailboxReady,
     recipient,
     pieces: problems,

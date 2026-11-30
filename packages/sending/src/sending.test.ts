@@ -12,7 +12,6 @@ import {
   maySchedule,
   nextInWindow,
   type SendContext,
-  weekStart,
 } from './index';
 
 // Fictitious employers and addresses only.
@@ -87,21 +86,6 @@ describe('the sending window', () => {
     // Sent on Monday: the Wednesday of the next week.
     expect(addWorkingDays(new Date('2026-11-30T09:00:00Z'), 7).toISOString()).toBe(
       '2026-12-09T09:00:00.000Z',
-    );
-  });
-
-  it('starts the week on Monday at midnight, Brussels time', () => {
-    // Wednesday 2 December 2026, 15:20 in Brussels: Monday 30 November, 00:00 (UTC+1).
-    expect(weekStart(new Date('2026-12-02T14:20:00Z')).toISOString()).toBe(
-      '2026-11-29T23:00:00.000Z',
-    );
-    // Monday at 00:30 is already the new week.
-    expect(weekStart(new Date('2026-11-29T23:30:00Z')).toISOString()).toBe(
-      '2026-11-29T23:00:00.000Z',
-    );
-    // Sunday 28 March 2027, after the change to summer time: Monday 22 March, 00:00 (UTC+1).
-    expect(weekStart(new Date('2027-03-28T12:00:00Z')).toISOString()).toBe(
-      '2027-03-21T23:00:00.000Z',
     );
   });
 

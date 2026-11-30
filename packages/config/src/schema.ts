@@ -40,6 +40,30 @@ const aiTaskSchema = z.object({
 });
 export type Environment = z.infer<typeof environmentSchema>;
 
+/** One plan (specification, section 8; ADR 0026): its weekly quotas, AI cap, functions and price. */
+const planSchema = z.object({
+  /** Simulated price, VAT included, per month (euros). */
+  priceEur: z.number().min(0).max(1000),
+  /** Units a week, from Monday 00:00 (the time zone of `plans`). */
+  quotas: z.object({
+    /** Offers of 80 or more proposed (notified, on the home page). */
+    proposedOffers: z.number().int().min(0).max(1000),
+    /** Dossiers prepared: one complete dossier per offer (decision D1). */
+    dossiers: z.number().int().min(0).max(1000),
+    /** Real mails sent by Job4me, approved or automatic; neither follow-ups nor test mails. */
+    mails: z.number().int().min(0).max(1000),
+    /** Offers scored by Claude, quick scoring and detailed analysis together. */
+    aiScoredOffers: z.number().int().min(0).max(100_000),
+  }),
+  /** AI spending of the account a week (euros), checked before every call (lot 2). */
+  aiWeeklyCapEur: z.number().min(0).max(1000),
+  features: z.object({
+    coach: z.boolean(),
+    /** Offers of 65 to 79 under another title that ask for the profile's skills. */
+    roleSuggestions: z.boolean(),
+  }),
+});
+
 /** Settings of one source (docs/SOURCES.md, section 0; ADR 0014). */
 const sourceSettingsSchema = z.object({
   /** ISO weekdays of the scheduled passes, 1 = Monday (decision D3). */
@@ -178,6 +202,17 @@ export const settingsSchema = z
         testSendsPerHour: z.number().int().min(1).max(20),
       }),
     }),
+    /** The plans Basic and Premium (phase 6 plan, section 3; ADR 0026). */
+    plans: z.object({
+      /** The plan of an account that never changed it (decision D1: Premium). */
+      default: z.enum(['basic', 'premium']),
+      /** A change of plan is a simulated payment: never in commercial use (ADR 0026). */
+      simulatedPayment: z.boolean(),
+      /** The quotas start again every Monday at 00:00 in this time zone (specification, 8). */
+      timeZone: timeZoneSchema,
+      basic: planSchema,
+      premium: planSchema,
+    }),
     /** The sending rules (ADR 0024): Mehdi's values start from these and stay within bounds. */
     sending: z.object({
       defaults: z.object({
@@ -193,8 +228,6 @@ export const settingsSchema = z
         cancelDelayMinutes: bounds,
         companyIntervalDays: bounds,
       }),
-      /** Real mails a week, from Monday 00:00 in Brussels (Hypothèse: the Premium quota). */
-      weeklyQuota: z.number().int().min(1).max(100),
       /** More than this many mails in an hour suspends the queue (Hypothèse). */
       suspendAbovePerHour: z.number().int().min(1).max(50),
       /** Mailboxes anyone may open: an address there needs Mehdi's approval. */
@@ -505,6 +538,13 @@ export const settingsSchema = z
         code: 'custom',
         path: ['sending', 'defaults', 'windowEndHour'],
         message: 'must come after windowStartHour',
+      });
+    }
+    if (settings.plans.simulatedPayment && settings.collect.usageMode === 'commercial') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['plans', 'simulatedPayment'],
+        message: 'must be false in commercial use: a real payment is needed to open Job4me',
       });
     }
     const weights = Object.values(settings.profile.completeness).reduce(

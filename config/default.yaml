@@ -75,6 +75,39 @@ mail:
     # « Envoyer un test » goes to Mehdi's own address.
     testSendsPerHour: 5
 
+# The plans Basic and Premium (plan of phase 6, section 3; ADR 0026): sets of ceilings while
+# Job4me serves Mehdi alone. The quotas start again every Monday at 00:00 and unused units are
+# not carried over (specification, section 8).
+plans:
+  # Decision D1: Mehdi uses Premium every day.
+  default: premium
+  # Changing plan is a simulated payment: no card, no provider. Refused in commercial use.
+  simulatedPayment: true
+  timeZone: Europe/Brussels
+  basic:
+    priceEur: 9.99
+    quotas:
+      proposedOffers: 3
+      dossiers: 1
+      mails: 1
+      # Hypothèse.
+      aiScoredOffers: 150
+    # Hypothèse.
+    aiWeeklyCapEur: 0.5
+    features: { coach: false, roleSuggestions: false }
+  premium:
+    priceEur: 24.99
+    quotas:
+      proposedOffers: 20
+      # Decision D1: one complete dossier per offer, 10 dossiers and 10 mails a week.
+      dossiers: 10
+      mails: 10
+      # Hypothèse.
+      aiScoredOffers: 400
+    # Hypothèse.
+    aiWeeklyCapEur: 3
+    features: { coach: true, roleSuggestions: true }
+
 # The sending rules (plan of phase 5, section 5; ADR 0024). Mehdi's values (Settings > Envois)
 # start from these defaults and stay within these bounds.
 sending:
@@ -93,9 +126,6 @@ sending:
     minScore: { min: 80, max: 100 }
     cancelDelayMinutes: { min: 5, max: 1440 }
     companyIntervalDays: { min: 0, max: 365 }
-  # Hypothèse: 10 real mails a week (the Premium quota) until the formulas of phase 6; the week
-  # starts on Monday at 00:00, Brussels time (specification, section 8).
-  weeklyQuota: 10
   # Hypothèse: a fourth mail within an hour suspends the queue.
   suspendAbovePerHour: 3
   maxExcludedKeywords: 50
