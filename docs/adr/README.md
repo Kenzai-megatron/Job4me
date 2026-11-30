@@ -29,3 +29,5 @@ Chaque décision structurante de Job4me tient dans une fiche courte : contexte, 
 | [0023](0023-liaison-gmail-jetons.md) | Liaison Gmail et jetons | Acceptée le 29/11/2026 |
 | [0024](0024-regles-file-envoi.md) | Règles et file d'envoi | Acceptée le 29/11/2026 |
 | [0025](0025-suivi-relances-alertes.md) | Suivi des candidatures, relances et alertes e-mail | Acceptée le 29/11/2026 |
+| [0026](0026-formules-quotas-plafonds.md) | Formules, quotas et plafonds de dépense | Acceptée le 30/11/2026 |
+| [0027](0027-coach-premium.md) | Coach Premium | Acceptée le 30/11/2026 |
