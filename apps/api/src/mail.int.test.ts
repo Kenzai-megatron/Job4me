@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { MailStatus, MailTestResult } from '@job4me/contracts';
 import { eq, schema, withUser } from '@job4me/db';
 import {
+  GMAIL_READ_SCOPE,
   GMAIL_SEND_SCOPE,
   type GoogleOAuth,
   LINK_SCOPES,
@@ -448,5 +449,33 @@ describe('the mail:connect command', () => {
     await expect(
       (await connect((url) => returned(url), { client: { status: 'absent' } })).run,
     ).rejects.toThrow('Aucun client Google');
+  });
+});
+
+describe('the reading of the alerts (decision D3)', () => {
+  it('is asked for apart, read-only, and shows the alias once granted', async () => {
+    const { browser } = await signedInBrowser(ctx, 'mail-alerts');
+    grant = freshGrant('refresh-send');
+    let state = (await startLink(browser)).searchParams.get('state') ?? '';
+    expect(await googleReturns({ state, code: 'code-a1' })).toBe('done');
+    let status = (await browser.get('/api/mail-account')).json<MailStatus>();
+    expect(status.alerts).toEqual({ alias: 'mehdi+offres@example.org', granted: false });
+
+    const started = await browser.post('/api/mail-account/link', { readAlerts: true });
+    const url = new URL(started.json<{ url: string }>().url);
+    expect(url.searchParams.get('scope')).toBe(
+      `openid email ${GMAIL_SEND_SCOPE} ${GMAIL_READ_SCOPE}`,
+    );
+    expect(url.searchParams.get('include_granted_scopes')).toBe('true');
+    state = url.searchParams.get('state') ?? '';
+    grant = { ...freshGrant('refresh-read'), scopes: [...LINK_SCOPES, GMAIL_READ_SCOPE] };
+    expect(await googleReturns({ state, code: 'code-a2' })).toBe('done');
+    status = (await browser.get('/api/mail-account')).json<MailStatus>();
+    expect(status.alerts).toEqual({ alias: 'mehdi+offres@example.org', granted: true });
+    expect(status.account?.scopes).toContain(GMAIL_READ_SCOPE);
+    // Never a scope that modifies the mailbox.
+    expect(url.searchParams.get('scope')).not.toMatch(
+      /gmail\.(modify|compose|insert|labels)|mail\.google\.com/,
+    );
   });
 });

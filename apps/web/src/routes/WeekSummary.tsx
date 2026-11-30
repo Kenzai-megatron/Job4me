@@ -7,7 +7,14 @@ import { useTranslation } from 'react-i18next';
 import { summaryQuery } from '../api/summary';
 import { errorMessage } from '../components/errors';
 
-const TO_DO = ['awaitingApproval', 'toVerify', 'followUps', 'readyBySite', 'toReview'] as const;
+const TO_DO = [
+  'replies',
+  'awaitingApproval',
+  'toVerify',
+  'followUps',
+  'readyBySite',
+  'toReview',
+] as const;
 const WEEK = ['topOffers', 'sent', 'replies', 'interviews', 'offers'] as const;
 
 /**

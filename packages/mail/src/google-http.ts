@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { MailError } from './errors';
-import { type GoogleOAuth, verifiedEmail } from './google';
+import { type GmailReader, type GoogleOAuth, type ReadMessage, verifiedEmail } from './google';
 import { buildMessage } from './message';
 import type { MailTransport } from './transport';
 
@@ -155,6 +155,117 @@ export function gmailTransport(env: Environment, fetchImpl: Fetch = fetch): Mail
       const parsed = sentSchema.safeParse(await response.json().catch(() => ({})));
       if (!parsed.success) throw new MailError('send_failed', response.status);
       return { messageId: parsed.data.id, threadId: parsed.data.threadId ?? null };
+    },
+  };
+}
+
+const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+
+const headerSchema = z.object({ name: z.string(), value: z.string() });
+interface Part {
+  mimeType?: string;
+  headers?: { name: string; value: string }[];
+  body?: { data?: string };
+  parts?: Part[];
+}
+const partSchema: z.ZodType<Part> = z.lazy(() =>
+  z.object({
+    mimeType: z.string().optional(),
+    headers: z.array(headerSchema).optional(),
+    body: z.object({ data: z.string().optional() }).optional(),
+    parts: z.array(partSchema).optional(),
+  }),
+);
+const listSchema = z.object({ messages: z.array(z.object({ id: z.string() })).optional() });
+const messageSchema = z.object({ id: z.string(), internalDate: z.string(), payload: partSchema });
+const threadSchema = z.object({
+  messages: z.array(z.object({ internalDate: z.string(), payload: partSchema })).optional(),
+});
+
+function header(part: Part, name: string): string {
+  return part.headers?.find((item) => item.name.toLowerCase() === name.toLowerCase())?.value ?? '';
+}
+
+/** The first part of a MIME type, depth first: the HTML of an alert, or its plain text. */
+function bodyOf(part: Part, mimeType: string): string | null {
+  if (part.mimeType === mimeType && part.body?.data) {
+    return Buffer.from(part.body.data, 'base64url').toString('utf8');
+  }
+  for (const child of part.parts ?? []) {
+    const found = bodyOf(child, mimeType);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/** The read-only Gmail API, in production only (decision D3, ADR 0025). */
+export function gmailReader(env: Environment, fetchImpl: Fetch = fetch): GmailReader {
+  onlyInProduction(env);
+  const get = async <T>(accessToken: string, url: string, schema: z.ZodType<T>): Promise<T> => {
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        headers: { authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      throw new MailError('google_unavailable');
+    }
+    if (!response.ok) {
+      throw new MailError(
+        response.status === 401
+          ? 'unauthorized'
+          : response.status === 429
+            ? 'rate_limited'
+            : 'send_failed',
+        response.status,
+      );
+    }
+    const parsed = schema.safeParse(await response.json().catch(() => ({})));
+    if (!parsed.success) throw new MailError('send_failed', response.status);
+    return parsed.data;
+  };
+  return {
+    async list(accessToken, query, max) {
+      const url = new URL(`${GMAIL_API}/messages`);
+      url.searchParams.set('q', query);
+      url.searchParams.set('maxResults', String(max));
+      const data = await get(accessToken, url.href, listSchema);
+      return (data.messages ?? []).map((message) => message.id);
+    },
+    async message(accessToken, id): Promise<ReadMessage> {
+      const data = await get(
+        accessToken,
+        `${GMAIL_API}/messages/${encodeURIComponent(id)}?format=full`,
+        messageSchema,
+      );
+      return {
+        id: data.id,
+        from: header(data.payload, 'From'),
+        to: [
+          header(data.payload, 'To'),
+          header(data.payload, 'Delivered-To'),
+          header(data.payload, 'Cc'),
+        ]
+          .join(',')
+          .split(',')
+          .map((value) => (/<([^>]+)>/.exec(value)?.[1] ?? value).trim().toLowerCase())
+          .filter(Boolean),
+        subject: header(data.payload, 'Subject'),
+        date: new Date(Number(data.internalDate)),
+        html: bodyOf(data.payload, 'text/html'),
+        text: bodyOf(data.payload, 'text/plain'),
+      };
+    },
+    async thread(accessToken, id) {
+      const url = new URL(`${GMAIL_API}/threads/${encodeURIComponent(id)}`);
+      url.searchParams.set('format', 'metadata');
+      url.searchParams.append('metadataHeaders', 'From');
+      const data = await get(accessToken, url.href, threadSchema);
+      return (data.messages ?? []).map((message) => ({
+        from: header(message.payload, 'From'),
+        date: new Date(Number(message.internalDate)),
+      }));
     },
   };
 }

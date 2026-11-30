@@ -17,6 +17,7 @@ import { useWithReauth } from '../../components/ReauthProvider';
 import { SettingsTabs } from './SettingsTabs';
 
 const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const EMAIL_SCOPES = new Set(['openid', 'email', 'https://www.googleapis.com/auth/userinfo.email']);
 
 /**
@@ -38,11 +39,13 @@ export function MailPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: mailStatusQuery.queryKey });
 
-  const link = async () => {
+  const link = async (readAlerts = false) => {
     setBusy('link');
     setError(null);
     try {
-      const { url } = await withReauth(() => api.post<MailLinkStart>('/api/mail-account/link', {}));
+      const { url } = await withReauth(() =>
+        api.post<MailLinkStart>('/api/mail-account/link', { readAlerts }),
+      );
       // Google's consent page, then back to this page with the outcome.
       window.location.assign(url);
     } catch (caught) {
@@ -87,9 +90,11 @@ export function MailPage() {
       granted.map((scope) =>
         scope === SEND_SCOPE
           ? t('mailbox.scopes.send')
-          : EMAIL_SCOPES.has(scope)
-            ? t('mailbox.scopes.email')
-            : scope,
+          : scope === READ_SCOPE
+            ? t('mailbox.scopes.read')
+            : EMAIL_SCOPES.has(scope)
+              ? t('mailbox.scopes.email')
+              : scope,
       ),
     ),
   ];
@@ -190,6 +195,42 @@ export function MailPage() {
               )}
             </div>
           </Card>
+
+          {data.account && data.account.valid ? (
+            <Card aria-labelledby="mailbox-alerts-title">
+              <div className="flex flex-col gap-3">
+                <h2 id="mailbox-alerts-title" className="text-lg font-semibold">
+                  {t('mailbox.alertsTitle')}
+                </h2>
+                <p className="text-sm">{t('mailbox.alertsIntro')}</p>
+                {data.alerts.granted && data.alerts.alias ? (
+                  <p className="text-sm font-medium break-all">
+                    {t('mailbox.alertsGranted', { alias: data.alerts.alias })}
+                  </p>
+                ) : data.linking === 'web' ? (
+                  <>
+                    <p className="text-sm text-muted">{t('mailbox.alertsAsk')}</p>
+                    <Button
+                      className="self-start"
+                      variant="secondary"
+                      loading={busy === 'link'}
+                      disabled={busy !== null}
+                      onClick={() => void link(true)}
+                    >
+                      {t('mailbox.alertsGrant')}
+                    </Button>
+                  </>
+                ) : data.linking === 'command' ? (
+                  <>
+                    <p className="text-sm">{t('mailbox.alertsCommand')}</p>
+                    <code className="self-start rounded-md bg-surface-muted px-3 py-2 text-sm break-all">
+                      {t('mailbox.alertsCommandLine')}
+                    </code>
+                  </>
+                ) : null}
+              </div>
+            </Card>
+          ) : null}
 
           <Card aria-labelledby="mailbox-test-title">
             <div className="flex flex-col gap-3">

@@ -7,6 +7,11 @@ import { MailError } from './errors';
 
 /** Sending mail as Mehdi, nothing else on the mailbox. */
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+/**
+ * Reading, never changing (decision D3, ADR 0025): the alerts of the alias and the answers in the
+ * thread of an application. Asked for apart, never a scope that modifies.
+ */
+export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 /** The linked mailbox's address: `gmail.send` alone cannot read it (non-sensitive scopes). */
 export const IDENTITY_SCOPES = ['openid', 'email'] as const;
 export const LINK_SCOPES: readonly string[] = [...IDENTITY_SCOPES, GMAIL_SEND_SCOPE];
@@ -146,4 +151,43 @@ export const unavailableGoogle: GoogleOAuth = {
   exchangeCode: () => Promise.reject(new MailError('google_unavailable')),
   refresh: () => Promise.reject(new MailError('google_unavailable')),
   revoke: () => Promise.resolve(false),
+};
+
+/** « mehdi+offres@gmail.com » from the linked address and the alias's suffix (ADR 0025). */
+export function aliasOf(address: string, suffix: string): string {
+  const [local, domain] = address.split('@');
+  return `${(local ?? '').split('+')[0]}${suffix}@${domain ?? ''}`.toLowerCase();
+}
+
+/**
+ * The Gmail search of the alerts: the alias only, the known senders only, the last days only;
+ * the chats and the spam out. Every reading of the mailbox goes through it (threat 7).
+ */
+export function alertQuery(alias: string, senders: readonly string[], days: number): string {
+  return `to:${alias} from:(${senders.join(' OR ')}) newer_than:${days}d -in:chats -in:spam`;
+}
+
+/** A mail as read, held in memory for the reading only: never stored. */
+export interface ReadMessage {
+  id: string;
+  from: string;
+  to: string[];
+  subject: string;
+  date: Date;
+  html: string | null;
+  text: string | null;
+}
+
+/** Read-only access to the mailbox (decision D3): the search, a message, a thread's senders. */
+export interface GmailReader {
+  list(accessToken: string, query: string, max: number): Promise<string[]>;
+  message(accessToken: string, id: string): Promise<ReadMessage>;
+  thread(accessToken: string, id: string): Promise<{ from: string; date: Date }[]>;
+}
+
+/** Outside production, the mailbox is never read: every method refuses. */
+export const unavailableReader: GmailReader = {
+  list: () => Promise.reject(new MailError('google_unavailable')),
+  message: () => Promise.reject(new MailError('google_unavailable')),
+  thread: () => Promise.reject(new MailError('google_unavailable')),
 };

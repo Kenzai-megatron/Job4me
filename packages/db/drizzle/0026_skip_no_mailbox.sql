@@ -1,0 +1,2 @@
+ALTER TABLE "source_run" DROP CONSTRAINT "source_run_skip_reason_check";--> statement-breakpoint
+ALTER TABLE "source_run" ADD CONSTRAINT "source_run_skip_reason_check" CHECK ("source_run"."skip_reason" is null or "source_run"."skip_reason" in ('disabled', 'commercial_mode', 'cooldown', 'missing_key', 'no_keywords', 'quota', 'pass_budget', 'no_mailbox'));

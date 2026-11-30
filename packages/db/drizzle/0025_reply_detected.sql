@@ -1,0 +1,1 @@
+ALTER TABLE "application" ADD COLUMN "reply_detected_at" timestamp with time zone;

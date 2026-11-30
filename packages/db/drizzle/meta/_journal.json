@@ -176,6 +176,20 @@
       "when": 1796022870231,
       "tag": "0024_follow_up",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796024280969,
+      "tag": "0025_reply_detected",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796024918605,
+      "tag": "0026_skip_no_mailbox",
+      "breakpoints": true
     }
   ]
 }

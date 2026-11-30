@@ -57,6 +57,8 @@ export const applications = pgTable(
     followUpSendingAt: at('follow_up_sending_at'),
     followUpTo: text('follow_up_to'),
     followUpMessageId: text('follow_up_message_id'),
+    /** When an answer showed in the thread (read-only scope): « réponse reçue » is proposed. */
+    replyDetectedAt: at('reply_detected_at'),
   },
   (t) => [
     uniqueIndex('application_dossier_idx').on(t.dossierId),

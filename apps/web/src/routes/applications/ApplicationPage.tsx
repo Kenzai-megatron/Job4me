@@ -137,6 +137,14 @@ function SendingSection({
         {application.status === 'to_verify' ? (
           <Alert tone="error">{t('sending.application.toVerify')}</Alert>
         ) : null}
+        {application.replyDetectedAt &&
+        (application.status === 'sent' || application.status === 'followed_up') ? (
+          <Alert tone="info">
+            {t('sending.application.replyDetected', {
+              date: formatDateTime(application.replyDetectedAt),
+            })}
+          </Alert>
+        ) : null}
         {waiting && application.heldAt && application.heldReasons.length > 0 ? (
           <Alert tone="info">
             <p>{t('sending.application.held', { date: formatDateTime(application.heldAt) })}</p>

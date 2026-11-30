@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { MailLinkOutcome } from '@job4me/contracts';
 import { and, eq, isNull, recordAudit, schema } from '@job4me/db';
-import { authorizationUrl, pkcePair } from '@job4me/mail';
+import { authorizationUrl, GMAIL_READ_SCOPE, LINK_SCOPES, pkcePair } from '@job4me/mail';
 import { aadFor, decrypt, encrypt, randomToken, sha256 } from '@job4me/security';
 import type { AppDeps } from '../../context';
 import { addMs } from '../auth/clock';
@@ -15,7 +15,12 @@ const PURPOSE = 'mail_link';
 const verifierAad = (tokenId: string) => aadFor('one_time_token', 'secret_ciphertext', tokenId);
 
 /** A new link: an earlier one stops working. Returns Google's consent page. */
-export async function startLink(deps: AppDeps, userId: string, now: Date): Promise<string> {
+export async function startLink(
+  deps: AppDeps,
+  userId: string,
+  now: Date,
+  options: { readAlerts: boolean } = { readAlerts: false },
+): Promise<string> {
   const client = webClient(mailOf(deps));
   if (!client) throw new Error('no web client');
   const state = randomToken(32);
@@ -46,6 +51,8 @@ export async function startLink(deps: AppDeps, userId: string, now: Date): Promi
     redirectUri: redirectUri(deps.config),
     state,
     codeChallenge: challenge,
+    // The reading of the alerts is asked for apart (decision D3), never a scope that modifies.
+    scopes: options.readAlerts ? [...LINK_SCOPES, GMAIL_READ_SCOPE] : LINK_SCOPES,
   });
 }
 

@@ -152,6 +152,18 @@ export const settingsSchema = z
       smtpHost: z.string().min(1),
       smtpPort: port,
       from: z.string().min(3).max(320),
+      /** The alerts of Mehdi's alias, read with the read-only scope (decision D3, ADR 0025). */
+      alerts: z.object({
+        aliasSuffix: z.string().regex(/^\+[a-z0-9._-]{1,30}$/),
+        /** The senders' domains: no other mail of the alias is ever read. */
+        senders: z
+          .array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/))
+          .min(1)
+          .max(30),
+        /** The mails of the last days, read each day. */
+        days: z.number().int().min(1).max(30),
+        maxMessages: z.number().int().min(1).max(200),
+      }),
       /** The link with Google and the test sends (ADR 0023). */
       gmail: z.object({
         /** How long a link's single-use state stays valid. */
@@ -197,6 +209,10 @@ export const settingsSchema = z
       followUpAfterWorkingDays: z.number().int().min(1).max(60),
       /** When the numbers of the week that ended reach the phone (cron, Brussels time). */
       weeklySummaryCron: z.string().min(9),
+      /** How often the threads of the applications are read for an answer (read-only scope). */
+      repliesCron: z.string().min(9),
+      /** Applications sent longer ago than this are no longer watched for an answer. */
+      repliesWithinDays: z.number().int().min(1).max(365),
     }),
     push: z.object({
       vapidSubject: z

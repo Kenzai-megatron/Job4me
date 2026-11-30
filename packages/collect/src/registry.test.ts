@@ -19,6 +19,8 @@ describe('connectors', () => {
       'jobijoba',
       'jobrapido',
       'talent',
+      // Mehdi's own alerts, last: read only once he grants the read-only scope (ADR 0025).
+      'email_alerts',
     ]);
     // Development and tests: the demo source replaces the real ones, no real site is called.
     config.collect.demoSource = true;

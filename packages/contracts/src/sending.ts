@@ -105,6 +105,8 @@ export const weeklySummarySchema = z.object({
     readyBySite: z.number(),
     toVerify: z.number(),
     followUps: z.number(),
+    /** Answers seen in a thread, to confirm (read-only scope). */
+    replies: z.number(),
   }),
   scheduled: z.array(
     z.object({

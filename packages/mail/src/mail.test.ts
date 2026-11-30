@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import {
+  alertQuery,
+  aliasOf,
   authorizationUrl,
   buildMessage,
   GMAIL_SEND_SCOPE,
+  gmailReader,
   gmailTransport,
   googleFor,
   googleOAuth,
@@ -274,5 +277,79 @@ describe('Google, with a fake network', () => {
     await expect(expired.send(mail, { accessToken: 'old' })).rejects.toMatchObject({
       code: 'unauthorized',
     });
+  });
+});
+
+describe('the read-only reading (decision D3)', () => {
+  it('searches the alias and the known senders only', () => {
+    expect(aliasOf('Mehdi.Exemple+autre@example.org', '+offres')).toBe(
+      'mehdi.exemple+offres@example.org',
+    );
+    expect(alertQuery('mehdi+offres@example.org', ['linkedin.com', 'indeed.com'], 3)).toBe(
+      'to:mehdi+offres@example.org from:(linkedin.com OR indeed.com) newer_than:3d -in:chats -in:spam',
+    );
+    expect(() => gmailReader('test')).toThrow('google_unavailable');
+  });
+
+  it('reads a message and a thread, with a fake network', async () => {
+    const urls: string[] = [];
+    const encode = (value: string) => Buffer.from(value).toString('base64url');
+    const fake = (url: string | URL | Request) => {
+      const address = urlOf(url);
+      urls.push(address);
+      if (address.includes('/messages?')) {
+        return Promise.resolve(Response.json({ messages: [{ id: 'm1' }, { id: 'm2' }] }));
+      }
+      if (address.includes('/threads/')) {
+        return Promise.resolve(
+          Response.json({
+            messages: [
+              {
+                internalDate: '1764493200000',
+                payload: { headers: [{ name: 'From', value: 'Alex <mehdi@example.org>' }] },
+              },
+              {
+                internalDate: '1764579600000',
+                payload: { headers: [{ name: 'From', value: 'RH <rh@exemple-retail.be>' }] },
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(
+        Response.json({
+          id: 'm1',
+          internalDate: '1764493200000',
+          payload: {
+            mimeType: 'multipart/alternative',
+            headers: [
+              { name: 'From', value: 'LinkedIn <jobalerts-noreply@linkedin.com>' },
+              { name: 'To', value: 'Alex <mehdi+offres@example.org>' },
+              { name: 'Subject', value: 'Nouvelles offres' },
+            ],
+            parts: [
+              { mimeType: 'text/plain', body: { data: encode('Comptable') } },
+              { mimeType: 'text/html', body: { data: encode('<a href="x">Comptable</a>') } },
+            ],
+          },
+        }),
+      );
+    };
+    const reader = gmailReader('production', fake);
+    expect(await reader.list('access-1', 'to:mehdi+offres@example.org', 20)).toEqual(['m1', 'm2']);
+    expect(urls[0]).toContain('maxResults=20');
+    const message = await reader.message('access-1', 'm1');
+    expect(message).toMatchObject({
+      from: 'LinkedIn <jobalerts-noreply@linkedin.com>',
+      to: ['mehdi+offres@example.org'],
+      html: '<a href="x">Comptable</a>',
+      text: 'Comptable',
+    });
+    const thread = await reader.thread('access-1', 't1');
+    expect(thread.map((item) => item.from)).toEqual([
+      'Alex <mehdi@example.org>',
+      'RH <rh@exemple-retail.be>',
+    ]);
+    expect(urls.at(-1)).toContain('format=metadata');
   });
 });

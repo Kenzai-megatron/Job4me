@@ -85,7 +85,9 @@
       "toVerify_one": "{{count}} envoi à vérifier",
       "toVerify_other": "{{count}} envois à vérifier",
       "followUps_one": "{{count}} relance proposée",
-      "followUps_other": "{{count}} relances proposées"
+      "followUps_other": "{{count}} relances proposées",
+      "replies_one": "{{count}} réponse à confirmer",
+      "replies_other": "{{count}} réponses à confirmer"
     },
     "scheduledTitle": "Envois programmés",
     "noScheduled": "Aucun envoi programmé.",
@@ -245,6 +247,7 @@
       "application.followed_up": "Relance envoyée",
       "application.follow_up_held": "Relance remise à votre décision",
       "application.follow_up_to_verify": "Relance à vérifier",
+      "application.reply_detected": "Réponse repérée dans le fil",
       "application.approved": "Envoi approuvé",
       "application.cancelled": "Envoi annulé",
       "application.scheduled": "Envoi programmé par les règles",
@@ -288,6 +291,8 @@
     "followUpSentTitle": "Relance envoyée",
     "followUpSentBody": "{{title}} : la relance est partie, dans le même fil.",
     "weeklyTitle": "Votre semaine",
+    "replyTitle": "Réponse reçue ?",
+    "replyBody": "{{title}} : un message est arrivé dans le fil de la candidature. Confirmez-le dans Job4me.",
     "weeklyToDo_one": "{{count}} action vous attend.",
     "weeklyToDo_other": "{{count}} actions vous attendent."
   },
@@ -765,6 +770,7 @@
       "jobrapido": "Jobrapido",
       "talent": "Talent.com",
       "linkedin": "LinkedIn « invité »",
+      "email_alerts": "Alertes e-mail",
       "manual": "Ajout manuel"
     },
     "accesses": {
@@ -772,7 +778,8 @@
       "api": "API",
       "public_page": "page publique",
       "linkedin_guest": "page publique de LinkedIn",
-      "demo": "démonstration, sans requête"
+      "demo": "démonstration, sans requête",
+      "email_alert": "vos alertes e-mail, en lecture seule"
     },
     "statuses": {
       "running": "En cours",
@@ -788,7 +795,8 @@
       "missing_key": "clé absente",
       "no_keywords": "aucun mot-clé validé",
       "quota": "quota épuisé",
-      "pass_budget": "temps du passage épuisé"
+      "pass_budget": "temps du passage épuisé",
+      "no_mailbox": "lecture des alertes non autorisée (Paramètres > Boîte mail)"
     },
     "errorCodes": {
       "blocked": "refusée par le site",
@@ -1262,7 +1270,8 @@
     },
     "scopes": {
       "send": "Envoyer des e-mails en votre nom",
-      "email": "Connaître l’adresse de la boîte"
+      "email": "Connaître l’adresse de la boîte",
+      "read": "Lire les alertes de votre alias et les réponses à vos candidatures, sans rien modifier"
     },
     "linkedAt": "Liée le {{date}}",
     "lastUsedAt": "dernier envoi le {{date}}",
@@ -1275,6 +1284,13 @@
     "cancel": "Annuler",
     "unlinked": "Boîte déconnectée : le jeton est révoqué chez Google et effacé.",
     "unlinkedNotRevoked": "Boîte déconnectée ici, mais Google n’a pas pu être joint : retirez aussi l’accès de Job4me depuis votre compte Google (Sécurité, applications tierces).",
+    "alertsTitle": "Alertes e-mail",
+    "alertsIntro": "Abonnez-vous aux alertes de LinkedIn, Indeed, Jobat, StepStone, Glassdoor ou Monster avec votre alias : Job4me en tire les offres, sans rien marquer lu ni déplacer, et repère les réponses dans le fil de vos candidatures.",
+    "alertsGranted": "Lecture autorisée. Alias à utiliser pour vos alertes : {{alias}}",
+    "alertsAsk": "La lecture n’est pas encore autorisée. Google demandera l’accès en lecture seule à la boîte : Job4me ne lira que les mails de votre alias venant de ces sites, et les fils de vos candidatures.",
+    "alertsGrant": "Autoriser la lecture des alertes",
+    "alertsCommand": "Sur ce serveur, autorisez la lecture par la commande, sur la machine de la maison :",
+    "alertsCommandLine": "pnpm stack:cli mail:connect --email <adresse de votre compte> --alerts",
     "testTitle": "Mail de test",
     "testHint": "Envoie un mail de test à {{address}}, votre propre adresse. Aucune candidature ne part.",
     "testUnavailable": "Liez d’abord une boîte valide pour envoyer un test.",
@@ -1371,6 +1387,7 @@
       "held": "Remise à votre approbation le {{date}} :",
       "bySite": "Postuler par le site plutôt",
       "byMail": "Postuler par mail",
+      "replyDetected": "Un message est arrivé dans le fil de cette candidature le {{date}}. Si c’est une réponse, marquez-la « réponse reçue » ci-dessous : Job4me ne classe rien seul.",
       "mailPossible": "L’annonce donne une adresse : {{address}}."
     }
   },

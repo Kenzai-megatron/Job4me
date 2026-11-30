@@ -13,7 +13,11 @@ const count = sql<number>`count(*)::int`;
 /** What waits for Mehdi now, whatever the week. */
 async function toDoOf(tx: Transaction, userId: string) {
   const rows = await tx
-    .select({ status: schema.applications.status, followUp: schema.applications.followUpStatus })
+    .select({
+      status: schema.applications.status,
+      followUp: schema.applications.followUpStatus,
+      reply: schema.applications.replyDetectedAt,
+    })
     .from(schema.applications)
     .where(eq(schema.applications.userId, userId));
   const of = (status: string) => rows.filter((row) => row.status === status).length;
@@ -23,6 +27,9 @@ async function toDoOf(tx: Transaction, userId: string) {
     readyBySite: of('ready'),
     toVerify: of('to_verify') + rows.filter((row) => row.followUp === 'to_verify').length,
     followUps: rows.filter((row) => row.followUp === 'proposed').length,
+    replies: rows.filter(
+      (row) => row.reply !== null && (row.status === 'sent' || row.status === 'followed_up'),
+    ).length,
   };
 }
 

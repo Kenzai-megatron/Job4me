@@ -60,7 +60,27 @@ pnpm stack:cli mail:connect --email <adresse de ton compte>
 3. Ouvre l'adresse affichée dans un navigateur, autorise Job4me comme à la section 3. Google renvoie ensuite vers `http://127.0.0.1:8765/…`, où rien n'écoute : le navigateur affiche une erreur de connexion, c'est normal. **Copie l'adresse complète de la barre d'adresse** et colle-la dans le terminal. Tu as 10 minutes.
 4. La commande affiche « Boîte liée ». Envoie un test depuis **Paramètres > Boîte mail**.
 
-## 5. Déconnecter
+## 5. Lire les alertes e-mail (facultatif)
+
+Les sites fermés aux robots (LinkedIn, Indeed, Jobat, StepStone, Glassdoor, Monster) envoient des alertes par mail. Job4me peut en tirer les offres, et repérer une réponse dans le fil d'une candidature. Il lui faut alors la lecture seule de la boîte (décision D3) : il ne lit que les mails envoyés à ton alias par ces sites, sans rien marquer lu ni déplacer, et n'en garde que les liens des offres.
+
+1. Dans **Google Auth Platform > Accès aux données**, ajoute le scope `.../auth/gmail.readonly`. Google le classe « restreint » : l'avertissement de l'application non vérifiée reste le même.
+2. Dans Job4me : **Paramètres > Boîte mail > Autoriser la lecture des alertes**. Google demande l'accès en lecture seule ; accepte. Avec la commande de secours, ajoute `--alerts` :
+
+```bash
+pnpm stack:cli mail:connect --email <adresse de ton compte> --alerts
+```
+
+3. Abonne-toi aux alertes de chaque site avec l'alias affiché, ton adresse suivie de `+offres` (par exemple `prenom.nom+offres@gmail.com`) : Gmail les dépose dans ta boîte comme les autres mails.
+4. Au premier mail reçu de chaque site, vérifie ce que Job4me en lit, sans rien garder :
+
+```bash
+pnpm stack:cli alerts:probe --email <adresse de ton compte>
+```
+
+La commande affiche, par expéditeur, le nombre de mails et de liens d'offre trouvés, avec quelques intitulés. Un site à « 0 lien » est à signaler : sa lecture sera affinée sur ce premier exemplaire. Les offres des alertes arrivent ensuite à chaque passage, sous la source **Alertes e-mail** de l'écran Sources, avec son interrupteur.
+
+## 6. Déconnecter
 
 **Paramètres > Boîte mail > Déconnecter** révoque le jeton chez Google, puis l'efface. Si Google ne répond pas, Job4me l'efface quand même et te le dit : retire alors l'accès de Job4me sur la page [Applications tierces](https://myaccount.google.com/connections) de ton compte Google.
 

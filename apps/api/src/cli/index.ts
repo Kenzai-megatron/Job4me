@@ -3,13 +3,14 @@ import { parseArgs } from 'node:util';
 import { type Config, loadConfig, loadSecrets } from '@job4me/config';
 import { connect, queueOptions } from '@job4me/db';
 import { PgBoss } from 'pg-boss';
-import { googleFor, parseGoogleClient } from '@job4me/mail';
+import { googleFor, parseGoogleClient, readerFor } from '@job4me/mail';
 import { parseMasterKey } from '@job4me/security';
 import { deriveKeys } from '../context';
 import { PasswordTooWeakError } from '../modules/auth/users';
 import { auditTail, CliError, sessionsRevokeAll, userCreate, userEnrollLink } from './commands';
 import { sendTestMail } from './mail';
 import { mailConnect } from './mail-connect';
+import { alertsProbe } from './alerts';
 import { scoringBenchmark, scoringRun } from './scoring';
 import { sourcesPass } from './sources';
 
@@ -23,8 +24,11 @@ const HELP = `Utilisation : pnpm job4me <commande> [options]
   audit:tail [--limit 20]                      derniers événements du journal d'audit
   config:check                                 vérifie la configuration et les secrets
   mail:test --to <adresse>                     envoie un mail de test (Mailpit en développement)
-  mail:connect --email <adresse>               lie la boîte Gmail par un client « application de
-                                               bureau », si Paramètres ne le peut pas
+  mail:connect --email <adresse> [--alerts]    lie la boîte Gmail par un client « application de
+                                               bureau », si Paramètres ne le peut pas (--alerts :
+                                               la lecture des alertes aussi)
+  alerts:probe --email <adresse>               lit les alertes de l'alias comme la source le fera,
+                                               sans rien garder ni marquer lu
   sources:test [--source <nom>]… [--email …]   teste les sources : un mot-clé, une page chacune
   sources:run [--source <nom>]… [--email …]    lance un passage de collecte complet
   scoring:benchmark [--claude] [--email …]     mesure les notations sur tes offres notées
@@ -110,6 +114,7 @@ async function main(): Promise<void> {
       limit: { type: 'string', default: '20' },
       source: { type: 'string', multiple: true },
       claude: { type: 'boolean', default: false },
+      alerts: { type: 'boolean', default: false },
     },
     allowPositionals: false,
   });
@@ -187,6 +192,7 @@ async function main(): Promise<void> {
             google: googleFor(config.env),
             client: parseGoogleClient(secrets.googleOAuthClient),
             email: required(values.email, 'email'),
+            readAlerts: values.alerts,
             ttlMs: config.settings.mail.gmail.linkStateTtlMs,
             ask: (question) => rl.question(question),
             print: (line) => console.log(line),
@@ -196,6 +202,19 @@ async function main(): Promise<void> {
         } finally {
           rl.close();
         }
+        break;
+      }
+      case 'alerts:probe': {
+        await alertsProbe({
+          db: database.db,
+          config,
+          keys: deriveKeys(secrets.masterKey),
+          google: googleFor(config.env),
+          client: parseGoogleClient(secrets.googleOAuthClient),
+          reader: readerFor(config.env),
+          email: required(values.email, 'email'),
+          print: (line) => console.log(line),
+        });
         break;
       }
       case 'sources:test':
