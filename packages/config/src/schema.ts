@@ -338,6 +338,16 @@ export const settingsSchema = z
       /** The Premium coach (phase 6 plan, section 7; ADR 0027): its model and its limits. */
       coach: z.object({
         chat: aiTaskSchema.extend({ fallbacks: z.boolean() }),
+        /** The interview preparation: likely questions from the offer, answers from the facts. */
+        interview: aiTaskSchema.extend({
+          fallbacks: z.boolean(),
+          /** The announcement's text sent, at most (without e-mail, phone number or link). */
+          offerChars: z.number().int().min(200).max(10_000),
+        }),
+        /** A short follow-up mail, in the application's language. */
+        followUp: aiTaskSchema.extend({ fallbacks: z.boolean() }),
+        /** The check by Claude Haiku of every line that may leave Job4me (ADR 0021). */
+        check: aiTaskSchema,
         /** Messages of Mehdi a day, from midnight in Brussels (Hypothèse). */
         messagesPerDay: z.number().int().min(1).max(500),
         messageChars: z.number().int().min(100).max(10_000),
@@ -345,6 +355,8 @@ export const settingsSchema = z
         historyMessages: z.number().int().min(0).max(100),
         /** The latest messages shown on the Coach screen. */
         shownMessages: z.number().int().min(1).max(1000),
+        /** Interview preparations and follow-up drafts asked for in an hour, per account. */
+        documentsPerHour: z.number().int().min(1).max(100),
         /** The reading file: the best offers of these weeks, the latest applications. */
         offers: z.number().int().min(0).max(100),
         offerWeeks: z.number().int().min(1).max(26),

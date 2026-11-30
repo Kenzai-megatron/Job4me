@@ -10,6 +10,7 @@ import { applicationQuery } from '../../api/applications';
 import { api, ApiError } from '../../api/client';
 import { safeLink } from '../../api/collect';
 import { errorMessage } from '../../components/errors';
+import { CoachSection } from './CoachSection';
 
 /** A rule, a gate or a reason of the queue, as one sentence. */
 function findingText(t: TFunction, finding: { name: string; detail?: string | undefined }): string {
@@ -441,6 +442,8 @@ export function ApplicationPage() {
               void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
             }}
           />
+
+          <CoachSection application={application} />
 
           <Card aria-labelledby="application-actions-title">
             <div className="flex flex-col gap-3">

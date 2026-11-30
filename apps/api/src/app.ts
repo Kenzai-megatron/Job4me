@@ -31,6 +31,7 @@ import { offerRoutes } from './modules/collect/offers';
 import { documentRoutes } from './modules/documents/routes';
 import { applicationRoutes } from './modules/applications/routes';
 import { mailRoutes } from './modules/mail/routes';
+import { coachDocumentRoutes } from './modules/coach/documents';
 import { coachRoutes } from './modules/coach/routes';
 import { planRoutes } from './modules/plans/routes';
 import { sendingRoutes } from './modules/sending/routes';
@@ -100,6 +101,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}) {
   await app.register(sendingRoutes(deps));
   await app.register(planRoutes(deps));
   await app.register(coachRoutes(deps));
+  await app.register(coachDocumentRoutes(deps));
   if (!production) {
     app.get('/api/openapi.json', { schema: { hide: true } }, () => app.swagger());
   }

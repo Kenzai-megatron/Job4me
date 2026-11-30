@@ -1,4 +1,4 @@
-import type { CoachView } from '@job4me/contracts';
+import type { Application, ApplicationCoach, CoachView } from '@job4me/contracts';
 import { and, eq, schema, withUser } from '@job4me/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from './testing/app';
@@ -133,5 +133,140 @@ describe('the coach', () => {
     ).toBe(true);
     // The content of the conversation never reaches the audit log.
     expect(JSON.stringify(audit)).not.toContain('Bonjour !');
+  });
+});
+
+/** An application, sent by mail or not yet. */
+async function application(userId: string, sent: boolean) {
+  const [row] = await withUser(ctx.deps.db, userId, (tx) =>
+    tx
+      .insert(schema.applications)
+      .values({
+        userId,
+        offerTitle: 'Comptable (H/F/X)',
+        offerCompany: 'Exemple Retail',
+        channel: 'mail',
+        status: sent ? 'sent' : 'ready',
+        ...(sent ? { sentAt: new Date(Date.now() - 10 * 86_400_000) } : {}),
+      })
+      .returning(),
+  );
+  return row!.id;
+}
+
+/** The worker's part: a follow-up draft written and checked. */
+async function drafted(userId: string, documentId: string, blocked: boolean) {
+  const ok = { status: 'ok', reason: null, detail: null };
+  await withUser(ctx.deps.db, userId, (tx) =>
+    tx
+      .update(schema.coachDocuments)
+      .set({
+        status: 'done',
+        content: {
+          type: 'follow_up_draft',
+          lines: [
+            { text: 'Je reviens vers vous au sujet de ma candidature.', facts: ['a1'], check: ok },
+            {
+              text: "J'encode les factures sous Winbooks.",
+              facts: ['f1'],
+              check: blocked ? { status: 'blocked', reason: 'review', detail: null } : ok,
+            },
+          ],
+        },
+      })
+      .where(eq(schema.coachDocuments.id, documentId)),
+  );
+}
+
+describe('the documents of the coach', () => {
+  it('queue an interview preparation once at a time', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'coach-interview');
+    const id = await application(userId, false);
+    const first = await browser.post(`/api/applications/${id}/interview-prep`, {});
+    expect(first.statusCode).toBe(200);
+    const view = first.json<ApplicationCoach>();
+    expect(view).toMatchObject({ allowed: true, followUp: null, followUpBody: null });
+    expect(view.interview).toMatchObject({
+      kind: 'interview_prep',
+      status: 'queued',
+      content: null,
+    });
+    expect(queued.at(-1)).toEqual({
+      name: 'coach_document',
+      data: { userId, documentId: view.interview!.id },
+    });
+    const count = queued.length;
+    const again = (
+      await browser.post(`/api/applications/${id}/interview-prep`, {})
+    ).json<ApplicationCoach>();
+    expect(again.interview!.id).toBe(view.interview!.id);
+    expect(queued).toHaveLength(count);
+    // A follow-up answers a mail that left.
+    const early = await browser.post(`/api/applications/${id}/follow-up-draft`, {});
+    expect(early.statusCode).toBe(409);
+    expect(early.json()).toMatchObject({ error: 'status_not_allowed' });
+    // Another account cannot reach it.
+    const other = await signedInBrowser(ctx, 'coach-interview-other');
+    expect((await other.browser.get(`/api/applications/${id}/coach`)).statusCode).toBe(404);
+  });
+
+  it('adopt a draft whose every line passed, then go back to the template', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'coach-draft');
+    const id = await application(userId, true);
+    const asked = (
+      await browser.post(`/api/applications/${id}/follow-up-draft`, {})
+    ).json<ApplicationCoach>();
+    const documentId = asked.followUp!.id;
+
+    // A blocked line: the draft cannot be adopted.
+    await drafted(userId, documentId, true);
+    const refused = await browser.post(`/api/applications/${id}/follow-up-draft/use`, {
+      documentId,
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: 'document_blocked' });
+
+    await drafted(userId, documentId, false);
+    const used = await browser.post(`/api/applications/${id}/follow-up-draft/use`, { documentId });
+    expect(used.statusCode).toBe(200);
+    expect(used.json<ApplicationCoach>().followUpBody).toBe(
+      "Je reviens vers vous au sujet de ma candidature. J'encode les factures sous Winbooks.",
+    );
+    // The follow-up proposed now says it, in place of the template's sentence.
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({ followUpStatus: 'proposed', followUpProposedAt: new Date() })
+        .where(eq(schema.applications.id, id)),
+    );
+    const shown = (await browser.get(`/api/applications/${id}`)).json<Application>();
+    expect(shown.followUp?.preview?.text).toContain("J'encode les factures sous Winbooks.");
+
+    const template = await browser.post(`/api/applications/${id}/follow-up-draft/use`, {
+      documentId: null,
+    });
+    expect(template.json<ApplicationCoach>().followUpBody).toBeNull();
+
+    // Once the follow-up is on its way, its text stays.
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({ followUpStatus: 'scheduled' })
+        .where(eq(schema.applications.id, id)),
+    );
+    const late = await browser.post(`/api/applications/${id}/follow-up-draft/use`, { documentId });
+    expect(late.statusCode).toBe(409);
+  });
+
+  it('are for Premium', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'coach-documents-plan');
+    const id = await application(userId, true);
+    await browser.send('PUT', '/api/subscription', { plan: 'basic' });
+    expect(
+      (await browser.get(`/api/applications/${id}/coach`)).json<ApplicationCoach>().allowed,
+    ).toBe(false);
+    const refused = await browser.post(`/api/applications/${id}/interview-prep`, {});
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ error: 'plan_required' });
   });
 });

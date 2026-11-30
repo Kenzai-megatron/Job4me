@@ -288,6 +288,7 @@ export async function sendFollowUp(
       subject,
       sentAt: row.sentAt!,
       name,
+      body: row.followUpBody,
     });
     const sent = await deps.mail.transport.send(
       {
