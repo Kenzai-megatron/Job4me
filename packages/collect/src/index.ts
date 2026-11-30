@@ -38,7 +38,7 @@ export {
   type RequestOptions,
   type Sleep,
 } from './http';
-export { absoluteLink, htmlText, oneHalf, parsePage, textOf } from './html';
+export { absoluteLink, htmlText, jsStringAt, oneHalf, parsePage, scriptData, textOf } from './html';
 export { type CollectedOffer, cleanOffer, collectedOfferSchema, type RawOffer } from './offer';
 export {
   Gazetteer,

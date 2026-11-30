@@ -85,7 +85,7 @@ function relative(amount: string, unit: string, today: string): string | null {
 
 /** Words of a source before or around the date itself. */
 const PREFIX =
-  /^(?:offre publiee|posted|published|publiee?|publie le|publiee le|mise? en ligne(?: le)?|geplaatst(?: op)?|gepubliceerd(?: op)?|date de publication|publication|depuis|active|actif|on|le|op)\s*:?\s*/;
+  /^(?:offre publiee|posted|published|publiee? le|publiee?|mise? en ligne(?: le)?|geplaatst(?: op)?|gepubliceerd(?: op)?|date de publication|publication|depuis|active|actif|on|le|op)\s*:?\s*/;
 
 /** A posting date as YYYY-MM-DD, or null when the text holds none that can be trusted. */
 export function normalizeDate(raw: unknown, context: DateContext): string | null {

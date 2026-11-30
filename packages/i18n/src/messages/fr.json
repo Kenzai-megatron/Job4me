@@ -815,7 +815,11 @@
       "manual": "Ajout manuel",
       "workday": "Pages carrière Workday",
       "greenhouse": "Pages carrière Greenhouse",
-      "lever": "Pages carrière Lever"
+      "lever": "Pages carrière Lever",
+      "robert_half": "Robert Half",
+      "michael_page": "Michael Page",
+      "morgan_philips": "Morgan Philips",
+      "profile_group": "Profile Group"
     },
     "accesses": {
       "open_data": "open data",
