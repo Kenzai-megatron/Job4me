@@ -2,6 +2,7 @@ import { letterContentSchema, mailContentSchema } from '@job4me/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildLetter, buildMail, type DossierInput } from './letter';
 import { buildMasterCv, type CvProfile, EMPTY_LAYOUT } from './master-cv';
+import { buildFollowUp } from './follow-up';
 import { adaptLayout } from './relevance';
 
 // The dossier of an offer without AI (phase 4 plan, section 5), on a fictitious profile: the CV
@@ -201,5 +202,40 @@ describe('the mail from the template', () => {
     ]);
     const without = buildMail(input({ offer: { title: 'Comptable', company: null } }));
     expect(without.lines[1]?.text).toBe('Je vous adresse ma candidature au poste « Comptable ».');
+  });
+});
+
+describe('the follow-up', () => {
+  it('writes a short mail in the language of the application, from facts only', () => {
+    const sentAt = new Date('2026-11-30T09:00:00Z');
+    const fr = buildFollowUp({
+      language: 'fr',
+      title: 'Comptable (H/F/X)',
+      subject: 'Candidature : Comptable (H/F/X)',
+      sentAt,
+      name: 'Alex Exemple',
+    });
+    expect(fr.subject).toBe('Re: Candidature : Comptable (H/F/X)');
+    expect(fr.text).toBe(
+      [
+        'Madame, Monsieur,',
+        '',
+        'Je me permets de revenir vers vous au sujet de ma candidature au poste « Comptable (H/F/X) », envoyée le 30 novembre 2026. Elle reste d’actualité.',
+        'Je reste à votre disposition pour un entretien.',
+        '',
+        'Bien cordialement,',
+        'Alex Exemple',
+      ].join('\n'),
+    );
+    const nl = buildFollowUp({
+      language: 'nl',
+      title: 'Boekhouder',
+      subject: 'Re: Sollicitatie: Boekhouder',
+      sentAt,
+      name: null,
+    });
+    expect(nl.subject).toBe('Re: Sollicitatie: Boekhouder');
+    expect(nl.text).toContain('verstuurd op 30 november 2026');
+    expect(nl.text.endsWith('Met vriendelijke groeten,')).toBe(true);
   });
 });

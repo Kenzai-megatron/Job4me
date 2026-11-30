@@ -70,9 +70,44 @@
     "linkInvalid": "Demandez un nouveau lien sur la machine de Job4me avec la commande pnpm job4me user:enroll-link.",
     "noToken": "Ce lien est incomplet. Ouvrez le lien d'enrôlement tel qu'il a été affiché."
   },
-  "placeholder": {
-    "comingInPhase": "Arrive en phase {{phase}}",
-    "home": "Le reste du résumé de la semaine : actions à faire, envois programmés et quotas."
+  "summary": {
+    "title": "Cette semaine",
+    "intro": "Depuis lundi : ce qui vous attend, ce qui va partir et ce que la semaine a donné.",
+    "toDoTitle": "À faire",
+    "nothingToDo": "Rien ne vous attend.",
+    "toDo": {
+      "toReview_one": "{{count}} candidature à examiner",
+      "toReview_other": "{{count}} candidatures à examiner",
+      "awaitingApproval_one": "{{count}} mail à approuver",
+      "awaitingApproval_other": "{{count}} mails à approuver",
+      "readyBySite_one": "{{count}} candidature à envoyer par son site",
+      "readyBySite_other": "{{count}} candidatures à envoyer par leur site",
+      "toVerify_one": "{{count}} envoi à vérifier",
+      "toVerify_other": "{{count}} envois à vérifier",
+      "followUps_one": "{{count}} relance proposée",
+      "followUps_other": "{{count}} relances proposées"
+    },
+    "scheduledTitle": "Envois programmés",
+    "noScheduled": "Aucun envoi programmé.",
+    "scheduledMail": "{{title}} : part le {{date}}",
+    "scheduledFollowUp": "Relance « {{title}} » : part le {{date}}",
+    "quota": "Quota : {{sent}} envois réels sur {{quota}} cette semaine.",
+    "stopped": "Les envois sont arrêtés : rien ne part.",
+    "suspended": "Les envois sont suspendus : rien ne part.",
+    "weekTitle": "La semaine",
+    "week": {
+      "topOffers_one": "{{count}} nouvelle offre à 80 ou plus",
+      "topOffers_other": "{{count}} nouvelles offres à 80 ou plus",
+      "sent_one": "{{count}} candidature envoyée",
+      "sent_other": "{{count}} candidatures envoyées",
+      "replies_one": "{{count}} réponse",
+      "replies_other": "{{count}} réponses",
+      "interviews_one": "{{count}} entretien",
+      "interviews_other": "{{count}} entretiens",
+      "offers_one": "{{count}} offre d’emploi reçue",
+      "offers_other": "{{count}} offres d’emploi reçues"
+    },
+    "toApplications": "Voir les candidatures"
   },
   "home": {
     "welcome": "Bonjour {{name}}",
@@ -202,6 +237,14 @@
       "sending.stopped": "Envois arrêtés",
       "sending.resumed": "Envois repris",
       "sending.suspended": "Envois suspendus (trop d’envois en une heure)",
+      "application.follow_up_proposed": "Relance proposée",
+      "application.follow_up_scheduled": "Relance programmée",
+      "application.follow_up_cancelled": "Relance annulée",
+      "application.follow_up_declined": "Relance écartée",
+      "application.follow_up_sending": "Relance en cours d’envoi",
+      "application.followed_up": "Relance envoyée",
+      "application.follow_up_held": "Relance remise à votre décision",
+      "application.follow_up_to_verify": "Relance à vérifier",
       "application.approved": "Envoi approuvé",
       "application.cancelled": "Envoi annulé",
       "application.scheduled": "Envoi programmé par les règles",
@@ -238,7 +281,15 @@
     "sendSuspendedTitle": "Envois suspendus",
     "sendSuspendedBody": "Plus de {{count}} envois en une heure : rien ne part plus. Reprenez depuis Paramètres > Envois.",
     "sendVerifyTitle": "Candidature à vérifier",
-    "sendVerifyBody": "{{title}} est peut-être partie : regardez vos mails envoyés, puis indiquez-le dans Job4me."
+    "sendVerifyBody": "{{title}} est peut-être partie : regardez vos mails envoyés, puis indiquez-le dans Job4me.",
+    "followUpTitle": "Relance proposée",
+    "followUpBody_one": "{{title}} : toujours sans réponse. Une relance courte est prête, à programmer ou non.",
+    "followUpBody_other": "{{count}} candidatures toujours sans réponse : leurs relances sont prêtes, à programmer ou non.",
+    "followUpSentTitle": "Relance envoyée",
+    "followUpSentBody": "{{title}} : la relance est partie, dans le même fil.",
+    "weeklyTitle": "Votre semaine",
+    "weeklyToDo_one": "{{count}} action vous attend.",
+    "weeklyToDo_other": "{{count}} actions vous attendent."
   },
   "scores": {
     "band80": "postuler aujourd'hui",
@@ -1322,5 +1373,19 @@
       "byMail": "Postuler par mail",
       "mailPossible": "L’annonce donne une adresse : {{address}}."
     }
+  },
+  "followUp": {
+    "title": "Relance",
+    "proposed": "Toujours sans réponse depuis l’envoi du {{date}} : une relance courte est prête, dans le même fil. Rien ne part sans vous.",
+    "reminder": "Toujours sans réponse depuis le {{date}} : pensez à relancer, puis marquez la candidature relancée.",
+    "held": "Relance remise à votre décision le {{date}} :",
+    "scheduled": "Relance programmée : part le {{date}}, annulable d’ici là.",
+    "sending": "Relance en cours d’envoi…",
+    "sent": "Relancée le {{date}}, vers {{to}}.",
+    "toVerify": "La relance est peut-être partie : regardez vos mails envoyés. Rien n’est renvoyé sans vous.",
+    "schedule": "Programmer la relance",
+    "cancel": "Annuler la relance",
+    "decline": "Ne pas relancer",
+    "dismiss": "Ne plus me le rappeler"
   }
 }

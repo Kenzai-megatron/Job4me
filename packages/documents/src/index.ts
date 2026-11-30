@@ -12,3 +12,4 @@ export {
 export { buildMasterCv, byRecency, cvElements, type CvProfile, EMPTY_LAYOUT } from './master-cv';
 export { adaptLayout, type AdaptedCv } from './relevance';
 export { mailText } from './mail-text';
+export { buildFollowUp, type FollowUp } from './follow-up';

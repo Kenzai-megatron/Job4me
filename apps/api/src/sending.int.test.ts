@@ -4,8 +4,9 @@ import type {
   ManualOfferResponse,
   SendRulesValues,
   SendRulesView,
+  WeeklySummary,
 } from '@job4me/contracts';
-import { schema, withUser } from '@job4me/db';
+import { eq, schema, withUser } from '@job4me/db';
 import { inWindow } from '@job4me/sending';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from './testing/app';
@@ -33,14 +34,25 @@ afterAll(async () => {
 type Browser = Awaited<ReturnType<typeof signedInBrowser>>['browser'];
 
 /** A target job, an offer added by hand with its text, its dossier ready, then its application. */
-async function applicationFor(browser: Browser, userId: string, text: string, ready = true) {
-  await withUser(ctx.deps.db, userId, (tx) =>
-    tx.insert(schema.targetJobs).values({ userId, title: 'Comptable', position: 0 }),
+async function applicationFor(
+  browser: Browser,
+  userId: string,
+  text: string,
+  ready = true,
+  title = 'Comptable (H/F/X)',
+) {
+  const jobs = await withUser(ctx.deps.db, userId, (tx) =>
+    tx.select().from(schema.targetJobs).where(eq(schema.targetJobs.userId, userId)),
   );
+  if (jobs.length === 0) {
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx.insert(schema.targetJobs).values({ userId, title: 'Comptable', position: 0 }),
+    );
+  }
   const added = await browser.post('/api/offers', {
-    title: 'Comptable (H/F/X)',
+    title,
     company: 'Exemple Retail',
-    url: 'https://example.org/offres/comptable',
+    url: `https://example.org/offres/${encodeURIComponent(title)}`,
     text,
   });
   const { offer } = added.json<ManualOfferResponse>();
@@ -285,5 +297,118 @@ describe('the approval', () => {
     expect(
       (await other.browser.post(`/api/applications/${application.id}/approve`, {})).statusCode,
     ).toBe(404);
+  });
+});
+
+describe('the follow-up', () => {
+  it('shows the text it would send; scheduled, cancelled or declined by Mehdi', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'follow-up');
+    const application = await applicationFor(
+      browser,
+      userId,
+      'Envoyez votre CV à jobs@exemple-retail.be',
+    );
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({
+          status: 'sent',
+          sentAt: new Date('2026-11-19T09:00:00Z'),
+          sentTo: 'jobs@exemple-retail.be',
+          followUpStatus: 'proposed',
+          followUpProposedAt: now,
+        })
+        .where(eq(schema.applications.id, application.id)),
+    );
+    const read = (await browser.get(`/api/applications/${application.id}`)).json<Application>();
+    expect(read.followUp).toMatchObject({ status: 'proposed', scheduledAt: null });
+    expect(read.followUp?.preview?.subject).toBe('Re: Candidature : Comptable (H/F/X)');
+    expect(read.followUp?.preview?.text).toContain('envoyée le 19 novembre 2026');
+
+    const path = `/api/applications/${application.id}/follow-up`;
+    const scheduled = (await browser.post(path, { action: 'schedule' })).json<Application>();
+    expect(scheduled.followUp?.status).toBe('scheduled');
+    expect(new Date(scheduled.followUp?.scheduledAt ?? 0).getTime()).toBeGreaterThanOrEqual(
+      now.getTime() + 30 * 60_000,
+    );
+    expect(
+      (await browser.post(path, { action: 'cancel' })).json<Application>().followUp?.status,
+    ).toBe('proposed');
+    expect(
+      (await browser.post(path, { action: 'decline' })).json<Application>().followUp?.status,
+    ).toBe('declined');
+    expect((await browser.post(path, { action: 'schedule' })).statusCode).toBe(409);
+  });
+
+  it('is dropped when Mehdi says an answer came', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'follow-up-reply');
+    const application = await applicationFor(browser, userId, 'Postulez sur notre site.');
+    await withUser(ctx.deps.db, userId, (tx) =>
+      tx
+        .update(schema.applications)
+        .set({
+          status: 'sent',
+          sentAt: new Date('2026-11-19T09:00:00Z'),
+          followUpStatus: 'proposed',
+        })
+        .where(eq(schema.applications.id, application.id)),
+    );
+    // By the site, the follow-up is a reminder: nothing to schedule.
+    expect(
+      (await browser.post(`/api/applications/${application.id}/follow-up`, { action: 'schedule' }))
+        .statusCode,
+    ).toBe(409);
+    const replied = (
+      await browser.post(`/api/applications/${application.id}/status`, { status: 'replied' })
+    ).json<Application>();
+    expect(replied).toMatchObject({ status: 'replied', followUp: { status: 'declined' } });
+  });
+});
+
+describe('the summary of the week', () => {
+  it('says what waits, what is scheduled, the quota and what the week brought', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'summary');
+    const waiting = await applicationFor(
+      browser,
+      userId,
+      'Envoyez votre CV à jobs@exemple-retail.be',
+      true,
+      'Comptable (H/F/X)',
+    );
+    const scheduled = await applicationFor(
+      browser,
+      userId,
+      'Envoyez votre CV à rh@exemple-retail.be',
+      true,
+      'Aide-comptable (H/F/X)',
+    );
+    await browser.post(`/api/applications/${scheduled.id}/approve`, {});
+    const bySite = await applicationFor(
+      browser,
+      userId,
+      'Postulez sur notre site.',
+      true,
+      'Contrôleur de gestion (H/F/X)',
+    );
+    await browser.post(`/api/applications/${bySite.id}/status`, { status: 'sent' });
+    await browser.post(`/api/applications/${bySite.id}/status`, { status: 'interview' });
+
+    const summary = (await browser.get('/api/summary')).json<WeeklySummary>();
+    expect(summary.toDo).toEqual({
+      toReview: 0,
+      awaitingApproval: 1,
+      readyBySite: 0,
+      toVerify: 0,
+      followUps: 0,
+    });
+    expect(summary.scheduled).toMatchObject([
+      { id: scheduled.id, title: 'Aide-comptable (H/F/X)', kind: 'mail' },
+    ]);
+    expect(summary.quota).toEqual({ sent: 0, quota: 10 });
+    expect(summary.week).toMatchObject({ sent: 1, replies: 0, interviews: 1 });
+    expect(waiting.id).not.toBe(scheduled.id);
+    // Another account sees none of it.
+    const other = await signedInBrowser(ctx, 'summary-other');
+    expect((await other.browser.get('/api/summary')).json<WeeklySummary>().scheduled).toEqual([]);
   });
 });

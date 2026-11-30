@@ -193,6 +193,10 @@ export const settingsSchema = z
       tickCron: z.string().min(9),
       /** A mail left « envoi en cours » longer than this may have left: Mehdi checks it. */
       staleSendingMinutes: z.number().int().min(1).max(1440),
+      /** Working days without an answer before a follow-up is proposed (Hypothèse, ADR 0025). */
+      followUpAfterWorkingDays: z.number().int().min(1).max(60),
+      /** When the numbers of the week that ended reach the phone (cron, Brussels time). */
+      weeklySummaryCron: z.string().min(9),
     }),
     push: z.object({
       vapidSubject: z

@@ -17,7 +17,7 @@ export {
   type SendContext,
   type SendRules,
 } from './rules';
-export { inWindow, nextInWindow, type SendWindow, weekStart } from './window';
+export { addWorkingDays, inWindow, nextInWindow, type SendWindow, weekStart } from './window';
 // With the database: Mehdi's rules, the pieces, the identity of the header, the mailbox, and the
 // evaluation of an application.
 export {
@@ -36,4 +36,12 @@ export {
   refreshTokenOf,
 } from './mailbox';
 export { loadPieces, type Pieces } from './pieces';
-export { defaultRules, mailsSentSince, rulesOf, type StoredRules, writeRules } from './store';
+export {
+  defaultRules,
+  mailsSentSince,
+  rulesOf,
+  sendsSince,
+  type StoredRules,
+  writeRules,
+} from './store';
+export { lastWeekNumbers, weeklySummary } from './summary';

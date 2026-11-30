@@ -211,6 +211,123 @@ function SendingSection({
 }
 
 /**
+ * The follow-up (ADR 0025): proposed once after 7 working days without an answer, the text it
+ * would send shown first; by the site, a reminder only.
+ */
+function FollowUpSection({
+  application,
+  onChange,
+}: {
+  application: Application;
+  onChange: (updated: Application) => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState<'schedule' | 'cancel' | 'decline' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const followUp = application.followUp;
+  if (!followUp || followUp.status === 'declined') return null;
+  const byMail = application.channel === 'mail';
+
+  const act = async (action: 'schedule' | 'cancel' | 'decline') => {
+    setBusy(action);
+    setError(null);
+    try {
+      onChange(
+        await api.post<Application>(`/api/applications/${application.id}/follow-up`, { action }),
+      );
+    } catch (caught) {
+      setError(errorMessage(t, caught));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const since = application.sentAt ? formatDateTime(application.sentAt) : '';
+
+  return (
+    <Card aria-labelledby="application-follow-up-title">
+      <div className="flex flex-col gap-3">
+        <h2 id="application-follow-up-title" className="text-lg font-semibold">
+          {t('followUp.title')}
+        </h2>
+        {followUp.status === 'proposed' ? (
+          <p className="text-sm">
+            {byMail
+              ? t('followUp.proposed', { date: since })
+              : t('followUp.reminder', { date: since })}
+          </p>
+        ) : null}
+        {followUp.status === 'proposed' &&
+        application.heldAt &&
+        application.heldReasons.length > 0 ? (
+          <Alert tone="info">
+            <p>{t('followUp.held', { date: formatDateTime(application.heldAt) })}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {application.heldReasons.map((reason, index) => (
+                <li key={`${reason.name}-${index}`}>{findingText(t, reason)}</li>
+              ))}
+            </ul>
+          </Alert>
+        ) : null}
+        {followUp.status === 'scheduled' && followUp.scheduledAt ? (
+          <p className="text-sm font-medium">
+            {t('followUp.scheduled', { date: formatDateTime(followUp.scheduledAt) })}
+          </p>
+        ) : null}
+        {followUp.status === 'sending' ? (
+          <p className="text-sm font-medium">{t('followUp.sending')}</p>
+        ) : null}
+        {followUp.status === 'sent' && followUp.sentAt ? (
+          <p className="text-sm font-medium">
+            {t('followUp.sent', { date: formatDateTime(followUp.sentAt), to: followUp.to ?? '' })}
+          </p>
+        ) : null}
+        {followUp.status === 'to_verify' ? (
+          <Alert tone="error">{t('followUp.toVerify')}</Alert>
+        ) : null}
+        {followUp.preview ? (
+          <div className="flex flex-col gap-1 rounded-md border border-line p-3 text-sm">
+            <p className="font-semibold">{followUp.preview.subject}</p>
+            <p className="whitespace-pre-line">{followUp.preview.text}</p>
+          </div>
+        ) : null}
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        <div className="flex flex-wrap gap-3">
+          {byMail && followUp.status === 'proposed' ? (
+            <Button
+              loading={busy === 'schedule'}
+              disabled={busy !== null}
+              onClick={() => void act('schedule')}
+            >
+              {t('followUp.schedule')}
+            </Button>
+          ) : null}
+          {followUp.status === 'scheduled' ? (
+            <Button
+              variant="danger"
+              loading={busy === 'cancel'}
+              disabled={busy !== null}
+              onClick={() => void act('cancel')}
+            >
+              {t('followUp.cancel')}
+            </Button>
+          ) : null}
+          {followUp.status === 'proposed' ? (
+            <Button
+              variant="secondary"
+              loading={busy === 'decline'}
+              disabled={busy !== null}
+              onClick={() => void act('decline')}
+            >
+              {byMail ? t('followUp.decline') : t('followUp.dismiss')}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/**
  * An application (phase 5 plan, section 6): where it stands, the link to apply by the site, the
  * changes Mehdi may make by hand, and its history. No mail leaves from here.
  */
@@ -301,6 +418,14 @@ export function ApplicationPage() {
           </div>
 
           <SendingSection
+            application={application}
+            onChange={(updated) => {
+              queryClient.setQueryData(applicationQuery(id).queryKey, updated);
+              void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
+            }}
+          />
+
+          <FollowUpSection
             application={application}
             onChange={(updated) => {
               queryClient.setQueryData(applicationQuery(id).queryKey, updated);

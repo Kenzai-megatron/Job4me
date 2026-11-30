@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Config } from '@job4me/config';
 import type { ApplicationStatus, HeldReason } from '@job4me/contracts';
 import {
@@ -6,7 +7,6 @@ import {
   type Database,
   eq,
   lt,
-  lte,
   recordAudit,
   schema,
   type Transaction,
@@ -39,11 +39,11 @@ import {
   loadIdentity,
   MailboxError,
   mailboxOf,
-  mailsSentSince,
   maySchedule,
   nextInWindow,
   type Pieces,
   rulesOf,
+  sendsSince,
   type StoredRules,
   windowRules,
   writeRules,
@@ -66,15 +66,15 @@ export interface SendDeps {
   now?: () => Date;
 }
 
-const HOUR_MS = 3_600_000;
-const texts = () => resources.fr.translation;
-const fill = (template: string, values: Record<string, string>) =>
+export const HOUR_MS = 3_600_000;
+export const texts = () => resources.fr.translation;
+export const fill = (template: string, values: Record<string, string>) =>
   Object.entries(values).reduce(
     (text, [key, value]) => text.replaceAll(`{{${key}}}`, value),
     template,
   );
 
-function brussels(date: Date) {
+export function brussels(date: Date) {
   return new Intl.DateTimeFormat('fr-BE', {
     dateStyle: 'short',
     timeStyle: 'short',
@@ -82,7 +82,7 @@ function brussels(date: Date) {
   }).format(date);
 }
 
-async function notify(deps: SendDeps, userId: string, message: PushMessage) {
+export async function notify(deps: SendDeps, userId: string, message: PushMessage) {
   if (!deps.notify) return;
   try {
     await deps.notify(userId, message);
@@ -95,7 +95,7 @@ async function notify(deps: SendDeps, userId: string, message: PushMessage) {
 }
 
 /** One change of status: the row, its history line and the audit, in the same transaction. */
-async function move(
+export async function move(
   tx: Transaction,
   row: ApplicationRow,
   to: ApplicationStatus,
@@ -149,14 +149,14 @@ function hold(tx: Transaction, row: ApplicationRow, reasons: HeldReason[], now: 
   );
 }
 
-async function mailboxReady(deps: SendDeps, tx: Transaction, userId: string) {
+export async function mailboxReady(deps: SendDeps, tx: Transaction, userId: string) {
   if (deps.mail.transport.kind !== 'gmail') return true;
   const box = await mailboxOf(tx, userId);
   return Boolean(box && !box.invalidAt);
 }
 
 /** « Name <address> » or a bare address: the development sender of the configuration. */
-function senderOf(value: string): OutgoingMail['from'] {
+export function senderOf(value: string): OutgoingMail['from'] {
   const match = /^(.*)<([^<>]+)>\s*$/.exec(value);
   if (!match) return { address: value.trim() };
   const name = (match[1] ?? '').trim();
@@ -216,7 +216,7 @@ async function attachmentsOf(
  * Whether the mail surely did not leave: a refusal before Gmail took it. A timeout, a lost
  * connection or a server error may hide a mail that left: then « à vérifier », never again.
  */
-function surelyNotSent(error: unknown): boolean {
+export function surelyNotSent(error: unknown): boolean {
   if (error instanceof MailboxError) return true;
   if (!(error instanceof MailError)) return false;
   if (error.code === 'google_unavailable') return false;
@@ -275,9 +275,7 @@ export async function sendOne(
       return { kind: 'rescheduled' as const };
     }
     // An anomaly: more mails within an hour than the configuration allows, test ones included.
-    const lastHour = await mailsSentSince(tx, userId, new Date(now.getTime() - HOUR_MS), {
-      realOnly: false,
-    });
+    const lastHour = await sendsSince(tx, userId, new Date(now.getTime() - HOUR_MS));
     if (lastHour >= settings.sending.suspendAbovePerHour) {
       await writeRules(tx, userId, settings, { suspendedAt: now }, now);
       await recordAudit(tx, {
@@ -352,10 +350,13 @@ export async function sendOne(
     const to = rules.testMode ? ownAddress : recipient;
     const mail = mailText(pieces.mail.content, name);
     const subject = pieces.mail.content.subject.text;
+    // Its own Message-ID, which a follow-up answers in the same thread (ADR 0025).
+    const messageId = `<${randomUUID()}@${from.address.split('@')[1] ?? 'job4me.invalid'}>`;
     const sent = await deps.mail.transport.send(
       {
         from,
         to,
+        messageId,
         subject: rules.testMode ? `${texts().mail.testPrefix}${subject}` : subject,
         text: rules.testMode
           ? `${fill(texts().mail.testNotice, { to: recipient })}\n\n${mail}`
@@ -380,6 +381,7 @@ export async function sendOne(
           sentTo: to,
           sentInTestMode: rules.testMode,
           sentVersions: versions,
+          messageIdHeader: messageId,
           gmailMessageId: sent.messageId,
           gmailThreadId: sent.threadId,
           sendingAt: null,
@@ -439,7 +441,7 @@ export async function sendOne(
 }
 
 /** In automatic mode, a waiting mail that passes every rule is scheduled without Mehdi. */
-async function scheduleAutomatic(deps: SendDeps, userId: string, now: Date) {
+export async function scheduleAutomatic(deps: SendDeps, userId: string, now: Date) {
   const settings = deps.config.settings;
   const scheduled = await withUser(deps.db, userId, async (tx) => {
     const rules = await rulesOf(tx, userId, settings);
@@ -499,7 +501,7 @@ async function scheduleAutomatic(deps: SendDeps, userId: string, now: Date) {
 }
 
 /** A mail left « envoi en cours » past the delay may have left: Mehdi checks, nothing resends. */
-async function verifyStale(deps: SendDeps, userId: string, now: Date) {
+export async function verifyStale(deps: SendDeps, userId: string, now: Date) {
   const limit = new Date(now.getTime() - deps.config.settings.sending.staleSendingMinutes * 60_000);
   const stale = await withUser(deps.db, userId, async (tx) => {
     const rows = await tx
@@ -529,42 +531,5 @@ async function verifyStale(deps: SendDeps, userId: string, now: Date) {
       body: fill(t.sendVerifyBody, { title: row.offerTitle }),
       url: `/applications/${row.id}`,
     });
-  }
-}
-
-/** One account's turn of the queue. */
-export async function tickFor(deps: SendDeps, userId: string) {
-  const now = (deps.now ?? (() => new Date()))();
-  await verifyStale(deps, userId, now);
-  await scheduleAutomatic(deps, userId, now);
-  const due = await withUser(deps.db, userId, (tx) =>
-    tx
-      .select({ id: schema.applications.id })
-      .from(schema.applications)
-      .where(
-        and(
-          eq(schema.applications.userId, userId),
-          eq(schema.applications.status, 'scheduled'),
-          lte(schema.applications.scheduledAt, now),
-        ),
-      )
-      .orderBy(schema.applications.scheduledAt),
-  );
-  // One mail at a time: each one is checked against the mails sent just before it.
-  for (const { id } of due) await sendOne(deps, userId, id);
-}
-
-/** Every minute: each active account, in turn. */
-export async function sendingTick(deps: SendDeps) {
-  const users = await deps.db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.status, 'active'));
-  for (const user of users) {
-    try {
-      await tickFor(deps, user.id);
-    } catch (error) {
-      deps.logger.error({ err: error }, 'sending tick failed');
-    }
   }
 }

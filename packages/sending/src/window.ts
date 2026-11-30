@@ -81,3 +81,16 @@ export function weekStart(now: Date, timeZone = 'Europe/Brussels'): Date {
   }
   return hour;
 }
+
+/**
+ * The moment `days` working days (Monday to Friday, Brussels time) after `from`: when a follow-up
+ * is proposed (ADR 0025). Public holidays are not known: they count as working days.
+ */
+export function addWorkingDays(from: Date, days: number, timeZone = 'Europe/Brussels'): Date {
+  let at = from;
+  for (let counted = 0; counted < days;) {
+    at = new Date(at.getTime() + 86_400_000);
+    if (localOf(at, timeZone).weekday <= 5) counted += 1;
+  }
+  return at;
+}

@@ -8,6 +8,7 @@ import { sendRulesQuery } from '../api/sending';
 import { OfferScoreBadge } from './offers/score';
 import { usePlaceLabel } from './offers/OffersPage';
 import { StopCard } from './settings/SendingPage';
+import { WeekSummary } from './WeekSummary';
 
 const TOP_SHOWN = 5;
 
@@ -108,13 +109,8 @@ export function HomePage() {
         </Alert>
       ) : null}
       {sending.data ? <StopCard view={sending.data} /> : null}
+      <WeekSummary />
       <TopOffers />
-      <Card>
-        <p className="text-sm font-semibold uppercase tracking-wide text-muted">
-          {t('placeholder.comingInPhase', { phase: 5 })}
-        </p>
-        <p className="mt-2">{t('placeholder.home')}</p>
-      </Card>
     </div>
   );
 }
