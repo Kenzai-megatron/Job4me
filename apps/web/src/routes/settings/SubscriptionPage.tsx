@@ -1,5 +1,5 @@
 import type { Plan, PlanName, SubscriptionView, UsageView } from '@job4me/contracts';
-import { formatDate, formatDateTime, formatEuros } from '@job4me/i18n';
+import { formatDate, formatDateTime, formatEuros, formatNumber } from '@job4me/i18n';
 import { Alert, Badge, Button, Card, Dialog } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
@@ -40,6 +40,50 @@ export function QuotaList({ usage }: { usage: UsageView }) {
                   'h-full rounded-full',
                   quota.used >= quota.limit ? 'bg-danger' : 'bg-accent',
                 )}
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Euros of the caps: two decimals, or four below one cent. */
+function euros(value: number): string {
+  return `${formatNumber(Number(value.toFixed(value > 0 && value < 0.01 ? 4 : 2)))} €`;
+}
+
+/** The AI spending against its caps (ADR 0026): the plan's week, every account's month. */
+function SpendList({ ai }: { ai: UsageView['ai'] }) {
+  const { t } = useTranslation();
+  const rows = [
+    ['week', t('subscription.aiWeek'), ai.weekEur, ai.weeklyCapEur],
+    ['month', t('subscription.aiMonth'), ai.monthEur, ai.monthlyCapEur],
+  ] as const;
+  return (
+    <ul className="flex flex-col gap-3">
+      {rows.map(([key, label, spent, cap]) => {
+        const percent = cap === 0 ? 100 : Math.min(100, (spent / cap) * 100);
+        return (
+          <li key={key} className="flex flex-col gap-1">
+            <div className="flex flex-wrap justify-between gap-x-4 text-sm">
+              <span>{label}</span>
+              <span className="font-semibold tabular-nums">
+                {t('subscription.usage', { used: euros(spent), limit: euros(cap) })}
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={label}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(percent)}
+              className="h-2 overflow-hidden rounded-full bg-line"
+            >
+              <div
+                className={clsx('h-full rounded-full', spent >= cap ? 'bg-danger' : 'bg-accent')}
                 style={{ width: `${percent}%` }}
               />
             </div>
@@ -200,6 +244,7 @@ export function SubscriptionPage() {
                     {t('subscription.quotasIntro', { date: formatDate(usage.data.nextReset) })}
                   </p>
                   <QuotaList usage={usage.data} />
+                  <SpendList ai={usage.data.ai} />
                 </>
               ) : null}
             </div>

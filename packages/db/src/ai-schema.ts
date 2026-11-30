@@ -34,9 +34,13 @@ export const aiCalls = pgTable(
     /** Anthropic's request identifier, for support. */
     requestId: text('request_id'),
     durationMs: integer('duration_ms'),
+    /** The plan in force at the call (ADR 0026): the cost of each plan is measured with it. */
+    plan: text('plan'),
   },
   (t) => [
     index('ai_call_user_id_idx').on(t.userId, t.createdAt),
+    index('ai_call_created_idx').on(t.createdAt),
+    check('ai_call_plan_check', sql`${t.plan} is null or ${t.plan} in ('basic', 'premium')`),
     check(
       'ai_call_usage_check',
       sql`${t.usage} in ('cv_structuring', 'keywords', 'scoring_quick', 'scoring_detailed', 'scoring_benchmark', 'document_writing', 'document_check')`,
@@ -47,6 +51,25 @@ export const aiCalls = pgTable(
     ),
     check('ai_call_cost_check', sql`${t.costUsd} >= 0`),
     ownerPolicy('ai_call'),
+  ],
+);
+
+/**
+ * The worst case of a call on its way (ADR 0026), reserved before it is sent so that calls at
+ * once never cross a cap together; removed when the call is logged, ignored once expired.
+ */
+export const aiBudgetHolds = pgTable(
+  'ai_budget_hold',
+  {
+    ...common(),
+    usage: text('usage').notNull(),
+    amountUsd: numeric('amount_usd', { precision: 12, scale: 6, mode: 'number' }).notNull(),
+    expiresAt: at('expires_at').notNull(),
+  },
+  (t) => [
+    index('ai_budget_hold_user_idx').on(t.userId, t.expiresAt),
+    check('ai_budget_hold_amount_check', sql`${t.amountUsd} >= 0`),
+    ownerPolicy('ai_budget_hold'),
   ],
 );
 

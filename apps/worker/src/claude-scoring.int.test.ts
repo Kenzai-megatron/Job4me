@@ -21,6 +21,7 @@ import { type CollectDeps, runPass } from './collect/pass';
 import { purgeCollection } from './collect/schedule';
 import { scoreOffers, scoringContextOf } from './collect/scoring';
 import { alertTopOffers } from './collect/top-offers';
+import { capsInUsd, nextWeekStart, planOf } from '@job4me/plans';
 
 // The scoring by Claude (phase 3 plan, sections 7 bis, 8 and 11) behind a simulated transport:
 // no key, no real call, fictitious offers and a fictitious profile (CLAUDE.md, decision D1).
@@ -565,6 +566,44 @@ describe('scoring by Claude, switched on', () => {
     expect(new Set(sources)).toEqual(new Set(['alpha', 'beta']));
   });
 
+  it('scores no more offers a week than the plan allows; the others from Monday (ADR 0026)', async () => {
+    const userId = await account();
+    await collect(userId, [
+      giving(
+        'alpha',
+        many('q', 5, (index) => `Comptable ${index}`),
+      ),
+    ]);
+    const settings = enabled();
+    settings.plans.premium.quotas.aiScoredOffers = 3;
+    const outcome = await run(userId, settings, fakeClaude(fair));
+    // Three offers scored and analysed: one unit each, the analysis included.
+    expect(outcome).toMatchObject({ quick: 3, detailed: 3, overQuota: 2, waiting: 2 });
+    const methods = [...(await scoresOf(userId)).values()].map((row) => row.method);
+    expect(methods.filter((method) => method === 'rules')).toHaveLength(2);
+    // The same week, a new pass scores none more.
+    const again = fakeClaude(fair);
+    expect(await run(userId, settings, again)).toMatchObject({ quick: 0, overQuota: 2 });
+    expect(again.sent).toHaveLength(0);
+    // From Monday, the quota starts again.
+    const monday = nextWeekStart(new Date());
+    const next = await scoreWithClaude(
+      {
+        db: handle.db,
+        ai: service(fakeClaude(fair), settings),
+        settings,
+        logger,
+        now: () => monday,
+      },
+      userId,
+    );
+    expect(next).toMatchObject({ quick: 2, overQuota: 0 });
+    const units = await withUser(handle.db, userId, (tx) =>
+      tx.select().from(schema.quotaUsage).where(eq(schema.quotaUsage.userId, userId)),
+    );
+    expect(units.filter((unit) => unit.kind === 'ai_scored_offer')).toHaveLength(5);
+  });
+
   it('scores an offer without text on its title, at low confidence, never in detail', async () => {
     const userId = await account();
     await collect(userId, [
@@ -692,7 +731,8 @@ describe('threats of the plan (section 11)', () => {
         usage: 'keywords',
         model: 'claude-sonnet-5-5',
         status: 'succeeded',
-        costUsd: base.ai.caps.weeklyUsd,
+        // The week's cap of the plan in force (ADR 0026), in the dollars of the log.
+        costUsd: capsInUsd(base, planOf(base, base.plans.default)).weekly,
       }),
     );
     const claude = fakeClaude(fair);

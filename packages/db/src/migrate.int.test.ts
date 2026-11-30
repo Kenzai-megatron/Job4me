@@ -32,6 +32,7 @@ describe('migrations', () => {
       "select tablename from pg_tables where schemaname = 'public' order by tablename",
     );
     expect(rows.map((row) => row.tablename)).toEqual([
+      'ai_budget_hold',
       'ai_call',
       'application',
       'application_event',
@@ -125,6 +126,7 @@ describe('migrations', () => {
       'subscription',
       'subscription_event',
       'quota_usage',
+      'ai_budget_hold',
     ]) {
       expect(guarded).toContain(table);
     }
@@ -242,6 +244,41 @@ describe('audit log', () => {
       );
       await expect(app.query(`delete from ${table}`)).rejects.toThrow(/permission denied/);
       await expect(app.query(`truncate ${table}`)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('give the runtime role the total spent by every account, never their rows (ADR 0026)', async () => {
+    const { rows: users } = await owner.query<{ id: string }>(
+      `insert into "user" (email, display_name, webauthn_user_handle)
+       values ('spend-a@example.org', 'A', '\\x0a'), ('spend-b@example.org', 'B', '\\x0b')
+       returning id`,
+    );
+    const [a, b] = users.map((row) => row.id);
+    await owner.query(
+      `insert into ai_call (user_id, usage, model, status, cost_usd)
+       values ($1, 'keywords', 'claude-sonnet-5-5', 'succeeded', 0.5),
+              ($2, 'keywords', 'claude-sonnet-5-5', 'succeeded', 0.25)`,
+      [a, b],
+    );
+    await owner.query(
+      `insert into ai_budget_hold (user_id, usage, amount_usd, expires_at)
+       values ($1, 'keywords', 0.1, now() + interval '5 minutes'),
+              ($1, 'keywords', 9, now() - interval '1 minute')`,
+      [b],
+    );
+    // As account A: its own calls only, but the total of every account and the reservations
+    // under way (the expired one no longer counts).
+    await app.query('begin');
+    try {
+      await app.query("select set_config('app.user_id', $1, true)", [a]);
+      const own = await app.query<{ n: number }>('select count(*)::int as n from ai_call');
+      expect(own.rows[0]!.n).toBe(1);
+      const total = await app.query<{ total: number }>(
+        "select ai_spend_since(now() - interval '1 day') as total",
+      );
+      expect(total.rows[0]!.total).toBeCloseTo(0.85, 6);
+    } finally {
+      await app.query('rollback');
     }
   });
 

@@ -8,8 +8,10 @@ import {
 } from '@job4me/contracts';
 import { withUser } from '@job4me/db';
 import {
+  aiSpend,
   changePlan,
   currentPlan,
+  eurOf,
   limitOf,
   nextWeekStart,
   PlanError,
@@ -86,6 +88,7 @@ export function planRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           mail: await mailsSentSince(tx, userId, start),
           ai_scored_offer: await unitsUsed(tx, settings, userId, 'ai_scored_offer', now),
         };
+        const spend = await aiSpend(tx, settings, userId, now);
         return {
           plan: plan.name,
           weekStart: start.toISOString(),
@@ -95,6 +98,13 @@ export function planRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             used: used[kind],
             limit: limitOf(plan, kind),
           })),
+          // The AI spending (ADR 0026): the week against the plan, the month against the global cap.
+          ai: {
+            weekEur: eurOf(settings, spend.weekUsd),
+            weeklyCapEur: plan.aiWeeklyCapEur,
+            monthEur: eurOf(settings, spend.monthUsd),
+            monthlyCapEur: settings.ai.caps.globalMonthlyEur,
+          },
         };
       });
     });

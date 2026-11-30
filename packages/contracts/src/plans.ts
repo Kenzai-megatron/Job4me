@@ -54,5 +54,12 @@ export const usageViewSchema = z.object({
   quotas: z.array(
     z.object({ kind: z.enum(quotaKinds), used: z.number().int(), limit: z.number().int() }),
   ),
+  /** The AI spending in euros: the account's week against its plan, every account's month. */
+  ai: z.object({
+    weekEur: z.number().min(0),
+    weeklyCapEur: z.number(),
+    monthEur: z.number().min(0),
+    monthlyCapEur: z.number(),
+  }),
 });
 export type UsageView = z.infer<typeof usageViewSchema>;

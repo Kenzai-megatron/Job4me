@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { loadConfig, type Settings } from '@job4me/config';
 import { type CvStructuring, type KeywordProposal } from '@job4me/contracts';
-import { asc, connect, type DatabaseHandle, eq, schema, withUser } from '@job4me/db';
+import { and, asc, connect, type DatabaseHandle, eq, schema, sql, withUser } from '@job4me/db';
 import { createTestDatabase, rawConnection, type TestDatabase } from '@job4me/db/testing';
 import { extractedAad } from '@job4me/imports';
 import { createLogger } from '@job4me/logger';
@@ -11,6 +11,9 @@ import { createAiService } from './ai/service';
 import { proposeKeywords } from './jobs/keywords';
 import { type StructureDeps } from './jobs/structure-import';
 import { structurePending } from './jobs/structurer';
+import { capsInUsd, monthStart, planOf } from '@job4me/plans';
+import { z } from 'zod';
+import { worstCase } from './ai/costs';
 
 // The Claude API behind a simulated transport (plan, section 5): no key, no real call, in CI.
 
@@ -390,7 +393,8 @@ describe('CV structuring', () => {
         usage: 'keywords',
         model: 'claude-sonnet-5-5',
         status: 'succeeded',
-        costUsd: base.ai.caps.weeklyUsd,
+        // The week's cap of the plan in force (ADR 0026), in the dollars of the log.
+        costUsd: capsInUsd(base, planOf(base, base.plans.default)).weekly,
       }),
     );
     const claude = fakeClaude([{ message: message('claude-haiku-5-5', ANSWER) }]);
@@ -620,5 +624,155 @@ describe('LinkedIn archive and purge', () => {
     const run = await runOf(userId, runId);
     expect(run.extracted).toBeNull();
     expect(await proposalsOf(userId, runId)).toEqual([]);
+  });
+});
+
+describe('the caps of the plans (ADR 0026)', () => {
+  const answer = z.object({ ok: z.boolean() });
+  const task = (userId: string) => ({
+    usage: 'keywords' as const,
+    userId,
+    model: 'claude-haiku-5-5',
+    maxTokens: 1000,
+    effort: 'low' as const,
+    fallbacks: false,
+    system: 'Réponds au schéma.',
+    user: '<donnees>essai</donnees>',
+    schema: answer,
+  });
+  const worst = worstCase(base.ai, {
+    model: 'claude-haiku-5-5',
+    inputChars: 'Réponds au schéma.'.length + '<donnees>essai</donnees>'.length,
+    maxTokens: 1000,
+    fallback: false,
+  });
+  const ai = (transport: ReturnType<typeof fakeClaude>, settings: Settings = base) =>
+    createAiService({
+      db: handle.db,
+      settings,
+      logger,
+      apiKey: 'sk-ant-test',
+      fetch: transport.fetch,
+    });
+  const ok = () => ({ message: message('claude-haiku-5-5', { ok: true }) });
+  const spend = (userId: string, costUsd: number) =>
+    withUser(handle.db, userId, (tx) =>
+      tx.insert(schema.aiCalls).values({
+        userId,
+        usage: 'keywords',
+        model: 'claude-haiku-5-5',
+        status: 'succeeded',
+        costUsd,
+      }),
+    );
+  const holdsOf = (userId: string) =>
+    withUser(handle.db, userId, (tx) =>
+      tx.select().from(schema.aiBudgetHolds).where(eq(schema.aiBudgetHolds.userId, userId)),
+    );
+  const basic = (userId: string) =>
+    withUser(handle.db, userId, (tx) =>
+      tx.insert(schema.subscriptions).values({ userId, plan: 'basic' }),
+    );
+
+  it('logs each call with the plan in force, its reservation gone', async () => {
+    const userId = await newUser('plan-log');
+    const claude = fakeClaude([ok()]);
+    expect(await ai(claude).run(task(userId))).toEqual({ ok: true, value: { ok: true } });
+    expect((await callsOf(userId)).map((call) => [call.status, call.plan])).toEqual([
+      ['succeeded', 'premium'],
+    ]);
+    expect(await holdsOf(userId)).toEqual([]);
+  });
+
+  it('holds the week of an account to the cap of its plan, in euros', async () => {
+    const userId = await newUser('plan-cap');
+    await basic(userId);
+    // Basic: 0.50 € a week. The week spent all but less than the worst case of one call.
+    await spend(userId, capsInUsd(base, planOf(base, 'basic')).weekly - worst / 2);
+    const held = fakeClaude([ok()]);
+    expect(await ai(held).run(task(userId))).toEqual({ ok: false, error: 'ai_cap_reached' });
+    expect(held.sent).toHaveLength(0);
+    // In Premium, the same week leaves room.
+    await withUser(handle.db, userId, (tx) =>
+      tx
+        .update(schema.subscriptions)
+        .set({ plan: 'premium' })
+        .where(eq(schema.subscriptions.userId, userId)),
+    );
+    const free = fakeClaude([ok()]);
+    expect(await ai(free).run(task(userId))).toMatchObject({ ok: true });
+    expect(free.sent).toHaveLength(1);
+    expect((await callsOf(userId)).map((call) => [call.status, call.plan])).toEqual([
+      ['succeeded', null],
+      ['blocked', 'basic'],
+      ['succeeded', 'premium'],
+    ]);
+  });
+
+  it('holds every account together to the global cap of the month', async () => {
+    const userId = await newUser('global');
+    const other = await newUser('global-other');
+    const before = await handle.db.execute<{ total: number }>(
+      sql`select ai_spend_since(${monthStart(new Date())}) as total`,
+    );
+    const spent = Number(before.rows[0]!.total);
+    // A global cap with room for this account's call, not once the other one spends 0.10 $.
+    const settings = structuredClone(base);
+    settings.ai.caps.globalMonthlyEur = (spent + 0.1) * base.ai.eurPerUsd;
+    expect(await ai(fakeClaude([ok()]), settings).run(task(userId))).toMatchObject({ ok: true });
+    await spend(other, 0.1);
+    const held = fakeClaude([ok()]);
+    expect(await ai(held, settings).run(task(userId))).toEqual({
+      ok: false,
+      error: 'ai_cap_reached',
+    });
+    expect(held.sent).toHaveLength(0);
+  });
+
+  it('never lets calls at once cross a cap together', async () => {
+    const userId = await newUser('race');
+    await basic(userId);
+    // Room for one worst case and a half: one call of three, never two.
+    await spend(userId, capsInUsd(base, planOf(base, 'basic')).weekly - worst * 1.5);
+    const slow = fakeClaude([ok(), ok(), ok()]);
+    const delayed = (async (input: string | URL | Request, init?: RequestInit) => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return slow.fetch(input, init);
+    }) as typeof globalThis.fetch;
+    const service = createAiService({
+      db: handle.db,
+      settings: base,
+      logger,
+      apiKey: 'sk-ant-test',
+      fetch: delayed,
+    });
+    const results = await Promise.all([1, 2, 3].map(() => service.run(task(userId))));
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(slow.sent).toHaveLength(1);
+    expect(await holdsOf(userId)).toEqual([]);
+  });
+
+  it('ignores a reservation once it expired, never one under way', async () => {
+    const userId = await newUser('holds');
+    const reserve = (minutes: number) =>
+      withUser(handle.db, userId, (tx) =>
+        tx.insert(schema.aiBudgetHolds).values({
+          userId,
+          usage: 'keywords',
+          amountUsd: 5,
+          expiresAt: new Date(Date.now() + minutes * 60_000),
+        }),
+      );
+    // A crash left 5 $ reserved an hour ago: expired, it no longer counts, and goes.
+    await reserve(-60);
+    expect(await ai(fakeClaude([ok()])).run(task(userId))).toMatchObject({ ok: true });
+    expect(await holdsOf(userId)).toEqual([]);
+    // 5 $ reserved by a call under way: more than the week of Premium, the call waits.
+    await reserve(5);
+    const held = fakeClaude([ok()]);
+    expect(await ai(held).run(task(userId))).toEqual({ ok: false, error: 'ai_cap_reached' });
+    await withUser(handle.db, userId, (tx) =>
+      tx.delete(schema.aiBudgetHolds).where(and(eq(schema.aiBudgetHolds.userId, userId))),
+    );
   });
 });
