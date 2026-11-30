@@ -43,10 +43,14 @@ export const mailStatusSchema = z.object({
   account: mailAccountSchema.nullable(),
   /** Where « Envoyer un test » goes: the linked mailbox, or the account's address. */
   testAddress: z.string().nullable(),
+  /** The alerts (decision D3): the alias to subscribe with, and whether reading is granted. */
+  alerts: z.object({ alias: z.string().nullable(), granted: z.boolean() }),
 });
 export type MailStatus = z.infer<typeof mailStatusSchema>;
 
 export const mailLinkStartSchema = z.object({ url: z.string() });
+/** Linking asks for the send scope; the reading of the alerts is asked for apart (D3). */
+export const mailLinkRequestSchema = z.object({ readAlerts: z.boolean().default(false) });
 export type MailLinkStart = z.infer<typeof mailLinkStartSchema>;
 
 export const mailTestResultSchema = z.object({

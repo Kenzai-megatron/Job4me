@@ -1,5 +1,5 @@
-import { type GoogleOAuth, unavailableGoogle } from './google';
-import { type Environment, gmailTransport, googleOAuth } from './google-http';
+import { type GmailReader, type GoogleOAuth, unavailableGoogle, unavailableReader } from './google';
+import { type Environment, gmailReader, gmailTransport, googleOAuth } from './google-http';
 import { mailpitTransport, type MailTransport, simulatedTransport } from './transport';
 
 /**
@@ -18,4 +18,9 @@ export function transportFor(
 /** Google's endpoints in production; elsewhere a client that never calls them. */
 export function googleFor(env: Environment): GoogleOAuth {
   return env === 'production' ? googleOAuth(env) : unavailableGoogle;
+}
+
+/** The read-only reader of the mailbox in production; elsewhere one that never reads. */
+export function readerFor(env: Environment): GmailReader {
+  return env === 'production' ? gmailReader(env) : unavailableReader;
 }

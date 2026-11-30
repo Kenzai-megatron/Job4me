@@ -111,6 +111,8 @@ export const applicationSchema = applicationSummarySchema.extend({
   /** Where the mail went: the employer, or Mehdi's own address in test mode. */
   sentTo: z.string().nullable(),
   sentInTestMode: z.boolean(),
+  /** When an answer showed in the thread (read-only scope): « réponse reçue » to confirm. */
+  replyDetectedAt: z.string().nullable(),
   /** The follow-up (ADR 0025), with the text it would send; null before it is proposed. */
   followUp: z
     .object({

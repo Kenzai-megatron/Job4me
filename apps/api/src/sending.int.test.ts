@@ -400,6 +400,7 @@ describe('the summary of the week', () => {
       readyBySite: 0,
       toVerify: 0,
       followUps: 0,
+      replies: 0,
     });
     expect(summary.scheduled).toMatchObject([
       { id: scheduled.id, title: 'Aide-comptable (H/F/X)', kind: 'mail' },

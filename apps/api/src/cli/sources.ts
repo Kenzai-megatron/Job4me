@@ -28,6 +28,7 @@ const SKIP: Record<NonNullable<SourceRun['skipReason']>, string> = {
   no_keywords: 'aucun mot-clé validé',
   quota: 'quota épuisé',
   pass_budget: 'budget du passage épuisé',
+  no_mailbox: 'lecture des alertes non autorisée',
 };
 
 const ERROR: Record<NonNullable<SourceRun['errorCode']>, string> = {

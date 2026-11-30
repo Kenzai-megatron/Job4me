@@ -3,6 +3,7 @@ import type { Connector } from './connector';
 import { actirisConnector } from './sources/actiris';
 import { adzunaConnector } from './sources/adzuna';
 import { demoConnector } from './sources/demo';
+import { emailAlertsConnector } from './sources/email-alerts';
 import { foremConnector } from './sources/forem';
 import { googleJobsConnector } from './sources/google-jobs';
 import { jobijobaConnector } from './sources/jobijoba';
@@ -23,6 +24,7 @@ const CONNECTORS: readonly Connector[] = [
   jobijobaConnector,
   jobrapidoConnector,
   talentConnector,
+  emailAlertsConnector,
   demoConnector,
 ];
 

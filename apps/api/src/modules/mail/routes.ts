@@ -1,4 +1,5 @@
 import {
+  mailLinkRequestSchema,
   mailLinkStartSchema,
   mailStatusSchema,
   mailTestResultSchema,
@@ -6,7 +7,7 @@ import {
 } from '@job4me/contracts';
 import { and, eq, recordAudit, schema, withUser } from '@job4me/db';
 import { resources } from '@job4me/i18n';
-import { MailError, type OutgoingMail } from '@job4me/mail';
+import { aliasOf, GMAIL_READ_SCOPE, MailError, type OutgoingMail } from '@job4me/mail';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -80,6 +81,12 @@ export function mailRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               : null,
             testAddress:
               mail.transport.kind === 'gmail' ? usable : (row?.address ?? user?.email ?? null),
+            alerts: {
+              alias: row
+                ? aliasOf(row.address, deps.config.settings.mail.alerts.aliasSuffix)
+                : null,
+              granted: Boolean(row && !row.invalidAt && row.scopes.includes(GMAIL_READ_SCOPE)),
+            },
           };
         });
       },
@@ -92,12 +99,14 @@ export function mailRoutes(deps: AppDeps): FastifyPluginAsyncZod {
         config: {
           rateLimit: { ...perAccount, max: settings.linkRequestsPerMinute, timeWindow: '1 minute' },
         },
-        schema: { response: { 200: mailLinkStartSchema } },
+        schema: { body: mailLinkRequestSchema, response: { 200: mailLinkStartSchema } },
       },
       async (request) => {
         const { userId } = requireRecentAuth(request, deps);
         if (!webClient(mailOf(deps))) throw new HttpError(409, 'mail_link_unavailable');
-        const url = await startLink(deps, userId, clock(deps)());
+        const url = await startLink(deps, userId, clock(deps)(), {
+          readAlerts: request.body.readAlerts,
+        });
         await recordAudit(deps.db, {
           actorType: 'user',
           actorUserId: userId,

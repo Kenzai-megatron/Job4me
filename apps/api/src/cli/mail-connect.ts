@@ -1,6 +1,8 @@
 import { type Database, eq, schema, sql } from '@job4me/db';
 import {
   authorizationUrl,
+  GMAIL_READ_SCOPE,
+  LINK_SCOPES,
   type GoogleClientFile,
   type GoogleOAuth,
   MailError,
@@ -23,6 +25,8 @@ export interface MailConnectInput {
   google: GoogleOAuth;
   client: GoogleClientFile;
   email: string;
+  /** Asks for the reading of the alerts too (decision D3): read-only, never a scope that modifies. */
+  readAlerts?: boolean;
   /** How long the pasted address stays acceptable (the link's state lifetime). */
   ttlMs: number;
   ask: (question: string) => Promise<string>;
@@ -64,6 +68,7 @@ export async function mailConnect(input: MailConnectInput): Promise<string> {
     redirectUri: COMMAND_REDIRECT_URI,
     state,
     codeChallenge: challenge,
+    scopes: input.readAlerts ? [...LINK_SCOPES, GMAIL_READ_SCOPE] : LINK_SCOPES,
   });
   input.print(`\n1. Ouvrez cette adresse dans le navigateur de cette machine :\n\n  ${url}\n`);
   input.print(

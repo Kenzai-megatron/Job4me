@@ -169,6 +169,7 @@ async function loadApplication(
     heldReasons: row.heldReasons ?? [],
     sentTo: row.sentTo,
     sentInTestMode: row.sentInTestMode,
+    replyDetectedAt: row.replyDetectedAt?.toISOString() ?? null,
     followUp: await followUpOf(tx, deps, userId, row),
     events: events.map((event) => ({
       fromStatus: event.fromStatus,

@@ -12,6 +12,8 @@ export const sourceAccesses = [
   'public_page',
   'linkedin_guest',
   'demo',
+  /** Mehdi's own alerts, read in his mailbox with the read-only scope (ADR 0025). */
+  'email_alert',
 ] as const;
 export type SourceAccess = (typeof sourceAccesses)[number];
 
@@ -45,6 +47,8 @@ export const skipReasons = [
   'no_keywords',
   'quota',
   'pass_budget',
+  /** The alerts' source: the read-only access to the mailbox is not granted (ADR 0025). */
+  'no_mailbox',
 ] as const;
 export type SkipReason = (typeof skipReasons)[number];
 

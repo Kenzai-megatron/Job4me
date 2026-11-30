@@ -12,7 +12,7 @@ import {
 } from '@job4me/contracts';
 import { connect, queueOptions, readLocalities, withUser } from '@job4me/db';
 import { createLogger } from '@job4me/logger';
-import { googleFor, parseGoogleClient, transportFor } from '@job4me/mail';
+import { googleFor, parseGoogleClient, readerFor, transportFor } from '@job4me/mail';
 import { deriveKey, parseKey, parseMasterKey } from '@job4me/security';
 import { PgBoss } from 'pg-boss';
 import { createAiService } from './ai/service';
@@ -28,6 +28,8 @@ import { writeDossier } from './jobs/dossier-write';
 import { type SendDeps } from './jobs/send';
 import { sendingTick } from './jobs/sending-tick';
 import { sendWeeklySummaries } from './jobs/weekly-summary';
+import { checkReplies } from './jobs/replies';
+import { alertsMailbox } from './collect/mailbox';
 import { proposeKeywords } from './jobs/keywords';
 import { purgeExpired, purgeImports } from './jobs/purge';
 import { sendTestNotification } from './jobs/push-test';
@@ -139,28 +141,6 @@ async function main(): Promise<void> {
   await boss.work<ScoringBenchmarkJob>(QUEUES.scoringBenchmark, async (jobs) => {
     for (const job of jobs) await runBenchmark(scoringDeps, job.data);
   });
-  const collectDeps = {
-    db: database.db,
-    gazetteer,
-    settings: config.settings,
-    logger,
-    connectors,
-    // Adzuna and SerpApi (decision D2): empty until Mehdi writes them on the home machine.
-    secrets: secrets.sourceKeys,
-    // Silent sources reach the phone (decision D4) when the push keys exist.
-    ...(notify ? { notify } : {}),
-    // After a pass: the scoring by Claude when it is on, else at once the new offers of 80.
-    afterPass: (userId: string) =>
-      claudeScoring
-        ? boss.send(QUEUES.offersAiScore, { userId }, { singletonKey: userId })
-        : topOffers(userId),
-  };
-  await boss.work(QUEUES.collectSchedule, async () => {
-    await schedulePasses({
-      ...collectDeps,
-      queue: { send: (name, data) => boss.send(name, data) },
-    });
-  });
   // The sending queue (ADR 0024): every minute, each account's due mails leave one at a time,
   // every rule checked again; never retried by the queue. The environment picks the transport:
   // Gmail in production only (ADR 0023).
@@ -180,6 +160,45 @@ async function main(): Promise<void> {
     },
     ...(notify ? { notify } : {}),
   };
+  // Read-only access to the mailbox (decision D3): the alerts of the alias and the answers.
+  const reader = readerFor(config.env);
+  const collectDeps = {
+    db: database.db,
+    gazetteer,
+    settings: config.settings,
+    logger,
+    connectors,
+    // Adzuna and SerpApi (decision D2): empty until Mehdi writes them on the home machine.
+    secrets: secrets.sourceKeys,
+    // Silent sources reach the phone (decision D4) when the push keys exist.
+    ...(notify ? { notify } : {}),
+    // After a pass: the scoring by Claude when it is on, else at once the new offers of 80.
+    afterPass: (userId: string) =>
+      claudeScoring
+        ? boss.send(QUEUES.offersAiScore, { userId }, { singletonKey: userId })
+        : topOffers(userId),
+    // The alerts of the alias (ADR 0025), once Mehdi grants the read-only scope.
+    mailboxFor: alertsMailbox({
+      db: database.db,
+      settings: config.settings,
+      keys: sendDeps.keys,
+      mail: { google: sendDeps.mail.google, client: sendDeps.mail.client, reader },
+    }),
+  };
+  await boss.work(QUEUES.collectSchedule, async () => {
+    await schedulePasses({
+      ...collectDeps,
+      queue: { send: (name, data) => boss.send(name, data) },
+    });
+  });
+  // The threads of the applications, every hour: « réponse reçue » proposed, never set.
+  await ensureQueue(boss, QUEUES.repliesCheck, { expireInSeconds: 1800, retryLimit: 0 });
+  await boss.schedule(QUEUES.repliesCheck, config.settings.sending.repliesCron, null, {
+    tz: 'Europe/Brussels',
+  });
+  await boss.work(QUEUES.repliesCheck, async () => {
+    await checkReplies({ ...sendDeps, reader });
+  });
   await ensureQueue(boss, QUEUES.sendingTick, { expireInSeconds: 600, retryLimit: 0 });
   await boss.schedule(QUEUES.sendingTick, config.settings.sending.tickCron, null, {
     tz: 'Europe/Brussels',

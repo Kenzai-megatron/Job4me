@@ -4,6 +4,7 @@ import type { ZodType } from 'zod';
 import { asCollectError, type CollectError } from './errors';
 import type { PoliteClient } from './http';
 import type { RawOffer } from './offer';
+import type { MailboxReader } from './sources/email-alerts';
 
 // The contract of a connector (docs/SOURCES.md, section 1.2; ADR 0013). A connector hands over
 // each page of results as it reads it, so that a source stopped by its budget or by a 429 still
@@ -43,6 +44,11 @@ export interface ConnectorContext {
   warn(error: CollectError): void;
   /** Searches left on a rationed source (SerpApi), stored with its settings. */
   reportQuota(remaining: number): void;
+  /**
+   * The alerts of Mehdi's alias (ADR 0025): given to the e-mail alerts' source only, and only
+   * once the read-only access to the mailbox is granted.
+   */
+  mailbox?: MailboxReader;
 }
 
 export interface Connector {

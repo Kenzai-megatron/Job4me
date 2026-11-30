@@ -68,3 +68,10 @@ export {
   sourceSettings,
 } from './registry';
 export { cleanLine, fold, stripAccents, stripHtml, titleCase, truncate } from './text';
+export {
+  type AlertMessage,
+  emailAlertsConnector,
+  type MailboxReader,
+  parseAlert,
+  siteOfSender,
+} from './sources/email-alerts';

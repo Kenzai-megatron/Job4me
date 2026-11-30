@@ -19,6 +19,8 @@ export const QUEUES = {
   sendingTick: 'sending_tick',
   /** Every Monday morning: the numbers of the week that ended, on the phone (ADR 0025). */
   summaryWeekly: 'summary_weekly',
+  /** Every hour: the threads of the applications read for an answer (read-only, ADR 0025). */
+  repliesCheck: 'replies_check',
 } as const;
 
 /** Write the letter and the mail of a dossier with Claude, then check every line (ADR 0021). */

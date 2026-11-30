@@ -117,7 +117,7 @@ export const sourceRuns = pgTable(
     ),
     check(
       'source_run_skip_reason_check',
-      sql`${t.skipReason} is null or ${t.skipReason} in ('disabled', 'commercial_mode', 'cooldown', 'missing_key', 'no_keywords', 'quota', 'pass_budget')`,
+      sql`${t.skipReason} is null or ${t.skipReason} in ('disabled', 'commercial_mode', 'cooldown', 'missing_key', 'no_keywords', 'quota', 'pass_budget', 'no_mailbox')`,
     ),
     check(
       'source_run_skipped_check',

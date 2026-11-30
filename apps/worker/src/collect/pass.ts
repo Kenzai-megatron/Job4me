@@ -17,6 +17,7 @@ import {
   type Sleep,
   SourceSkipped,
   sourceSettings,
+  type MailboxReader,
 } from '@job4me/collect';
 import type { CollectPassJob, PassTrigger, RunStatus, SkipReason } from '@job4me/contracts';
 import { and, asc, type Database, desc, eq, inArray, lt, schema, sql, withUser } from '@job4me/db';
@@ -51,6 +52,8 @@ export interface CollectDeps {
   notify?: (userId: string, message: PushMessage) => Promise<unknown>;
   /** After a pass that stored offers (never a test): the scoring by Claude, when switched on. */
   afterPass?: (userId: string) => Promise<unknown>;
+  /** The alerts of the account's alias (ADR 0025), for the e-mail alerts' source only. */
+  mailboxFor?: (userId: string) => Promise<MailboxReader | null>;
 }
 
 export interface RunOutcome {
@@ -249,6 +252,9 @@ async function runSource(
       .returning({ id: runs.id }),
   );
   const started = Date.now();
+  // The mailbox reaches the alerts' source and no other one.
+  const mailbox =
+    connector.access === 'email_alert' && deps.mailboxFor ? await deps.mailboxFor(userId) : null;
   const signal = AbortSignal.timeout(Math.max(1, Math.min(config.budgetMs, remaining)));
   const log = deps.logger.child({ source: connector.name, passId: pass.id });
   const http = new PoliteClient({
@@ -298,6 +304,7 @@ async function runSource(
     reportQuota(remaining) {
       quota = remaining;
     },
+    ...(mailbox ? { mailbox } : {}),
   };
 
   let failure: CollectError | null = null;

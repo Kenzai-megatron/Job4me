@@ -51,6 +51,21 @@ mail:
   smtpHost: 127.0.0.1
   smtpPort: 1025
   from: Job4me <job4me@example.invalid>
+  # The alerts of the alias (decision D3, ADR 0025), read once Mehdi grants the read-only scope:
+  # only the mails to his address followed by +offres, from these senders, of the last days.
+  alerts:
+    aliasSuffix: '+offres'
+    senders:
+      - linkedin.com
+      - indeed.com
+      - jobat.be
+      - stepstone.be
+      - glassdoor.be
+      - glassdoor.com
+      - monster.be
+      - monster.com
+    days: 3
+    maxMessages: 40
   # The link with Google (ADR 0023): Gmail in production only, whatever this file says.
   gmail:
     # A link's single-use state lives 10 minutes.
@@ -92,6 +107,10 @@ sending:
   followUpAfterWorkingDays: 7
   # Every Monday at 07:41, Brussels time: the numbers of the week that ended, on the phone.
   weeklySummaryCron: '41 7 * * 1'
+  # Every hour, at minute 17: the threads of the applications sent in the last 60 days, read for
+  # an answer (read-only scope); « réponse reçue » is proposed, never set.
+  repliesCron: '17 * * * *'
+  repliesWithinDays: 60
   # Free and private mailboxes: an address there needs Mehdi's approval.
   freeMailDomains:
     - gmail.com
@@ -338,6 +357,16 @@ collect:
   # One entry per connector, in calling order. weekdays: 1 = Monday. Pauses and budgets of
   # docs/SOURCES.md; maxAgeDays: older ads are neither asked for nor kept; params: the source's own.
   sources:
+    # Mehdi's alerts, read in his mailbox once he grants the read-only access (ADR 0025): every
+    # day, the mails of the last days; skipped until then.
+    email_alerts:
+      weekdays: [1, 2, 3, 4, 5, 6, 7]
+      pauseMs: 0
+      budgetMs: 120000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
     actiris:
       weekdays: [1, 2, 3, 4, 5, 6, 7]
       pauseMs: 2000
