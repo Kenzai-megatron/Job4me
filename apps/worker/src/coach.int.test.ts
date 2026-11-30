@@ -342,7 +342,7 @@ describe('the coach', () => {
 });
 
 /** A transport that answers each request in turn, and remembers them. */
-function sequence(answers: Array<unknown | { status: number }>) {
+function sequence(answers: unknown[]) {
   const sent: Array<Sent & { model: string }> = [];
   const fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
