@@ -17,6 +17,7 @@
     "@job4me/contracts": "workspace:*",
     "@job4me/db": "workspace:*",
     "@job4me/mail": "workspace:*",
+    "@job4me/plans": "workspace:*",
     "@job4me/security": "workspace:*"
   },
   "devDependencies": {

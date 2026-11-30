@@ -53,6 +53,37 @@ describe('loadConfig', () => {
     expect(on.settings.ai.scoring.quick).toEqual(off.settings.ai.scoring.quick);
   });
 
+  it('holds the plans of the specification, Premium by default (decision D1 of phase 6)', () => {
+    const { plans } = loadConfig({ cwd: makeRepo(), env: { JOB4ME_ENV: 'test' } }).settings;
+    expect(plans.default).toBe('premium');
+    expect(plans.basic.quotas).toEqual({
+      proposedOffers: 3,
+      dossiers: 1,
+      mails: 1,
+      aiScoredOffers: 150,
+    });
+    expect(plans.premium.quotas).toEqual({
+      proposedOffers: 20,
+      dossiers: 10,
+      mails: 10,
+      aiScoredOffers: 400,
+    });
+    expect([plans.basic.priceEur, plans.premium.priceEur]).toEqual([9.99, 24.99]);
+    expect(plans.basic.features).toEqual({ coach: false, roleSuggestions: false });
+    expect(plans.premium.features).toEqual({ coach: true, roleSuggestions: true });
+  });
+
+  it('refuses the simulated payment once Job4me is in commercial use (ADR 0026)', () => {
+    const root = makeRepo('collect:\n  usageMode: commercial\n');
+    expect(() => loadConfig({ cwd: root, env: { JOB4ME_ENV: 'test' } })).toThrow(
+      /simulatedPayment/,
+    );
+    const paid = makeRepo('collect:\n  usageMode: commercial\nplans:\n  simulatedPayment: false\n');
+    expect(
+      loadConfig({ cwd: paid, env: { JOB4ME_ENV: 'test' } }).settings.plans.simulatedPayment,
+    ).toBe(false);
+  });
+
   it('rejects a value outside its bounds', () => {
     const root = makeRepo('auth:\n  password:\n    argon2:\n      memoryKiB: 1024\n');
     expect(() => loadConfig({ cwd: root, env: { JOB4ME_ENV: 'test' } })).toThrow(ConfigError);

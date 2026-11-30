@@ -44,8 +44,10 @@ import {
   versionOf,
 } from './store';
 import { countPages, headerOf, renderCvPdf } from '@job4me/render';
+import { consume } from '@job4me/plans';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
+import { clock } from '../auth/clock';
 import { requireSession } from '../auth/guards';
 import { loadOffers } from '../collect/offers';
 
@@ -188,6 +190,17 @@ export function dossierRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           if (!offer) throw new HttpError(404, 'not_found');
           const existing = await dossierOfOffer(tx, userId, offer.id);
           if (existing) return loadDossier(tx, userId, existing);
+          // One complete dossier per offer counts once in the week's quota (decision D1 of phase
+          // 6, ADR 0026); a failure below rolls the unit back with the transaction.
+          const unit = await consume(
+            tx,
+            deps.config.settings,
+            userId,
+            'dossier',
+            offer.id,
+            clock(deps)(),
+          );
+          if (!unit.ok) throw new HttpError(409, 'quota_reached');
           const { masterCv, targetJobId } = await startingPoint(
             tx,
             userId,

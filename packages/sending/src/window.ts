@@ -1,36 +1,14 @@
 // The sending window (ADR 0024): working days, from 8 to 18, Brussels time by default. A mail
 // approved outside it, or whose cancellation delay ends outside it, leaves at the next opening.
 
+import { localTime as localOf } from '@job4me/plans';
+
 export interface SendWindow {
   /** ISO weekdays: 1 is Monday, 7 is Sunday. */
   days: readonly number[];
   /** Opening and closing hours, local time: from startHour:00 to endHour:00. */
   startHour: number;
   endHour: number;
-}
-
-interface Local {
-  weekday: number;
-  hour: number;
-  minute: number;
-}
-
-const WEEKDAYS: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-
-function localOf(date: Date, timeZone: string): Local {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
-  return {
-    weekday: WEEKDAYS[part('weekday')] ?? 1,
-    hour: Number(part('hour')),
-    minute: Number(part('minute')),
-  };
 }
 
 export function inWindow(date: Date, window: SendWindow, timeZone = 'Europe/Brussels'): boolean {
@@ -64,22 +42,6 @@ export function nextInWindow(
     if (aligned.getTime() >= from.getTime() && inWindow(aligned, window, timeZone)) return aligned;
   }
   return null;
-}
-
-/**
- * The start of the quota's week: Monday 00:00, Brussels time (specification, section 8). It walks
- * back hour by hour from the current local hour, so a change of time needs no special case.
- */
-export function weekStart(now: Date, timeZone = 'Europe/Brussels'): Date {
-  const local = localOf(now, timeZone);
-  let hour = new Date(now.getTime() - local.minute * 60_000);
-  hour.setUTCSeconds(0, 0);
-  for (let steps = 0; steps <= 8 * 24; steps += 1) {
-    const at = localOf(hour, timeZone);
-    if (at.weekday === 1 && at.hour === 0) return hour;
-    hour = new Date(hour.getTime() - 3_600_000);
-  }
-  return hour;
 }
 
 /**

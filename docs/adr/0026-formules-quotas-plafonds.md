@@ -41,3 +41,16 @@ Jusqu'ici, deux valeurs fixes en tenaient lieu :
 - Un changement de profil qui fait renoter les offres consomme le quota des offres notées par l'IA. Les plus prometteuses passent d'abord ; les autres gardent leur score sans IA jusqu'au lundi.
 - Le plafond global sérialise les réservations de tous les comptes. Elles durent quelques millisecondes : c'est sans effet pour un seul compte, et à revoir en cas d'ouverture.
 - Le plafond de la console d'Anthropic reste le dernier garde-fou, hors de Job4me.
+
+## Mise en œuvre (lot 1, 30/11/2026)
+
+- **Configuration** : section `plans` (formule par défaut, paiement simulé, fuseau, et pour chaque formule : prix, quotas, plafond de l'IA, fonctions). La valeur fixe `sending.weeklyQuota` de la phase 5 disparaît : le quota d'envois vient de la formule. Une configuration commerciale avec paiement simulé est refusée au démarrage.
+- **Paquet `@job4me/plans`** :
+  - la semaine (`weekStart`, `nextWeekStart`, déplacés depuis `@job4me/sending`), changements d'heure compris ;
+  - la formule du compte (`currentPlan`), lue en base, celle de la configuration sans ligne ;
+  - le changement de formule (`changePlan`), avec son journal et son entrée d'audit ;
+  - le moteur (`consume`, `consumeMany`, `unitsUsed`) : verrou consultatif par compte et par type, puis lecture des unités de la semaine et écriture dans la transaction de l'action.
+- **Tables** : `subscription`, `subscription_event` et `quota_usage` (RLS). Le rôle applicatif ne peut ni modifier ni effacer les deux journaux.
+- **API** : `GET` et `PUT /api/subscription` (nouvelle authentification, `payment_unavailable` quand la configuration ferme le paiement simulé), `GET /api/usage`. « Préparer le dossier » consomme une unité par offre et répond `quota_reached` au-delà.
+- **Écrans** : Paramètres > Abonnement (formule, quotas de la semaine, formules, changement simulé, historique) et les quotas restants dans le résumé de l'accueil.
+- **Tests** : formule par défaut, changement après une nouvelle authentification, journal et audit, paiement fermé, un dossier compté une fois, refus au-delà du quota, quatre requêtes simultanées qui ne prennent jamais plus que le quota, remise à zéro le lundi, quota d'envois tiré de la formule, et le parcours de bout en bout.

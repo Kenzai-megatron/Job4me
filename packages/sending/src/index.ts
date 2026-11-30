@@ -17,7 +17,9 @@ export {
   type SendContext,
   type SendRules,
 } from './rules';
-export { addWorkingDays, inWindow, nextInWindow, type SendWindow, weekStart } from './window';
+export { addWorkingDays, inWindow, nextInWindow, type SendWindow } from './window';
+// The week of the quota lives with the plans (ADR 0026).
+export { weekStart } from '@job4me/plans';
 // With the database: Mehdi's rules, the pieces, the identity of the header, the mailbox, and the
 // evaluation of an application.
 export {

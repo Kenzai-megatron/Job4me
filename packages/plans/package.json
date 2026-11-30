@@ -1,0 +1,22 @@
+{
+  "name": "@job4me/plans",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The plans Basic and Premium, their weekly quotas and the week they count in (ADR 0026)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@job4me/config": "workspace:*",
+    "@job4me/contracts": "workspace:*",
+    "@job4me/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@job4me/tooling": "workspace:*"
+  }
+}

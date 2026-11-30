@@ -274,3 +274,6 @@ export * from './mail-schema';
 
 // Phase 5 sending rules (ADR 0024).
 export * from './sending-schema';
+
+// Phase 6 plans and their weekly quotas (ADR 0026).
+export * from './plans-schema';

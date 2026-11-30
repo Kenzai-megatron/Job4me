@@ -28,6 +28,8 @@ import {
   runStatuses,
   skipReasons,
   sourceAccesses,
+  planNames,
+  quotaKinds,
 } from '@job4me/contracts';
 import { describe, expect, it } from 'vitest';
 import { formatDate, formatDateTime, formatEuros, formatNumber, resources } from './index';
@@ -43,6 +45,11 @@ function keys(tree: Tree, prefix = ''): string[] {
 const french = keys(resources.fr.translation);
 
 describe('translation files', () => {
+  it('name every plan and every quota of a week', () => {
+    for (const name of planNames) expect(french).toContain(`subscription.plans.${name}`);
+    for (const kind of quotaKinds) expect(french).toContain(`subscription.quotas.${kind}`);
+  });
+
   it('translate every error code the API can return', () => {
     for (const code of errorCodes) expect(french).toContain(`errors.${code}`);
   });
