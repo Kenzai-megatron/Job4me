@@ -119,3 +119,12 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
   - talent.brussels : 6 postes en français sur 10 cartes ;
   - VDAB : 21 offres récentes sur 28, la page inconnue ignorée sans suivre sa redirection.
 
+## Mise en œuvre (lot 5, 30/11/2026)
+
+- **Sites de niche** (D2), tous **coupés par défaut**, à activer quand ils collent au profil testé ; usage personnel, mardi et vendredi, 3 s entre deux requêtes, un essai :
+  - **eFinancialCareers** (`efinancialcareers`) : l'API JSON du site, interrogée par mot-clé prioritaire autour de « Brussels, Belgium » (configuration) dans le rayon du profil, avec l'`Origin` et le `Referer` de ses propres pages. Description complète ; « Competitive » n'est pas un salaire.
+  - **finance-vacatures.be** et **financejobsbelgium.be** (`finance_vacatures`, `financejobs_belgium`) : un même lecteur pour leur thème WordPress. Leurs listes sont l'inverse de `docs/SOURCES.md`. Une offre du site garde son identifiant ; une offre reprise d'un agrégateur, dont le lien de suivi change, est reconnue par une empreinte de son intitulé, de son employeur et de son lieu. « Online tot » n'est pas une date de publication.
+  - **VVBAD** (`vvbad`) : les postes encore ouverts, la liste gardant les clos ; la date limite est rappelée dans la description.
+- **financejobs.be n'est pas lu** : défi Cloudflare.
+- **Vérification réelle** (30/11/2026) : eFinancialCareers 18 offres récentes sur 23, finance-vacatures.be 102 sur 105, financejobsbelgium.be 100 sur 103, VVBAD 6 sur 6.
+

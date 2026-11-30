@@ -28,6 +28,11 @@ describe('connectors', () => {
       'michael_page',
       'morgan_philips',
       'profile_group',
+      // Niche sites (decision D2).
+      'efinancialcareers',
+      'finance_vacatures',
+      'financejobs_belgium',
+      'vvbad',
       'jobijoba',
       'jobrapido',
       'talent',
@@ -68,6 +73,10 @@ describe('connectors', () => {
       'vdab',
       'eu_careers',
       'talent_brussels',
+      'efinancialcareers',
+      'finance_vacatures',
+      'financejobs_belgium',
+      'vvbad',
     ]) {
       expect(byName[name]!.personalUseOnly).toBe(true);
     }

@@ -602,6 +602,44 @@ collect:
       maxPages: 1
       cooldownHoursAfterBlock: 0
       enabledByDefault: true
+    # Niche sites of a trade (decision D2; docs/SOURCES.md, sections 2.4 and 2.7): those already
+    # documented, off by default, switched on when they fit the profile tested (finance, or
+    # libraries and archives for the VVBAD). financejobs.be is not read: Cloudflare challenge
+    # (30/11/2026). Personal use, Tuesday and Friday, 3 s between two requests, one try.
+    efinancialcareers:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 120000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: false
+      maxAgeDays: 60
+      params: { pageSize: 50, location: 'Brussels, Belgium' }
+    finance_vacatures:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 60000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: false
+    financejobs_belgium:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 60000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: false
+    vvbad:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 60000
+      retries: 0
+      maxPages: 2
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: false
     # 250 searches a month on the free plan: three days a week with the priority keywords
     # (about 130 searches), and a reserve kept for the tests. Checked before every pass.
     google_jobs:

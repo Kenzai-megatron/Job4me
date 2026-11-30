@@ -822,7 +822,11 @@
       "profile_group": "Profile Group",
       "vdab": "VDAB (pages métier)",
       "eu_careers": "EU Careers",
-      "talent_brussels": "talent.brussels"
+      "talent_brussels": "talent.brussels",
+      "efinancialcareers": "eFinancialCareers",
+      "finance_vacatures": "finance-vacatures.be",
+      "financejobs_belgium": "financejobsbelgium.be",
+      "vvbad": "VVBAD (bibliothèques et archives)"
     },
     "accesses": {
       "open_data": "open data",

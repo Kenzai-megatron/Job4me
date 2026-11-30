@@ -1,0 +1,91 @@
+{
+  "data": [
+    {
+      "cityId": 1,
+      "clientBrandId": 2,
+      "clientBrandName": "Exemple Assurances",
+      "companyName": "Exemple Assurances",
+      "countryId": 3,
+      "description": "Texte fictif : vous tenez la comptabilité fournisseurs.",
+      "detailsPageUrl": "/emploi-Belgique-Bruxelles-Gestionnaire_Comptable.id20000001",
+      "employmentType": "Plein-temps",
+      "expirationDate": "2026-12-31T00:00:00Z",
+      "expirationDateType": "x",
+      "fullCompanyName": "Exemple Assurances SA",
+      "fullNormalizedJobTitle": "Gestionnaire comptable",
+      "id": "AbCdEf0000000001",
+      "isEcommerce": false,
+      "isExternalApplication": false,
+      "isHighlighted": false,
+      "jobId": 20000001,
+      "jobLocation": {
+        "displayName": "Bruxelles, Belgique",
+        "city": "Brussels",
+        "state": "(Bruxelles-Capitale)",
+        "country": "Belgium",
+        "region": "Europe"
+      },
+      "jobPaymentType": "x",
+      "jobSummary": "Résumé fictif.",
+      "language": "fr",
+      "locationId": 4,
+      "maxSalary": null,
+      "minSalary": null,
+      "positionType": "CDI",
+      "postedDate": "2026-11-20T04:14:20.410Z",
+      "salary": "Competitive",
+      "salaryCurrency": "EUR",
+      "score": 1.0,
+      "sectors": [],
+      "summary": "x",
+      "title": "Gestionnaire Comptable"
+    },
+    {
+      "cityId": 1,
+      "clientBrandId": 2,
+      "clientBrandName": "Exemple Bank",
+      "companyName": "Exemple Bank",
+      "countryId": 3,
+      "description": "Old fictitious job.",
+      "detailsPageUrl": "/job-Belgium-Zaventem-Controller.id20000002",
+      "employmentType": "Full time",
+      "expirationDate": null,
+      "expirationDateType": "x",
+      "fullCompanyName": "Exemple Bank",
+      "fullNormalizedJobTitle": "Controller",
+      "id": "AbCdEf0000000002",
+      "isEcommerce": false,
+      "isExternalApplication": true,
+      "isHighlighted": false,
+      "jobId": 20000002,
+      "jobLocation": {
+        "displayName": "Zaventem, Belgique"
+      },
+      "jobPaymentType": "x",
+      "jobSummary": "x",
+      "language": "en",
+      "locationId": 5,
+      "maxSalary": 70000,
+      "minSalary": 60000,
+      "positionType": "Permanent",
+      "postedDate": "2026-08-01T00:00:00Z",
+      "salary": "60 000 - 70 000 EUR",
+      "salaryCurrency": "EUR",
+      "score": 1.0,
+      "sectors": [],
+      "summary": "x",
+      "title": "Controller"
+    }
+  ],
+  "meta": {
+    "currentPage": 1,
+    "pageSize": 50,
+    "pageCount": 1,
+    "totalResults": 2,
+    "searchedLocation": {
+      "name": "Brussels, Belgium",
+      "countryCode2": "BE"
+    },
+    "totalJobCount": 65826
+  }
+}
