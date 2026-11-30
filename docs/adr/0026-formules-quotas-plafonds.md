@@ -91,3 +91,13 @@ Jusqu'ici, deux valeurs fixes en tenaient lieu :
   - offre en attente et son dossier refusé, puis accepté une fois l'offre proposée ;
   - offre ajoutée à la main jamais en attente ;
   - postes susceptibles d'intéresser en Premium seulement, avec les compétences en commun.
+
+## Mise en œuvre (lot 6, 30/11/2026)
+
+- **Coût réel de chaque formule** (`weeklyCosts`, décision D3) : pour chacune des 8 dernières semaines (`plans.costWeeks`), le rapport donne la dépense d'IA par usage, les formules sous lesquelles les appels ont eu lieu et les unités comptées. Il donne aussi le coût de **Basic** sur la même semaine :
+  - le coût de la notation d'une offre, appliqué aux 150 premières offres ;
+  - le coût d'un dossier, appliqué au premier ;
+  - aucun coach ;
+  - les autres usages tels quels.
+- **Où le lire** : Paramètres > Abonnement (`GET /api/usage/costs`) et la commande `pnpm stack:cli plans:cost --email … [--weeks N]`, qui ne montre que des montants.
+- **Tests** : semaine en cours avec scoring, rédaction et coach, unités comptées, estimation de Basic, semaines précédentes vides.

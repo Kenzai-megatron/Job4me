@@ -208,6 +208,8 @@ export const settingsSchema = z
       default: z.enum(['basic', 'premium']),
       /** Monday's proposal of the offers that waited (cron, in the time zone below). */
       proposalCron: z.string().min(9),
+      /** The weeks of the cost report (Settings > Abonnement and `plans:cost`). */
+      costWeeks: z.number().int().min(1).max(52),
       /** A change of plan is a simulated payment: never in commercial use (ADR 0026). */
       simulatedPayment: z.boolean(),
       /** The quotas start again every Monday at 00:00 in this time zone (specification, 8). */
@@ -348,6 +350,15 @@ export const settingsSchema = z
         followUp: aiTaskSchema.extend({ fallbacks: z.boolean() }),
         /** The check by Claude Haiku of every line that may leave Job4me (ADR 0021). */
         check: aiTaskSchema,
+        /** The strategy note of the week (Premium): its numbers are the code's, checked. */
+        strategy: aiTaskSchema.extend({
+          /** When it is written (cron, Brussels time), after the summary of the week. */
+          cron: z.string().min(9),
+          /** The weeks its numbers cover. */
+          weeks: z.number().int().min(1).max(26),
+          /** Below this many applications sent in those weeks, no note and no request. */
+          minApplications: z.number().int().min(0).max(100),
+        }),
         /** Messages of Mehdi a day, from midnight in Brussels (Hypothèse). */
         messagesPerDay: z.number().int().min(1).max(500),
         messageChars: z.number().int().min(100).max(10_000),

@@ -83,6 +83,8 @@ plans:
   default: premium
   # The quotas start again on Monday at 00:00; the offers that waited are proposed a minute later.
   proposalCron: '1 0 * * 1'
+  # The cost of each week, by usage, on the last 8 weeks (decision D3: Basic from its unit costs).
+  costWeeks: 8
   # Changing plan is a simulated payment: no card, no provider. Refused in commercial use.
   simulatedPayment: true
   timeZone: Europe/Brussels
@@ -306,6 +308,15 @@ ai:
       model: claude-haiku-5-5
       maxTokens: 4000
       effort: low
+    # The strategy note, on Monday after the summary of the week: about 2 cents. The numbers of the
+    # last four weeks are computed by the code; under 3 applications sent, no note.
+    strategy:
+      model: claude-sonnet-5-5
+      maxTokens: 3000
+      effort: medium
+      cron: '53 7 * * 1'
+      weeks: 4
+      minApplications: 3
     # Hypothèse: 40 messages a day, of 2 000 characters at most.
     messagesPerDay: 40
     messageChars: 2000

@@ -63,3 +63,23 @@ export const usageViewSchema = z.object({
   }),
 });
 export type UsageView = z.infer<typeof usageViewSchema>;
+
+/** The real cost of the plans, week by week (decision D3 of phase 6). */
+export const usageCostsSchema = z.object({
+  weeks: z.array(
+    z.object({
+      weekStart: z.string(),
+      plans: z.array(z.enum(planNames)),
+      totalEur: z.number(),
+      byUsage: z.array(z.object({ usage: z.string(), eur: z.number(), calls: z.number().int() })),
+      units: z.object({
+        proposedOffers: z.number().int(),
+        dossiers: z.number().int(),
+        aiScoredOffers: z.number().int(),
+        mails: z.number().int(),
+      }),
+      basicEstimateEur: z.number(),
+    }),
+  ),
+});
+export type UsageCosts = z.infer<typeof usageCostsSchema>;

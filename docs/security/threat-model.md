@@ -102,6 +102,16 @@ Les tests cités tournent dans la CI : `unit`, `integration` (PostgreSQL 18), `e
 | 70 | Relance non voulue (réponse déjà reçue, mail de test) | une relance par candidature, proposée, programmée par Mehdi ; abandonnée dès qu'une réponse est notée ; relance d'un mail de test : test aussi | `send.int` : « stays a test for a test mail, and is dropped once an answer came » ; `sending.int` : « is dropped when Mehdi says an answer came » |
 | 71 | Nom de pièce jointe déguisé par l'intitulé d'une offre | caractères de contrôle, réservés, de direction et invisibles retirés | `render` : « drops the direction overrides and invisible marks of a title » |
 | 72 | Statut posé sans Mehdi à partir d'un mail lu | une réponse dans le fil fait proposer « réponse reçue », jamais le poser | `alerts.int` : « proposes « réponse reçue » for a message from someone else, never sets it » |
+| 73 | Contournement d'un quota (requêtes simultanées, appel direct, requête rejouée) | quota lu et consommé dans la transaction de l'action, sous verrou par compte et par type ; une unité par compte, type, semaine et objet ; formule lue en base ; journaux en ajout seul | `plans.int` : « never lets requests at once take more than the quota », « counts one dossier per offer » ; `migrate.int` : unités et journal jamais réécrits |
+| 74 | Dépense d'IA incontrôlée (boucle, appels simultanés, échecs répétés) | pire cas réservé avant chaque appel, sous verrou unique ; plafond de la formule par semaine, plafond global par mois ; réservations expirées ignorées ; un message ou un document à la fois, limites par jour et par heure | `ai.int` : « never lets calls at once cross a cap together », « holds every account together to the global cap of the month » |
+| 75 | Total des autres comptes lu par un compte | fonction `ai_spend_since` qui ne rend qu'un total, chemin de recherche figé, exécution retirée à `PUBLIC` | `migrate.int` : « give the runtime role the total spent by every account, never their rows » |
+| 76 | Changement de formule abusif (gratuité en usage ouvert, requête forgée) | nouvelle authentification ; audit ; paiement simulé refusé par la configuration en mode commercial | `plans.int` : changement tardif refusé, paiement fermé ; `config` : « refuses the simulated payment once Job4me is in commercial use » |
+| 77 | Consigne glissée dans une offre pour piloter le coach | aucun outil ; dossier de lecture préparé par le code, balises neutralisées ; actions d'une liste fermée, rattachées aux objets du compte ; geste de Mehdi et API normale | `coach.int` (worker) : piège resté donnée, alias inconnu écarté |
+| 78 | Identité ou données de recruteurs envoyées à Claude par le coach | identité jamais lue ; candidatures sans adresse ni nom de recruteur ; coordonnées retirées des annonces | `coach.int` (worker) : ni nom, ni e-mail, ni téléphone, ni adresse du recruteur dans les requêtes |
+| 79 | Invention dans les réponses d'entretien ou une relance | chaque ligne cite ses faits ; contrôle de l'ADR 0021 puis relecture par Claude Haiku ; ligne non relue bloquée ; brouillon bloqué non adoptable ; passage d'annonce vérifié mot pour mot ; points sur l'entreprise en questions seulement | `coach.int` (worker) : chiffre inventé et ligne jugée en trop bloqués ; `coach.int` (API) : brouillon bloqué refusé |
+| 80 | Chiffres inventés dans la note de stratégie | chiffres calculés par le code ; point écarté s'il cite un chiffre absent de ses statistiques ; aucune note sous trois candidatures | `coach.int` (worker) : « sets aside a figure of its own » |
+| 81 | Conversation du coach exposée (vie privée) | RLS ; jamais journalisée ; effaçable d'un geste, audit sans contenu ; conversation et notes effacées après 90 jours (Hypothèse) | `coach.int` (API) : effacement et audit sans contenu, isolation ; `coach.int` (worker) : purge |
+| 82 | Dossier préparé pour une offre au-delà du quota de propositions | une offre en attente n'a pas de dossier tant qu'elle n'est pas proposée ; une offre ajoutée à la main n'attend jamais | `selection.int` : « wait until they are proposed, and their dossier with them » |
 
 ## Risques acceptés pour la phase 0
 
@@ -155,6 +165,15 @@ Détail et raisons dans la [revue de sécurité de la phase 5](review-phase-5.md
 - **Jeton d'identité de Google lu sans vérifier sa signature** : reçu directement du point de jeton par TLS ; émetteur, audience et expiration vérifiés.
 - **Lecture des alertes non éprouvée** sur de vraies alertes : à sonder au premier exemplaire de chaque site (`alerts:probe`).
 - **Jours fériés inconnus** de la fenêtre d'envoi et des relances.
+
+## Risques acceptés pour la phase 6
+
+Détail et raisons dans la [revue de sécurité de la phase 6](review-phase-6.md).
+
+- **Total du mois de toute l'installation visible par chaque compte** : sans objet pour un seul compte ; réservé à l'administrateur en cas d'ouverture.
+- **Conseil du coach reprenant une consigne d'offre** : aucun outil, aucune action hors liste, rien sans le geste de Mehdi.
+- **Lien en minuscules dans un brouillon de relance** : relu par Claude Haiku, lu par Mehdi avant adoption, envoyé par la file avec ses règles.
+- **Export des données du compte absent** : la conversation y entrera avec l'export ; elle s'efface d'un geste d'ici là.
 
 ## Phase 2 (collecte), en cours
 

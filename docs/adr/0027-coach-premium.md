@@ -86,3 +86,14 @@ La spécification (section 8) donne à Premium un coach qui connaît le profil, 
   - le worker vérifie que le chiffre inventé est bloqué sans IA, qu'une ligne jugée en trop par la relecture est bloquée avec sa raison, et que le passage introuvable est signalé ;
   - il vérifie aussi que l'affirmation sur l'entreprise est écartée, que les lignes non relues restent bloquées, que rien n'est écrit en Basic, et que ni l'identité ni l'adresse du recruteur n'est envoyée ;
   - côté API : un document à la fois, pas de relance avant l'envoi, brouillon bloqué refusé, brouillon contrôlé adopté et visible dans l'aperçu de la relance, retour au modèle, refus une fois la relance programmée, Premium seulement, isolation entre comptes.
+
+## Mise en œuvre (lot 6, 30/11/2026)
+
+- **Note de stratégie** (`apps/worker/src/coach/strategy.ts`), chaque lundi à 7 h 53, après le résumé de la semaine (`ai.coach.strategy.cron`) :
+  - le code calcule les chiffres des quatre dernières semaines : candidatures envoyées, réponses et entretiens, par canal, par tranche de score, par source, effet des relances ;
+  - Claude Sonnet 5.5 en tire au plus 3 constats et 3 ajustements, chacun citant ses chiffres (`s1`…) ;
+  - un point qui cite un chiffre absent de ses statistiques est écarté, sans être montré ;
+  - sous 3 candidatures envoyées, ou en Basic, aucune note et aucune requête ;
+  - une notification signale la note, sur l'écran Coach.
+- **Conservation** : les notes s'effacent après 90 jours, comme la conversation (revue de sécurité, constat 1).
+- **Tests** : chiffres du code envoyés sans identité ni recruteur, point au chiffre inventé écarté, notification, rien sous le minimum ni en Basic, note visible sur l'écran Coach, purge.

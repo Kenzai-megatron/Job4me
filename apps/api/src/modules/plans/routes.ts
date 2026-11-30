@@ -4,6 +4,7 @@ import {
   quotaKinds,
   subscriptionChangeSchema,
   subscriptionViewSchema,
+  usageCostsSchema,
   usageViewSchema,
 } from '@job4me/contracts';
 import { withUser } from '@job4me/db';
@@ -19,6 +20,7 @@ import {
   planOf,
   subscriptionOf,
   unitsUsed,
+  weeklyCosts,
   weekStart,
 } from '@job4me/plans';
 import { mailsSentSince } from '@job4me/sending';
@@ -73,6 +75,21 @@ export function planRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           throw error;
         }
         return view(userId);
+      },
+    );
+
+    // The real cost of each week, by usage, and Basic on the same week (decision D3).
+    app.get(
+      '/api/usage/costs',
+      { schema: { response: { 200: usageCostsSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const weeks = await withUser(deps.db, userId, (tx) =>
+          weeklyCosts(tx, settings, userId, settings.plans.costWeeks, clock(deps)()),
+        );
+        return {
+          weeks: weeks.map((week) => ({ ...week, weekStart: week.weekStart.toISOString() })),
+        };
       },
     );
 

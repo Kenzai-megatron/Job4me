@@ -3,11 +3,12 @@ import type {
   ManualOfferResponse,
   SendRulesView,
   SubscriptionView,
+  UsageCosts,
   UsageView,
   WeeklySummary,
 } from '@job4me/contracts';
 import { and, eq, schema, withUser } from '@job4me/db';
-import { consume } from '@job4me/plans';
+import { consume, weekStart } from '@job4me/plans';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from './testing/app';
 import { signedInBrowser } from './testing/session';
@@ -240,5 +241,79 @@ describe('the quota of mails', () => {
       sent: 0,
       quota: 1,
     });
+  });
+});
+
+describe('the cost of the plans', () => {
+  it('measures each week by usage, and Basic on the same week from its unit costs', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'costs');
+    const week = weekStart(now, ctx.deps.config.settings.plans.timeZone);
+    await withUser(ctx.deps.db, userId, async (tx) => {
+      await tx.insert(schema.aiCalls).values([
+        {
+          userId,
+          usage: 'scoring_quick',
+          model: 'claude-haiku-5-5',
+          status: 'succeeded',
+          costUsd: 0.4,
+          plan: 'premium',
+        },
+        {
+          userId,
+          usage: 'document_writing',
+          model: 'claude-sonnet-5-5',
+          status: 'succeeded',
+          costUsd: 0.06,
+          plan: 'premium',
+        },
+        {
+          userId,
+          usage: 'coach_chat',
+          model: 'claude-sonnet-5-5',
+          status: 'succeeded',
+          costUsd: 0.5,
+          plan: 'premium',
+        },
+      ]);
+      // 400 offers scored (1/1000 $ each) and 2 dossiers (3 cents each).
+      const offers = await tx
+        .insert(schema.offers)
+        .values(Array.from({ length: 400 }, () => ({ userId })))
+        .returning({ id: schema.offers.id });
+      await tx.insert(schema.quotaUsage).values(
+        offers.map((offer) => ({
+          userId,
+          kind: 'ai_scored_offer',
+          weekStart: week,
+          ref: offer.id,
+          plan: 'premium',
+        })),
+      );
+      await tx.insert(schema.quotaUsage).values(
+        offers.slice(0, 2).map((offer) => ({
+          userId,
+          kind: 'dossier',
+          weekStart: week,
+          ref: offer.id,
+          plan: 'premium',
+        })),
+      );
+    });
+    const costs = (await browser.get('/api/usage/costs')).json<UsageCosts>();
+    expect(costs.weeks).toHaveLength(ctx.deps.config.settings.plans.costWeeks);
+    const [current] = costs.weeks;
+    const rate = ctx.deps.config.settings.ai.eurPerUsd;
+    expect(current!.plans).toEqual(['premium']);
+    expect(current!.totalEur).toBeCloseTo(0.96 * rate, 6);
+    expect(current!.byUsage.map((usage) => usage.usage)).toEqual([
+      'coach_chat',
+      'scoring_quick',
+      'document_writing',
+    ]);
+    expect(current!.units).toMatchObject({ aiScoredOffers: 400, dossiers: 2 });
+    // Basic: 150 offers at 1/1000 $, one dossier at 3 cents, no coach.
+    expect(current!.basicEstimateEur).toBeCloseTo((0.15 + 0.03) * rate, 6);
+    // The previous weeks are there, empty.
+    expect(costs.weeks[1]).toMatchObject({ totalEur: 0, byUsage: [], plans: [] });
   });
 });

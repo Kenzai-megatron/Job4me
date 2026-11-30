@@ -40,6 +40,8 @@ export const coachViewSchema = z.object({
   /** False: the plan does not include the coach (Basic). */
   allowed: z.boolean(),
   messages: z.array(coachMessageSchema),
+  /** The latest strategy note of the week, written on Monday morning. */
+  strategy: z.lazy(() => coachDocumentSchema).nullable(),
   /** A reply is on its way: no new message until it comes. */
   pending: z.boolean(),
   limits: z.object({

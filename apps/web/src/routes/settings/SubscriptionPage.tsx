@@ -6,7 +6,7 @@ import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import { subscriptionQuery, usageQuery } from '../../api/plans';
+import { subscriptionQuery, usageCostsQuery, usageQuery } from '../../api/plans';
 import { errorMessage } from '../../components/errors';
 import { useWithReauth } from '../../components/ReauthProvider';
 import { SettingsTabs } from './SettingsTabs';
@@ -91,6 +91,53 @@ function SpendList({ ai }: { ai: UsageView['ai'] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** The real cost of the weeks, by usage, and what Basic would have cost (decision D3). */
+function CostsCard() {
+  const { t } = useTranslation();
+  const costs = useQuery(usageCostsQuery);
+  const weeks = costs.data?.weeks.filter((week) => week.totalEur > 0 || week.byUsage.length > 0);
+  return (
+    <Card aria-labelledby="subscription-costs-title">
+      <div className="flex flex-col gap-3">
+        <h2 id="subscription-costs-title" className="text-lg font-semibold">
+          {t('subscription.costsTitle')}
+        </h2>
+        <p className="text-sm text-muted">{t('subscription.costsIntro')}</p>
+        {costs.isError ? <Alert tone="error">{errorMessage(t, costs.error)}</Alert> : null}
+        {weeks && weeks.length === 0 ? (
+          <p className="text-sm">{t('subscription.costsEmpty')}</p>
+        ) : null}
+        {weeks && weeks.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-line">
+            {weeks.map((week) => (
+              <li key={week.weekStart} className="flex flex-col gap-1 py-3 text-sm">
+                <span className="font-semibold">
+                  {t('subscription.costsWeek', {
+                    date: formatDate(week.weekStart),
+                    amount: euros(week.totalEur),
+                    plans: week.plans.map((plan) => t(`subscription.plans.${plan}`)).join(', '),
+                  })}
+                </span>
+                <span className="text-muted">
+                  {t('subscription.costsBasic', { amount: euros(week.basicEstimateEur) })}
+                </span>
+                <span className="text-muted">
+                  {week.byUsage
+                    .map(
+                      (usage) =>
+                        `${t(`ai.usages.${usage.usage}`, { defaultValue: usage.usage })} ${euros(usage.eur)}`,
+                    )
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </Card>
   );
 }
 
@@ -266,6 +313,8 @@ export function SubscriptionPage() {
               ))}
             </div>
           </section>
+
+          <CostsCard />
 
           <Card aria-labelledby="subscription-history-title">
             <div className="flex flex-col gap-2">

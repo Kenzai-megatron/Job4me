@@ -1,4 +1,9 @@
-import { coachMessageInputSchema, coachViewSchema, QUEUES } from '@job4me/contracts';
+import {
+  coachDocumentSchema,
+  coachMessageInputSchema,
+  coachViewSchema,
+  QUEUES,
+} from '@job4me/contracts';
 import {
   and,
   desc,
@@ -69,9 +74,32 @@ export function coachRoutes(deps: AppDeps): FastifyPluginAsyncZod {
         createdAt: row.createdAt.toISOString(),
       };
     });
+    const [note] = await tx
+      .select()
+      .from(schema.coachDocuments)
+      .where(
+        and(
+          eq(schema.coachDocuments.userId, userId),
+          eq(schema.coachDocuments.kind, 'strategy_note'),
+          eq(schema.coachDocuments.status, 'done'),
+        ),
+      )
+      .orderBy(desc(schema.coachDocuments.createdAt))
+      .limit(1);
     return {
       allowed: plan.features.coach,
       messages: shown,
+      strategy: note
+        ? coachDocumentSchema.parse({
+            id: note.id,
+            kind: note.kind,
+            applicationId: null,
+            status: note.status,
+            errorCode: note.errorCode,
+            content: note.content,
+            createdAt: note.createdAt.toISOString(),
+          })
+        : null,
       pending: shown.some((message) => message.status === 'queued' || message.status === 'running'),
       limits: {
         messageChars: limits.messageChars,
