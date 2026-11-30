@@ -488,6 +488,36 @@ collect:
       enabledByDefault: true
       maxAgeDays: 60
       params: { pageSize: 100 }
+    # Public employment (ADR 0028; docs/SOURCES.md, section 2.1): public pages, personal use, Tuesday
+    # and Friday, 3 s between two pages, one try. The VDAB's « jobs voor » page of each priority
+    # keyword (a keyword without a page is skipped); the EU institutions' posts in Belgium still
+    # open; the Brussels regional bodies' posts. BOSA's travaillerpour.be is not read: it serves an
+    # anti-robot challenge in JavaScript (30/11/2026).
+    vdab:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 180000
+      retries: 0
+      maxPages: 1
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
+      maxAgeDays: 60
+    eu_careers:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 180000
+      retries: 0
+      maxPages: 7
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
+    talent_brussels:
+      weekdays: [2, 5]
+      pauseMs: 3000
+      budgetMs: 120000
+      retries: 0
+      maxPages: 4
+      cooldownHoursAfterBlock: 0
+      enabledByDefault: true
     # The career pages of the employers Mehdi follows (ADR 0028; docs/SOURCES.md, section 2.6): the
     # API of their recruitment software, twice a week like the public pages, one try, 3 s between
     # two requests; only the offers located in Belgium are kept, and the first descriptions read

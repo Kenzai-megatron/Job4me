@@ -105,3 +105,17 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
 - **Dates** : « Publiée le : 30-11-26 » se lit ; le normaliseur essaie désormais « publiée le » avant « publiée ».
 - **Vérification réelle** (30/11/2026) : Robert Half 25 offres valides sur 25, Michael Page 30 sur 30, Morgan Philips 10 sur 10, Profile Group 6 sur 6.
 
+## Mise en œuvre (lot 4, 30/11/2026)
+
+- **Pages métier du VDAB** (`vdab`) : la page « jobs voor » de chaque mot-clé prioritaire, son adresse tirée du mot-clé (« Contrôleur de gestion » donne `controleur-de-gestion`), 60 jours au plus.
+  - Le VDAB rabat une page inconnue sur une voisine par une redirection 301. Le client HTTP peut désormais **ne pas suivre** une redirection (`redirects: 'stop'`) : la réponse 301 dit que le mot-clé n'a pas de page, tout comme un 404. Ce n'est ni une panne ni un avertissement.
+  - Les offres gardent leur mot-clé (lot 1).
+- **EU Careers** (`eu_careers`) : sept pages de vingt postes. Sont gardés les postes d'agents temporaires et contractuels situés en Belgique et encore ouverts : la date affichée est la **date limite**, pas la publication. Les experts nationaux détachés sont écartés, car ils doivent déjà être fonctionnaires. La description rappelle la nationalité d'un État membre exigée et la date limite, pour la notation.
+- **talent.brussels** (`talent_brussels`) : les commentaires du mode débogage de Drupal sont retirés avant la lecture. Chaque poste est listé en français et en néerlandais : la version française est gardée. Le lieu est Bruxelles.
+- **BOSA n'est pas lu** : travaillerpour.be sert désormais un défi anti-robot en JavaScript. Il n'est pas contourné : les postes fédéraux arrivent par Actiris, le VDAB et le Forem.
+- Les trois sources sont des pages publiques réservées à l'usage personnel, lues le mardi et le vendredi, avec 3 s entre deux pages et un seul essai.
+- **Vérification réelle** (30/11/2026) :
+  - EU Careers : 13 postes ouverts en Belgique sur la première page ;
+  - talent.brussels : 6 postes en français sur 10 cartes ;
+  - VDAB : 21 offres récentes sur 28, la page inconnue ignorée sans suivre sa redirection.
+
