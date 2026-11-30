@@ -31,3 +31,5 @@ Chaque décision structurante de Job4me tient dans une fiche courte : contexte, 
 | [0025](0025-suivi-relances-alertes.md) | Suivi des candidatures, relances et alertes e-mail | Acceptée le 29/11/2026 |
 | [0026](0026-formules-quotas-plafonds.md) | Formules, quotas et plafonds de dépense | Acceptée le 30/11/2026 |
 | [0027](0027-coach-premium.md) | Coach Premium | Acceptée le 30/11/2026 |
+| [0028](0028-mesure-et-nouvelles-sources.md) | Mesure par source et par mot-clé, nouvelles sources | Acceptée le 30/11/2026 |
+| [0029](0029-export-et-suppression.md) | Export et suppression des données du compte | Acceptée le 30/11/2026 |
