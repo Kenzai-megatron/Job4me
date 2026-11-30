@@ -9,5 +9,6 @@ export * from './jobs';
 export * from './mail';
 export * from './profile';
 export * from './push';
+export * from './sending';
 export * from './session';
 export * from './applications';

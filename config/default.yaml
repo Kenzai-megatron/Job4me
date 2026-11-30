@@ -60,6 +60,55 @@ mail:
     # « Envoyer un test » goes to Mehdi's own address.
     testSendsPerHour: 5
 
+# The sending rules (plan of phase 5, section 5; ADR 0024). Mehdi's values (Settings > Envois)
+# start from these defaults and stay within these bounds.
+sending:
+  defaults:
+    minScore: 85
+    # ISO weekdays, Monday to Friday; from 8 to 18, Brussels time (Hypothèse).
+    windowDays: [1, 2, 3, 4, 5]
+    windowStartHour: 8
+    windowEndHour: 18
+    # Hypothèse: 30 minutes to cancel, with a notification.
+    cancelDelayMinutes: 30
+    # Hypothèse: one application per employer and per 90 days.
+    companyIntervalDays: 90
+  bounds:
+    # Never under 80 (specification, section 7).
+    minScore: { min: 80, max: 100 }
+    cancelDelayMinutes: { min: 5, max: 1440 }
+    companyIntervalDays: { min: 0, max: 365 }
+  # Hypothèse: 10 real mails per 7 days (the Premium quota) until the formulas of phase 6.
+  weeklyQuota: 10
+  # Hypothèse: a fourth mail within an hour suspends the queue.
+  suspendAbovePerHour: 3
+  maxExcludedKeywords: 50
+  # Free and private mailboxes: an address there needs Mehdi's approval.
+  freeMailDomains:
+    - gmail.com
+    - googlemail.com
+    - outlook.com
+    - outlook.be
+    - hotmail.com
+    - hotmail.be
+    - hotmail.fr
+    - live.com
+    - live.be
+    - msn.com
+    - yahoo.com
+    - yahoo.fr
+    - icloud.com
+    - me.com
+    - proton.me
+    - protonmail.com
+    - gmx.com
+    - gmx.net
+    - skynet.be
+    - telenet.be
+    - scarlet.be
+    - voo.be
+    - proximus.be
+
 push:
   # VAPID contact: set your own mailto: or https: address in config/local.yaml.
   vapidSubject: mailto:job4me@example.invalid

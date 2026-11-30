@@ -54,6 +54,7 @@ export {
 export {
   type ContractKind,
   contractsOf,
+  excludedEmployer,
   languagesIn,
   screen,
   type ScreenOffer,

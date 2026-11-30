@@ -1,0 +1,20 @@
+{
+  "name": "@job4me/sending",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The sending rules of applications: recipient, window, rules and final checks (ADR 0024)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@job4me/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@job4me/tooling": "workspace:*"
+  }
+}

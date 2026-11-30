@@ -77,7 +77,7 @@ function summaryOf(row: DossierRow) {
   });
 }
 
-async function dossierRow(tx: Transaction, userId: string, id: string) {
+export async function dossierRow(tx: Transaction, userId: string, id: string) {
   const [row] = await tx
     .select()
     .from(schema.dossiers)
@@ -94,7 +94,11 @@ async function dossierOfOffer(tx: Transaction, userId: string, offerId: string) 
 }
 
 /** The dossier with the current version of its three documents. */
-async function loadDossier(tx: Transaction, userId: string, row: DossierRow): Promise<Dossier> {
+export async function loadDossier(
+  tx: Transaction,
+  userId: string,
+  row: DossierRow,
+): Promise<Dossier> {
   const documents = await tx
     .select()
     .from(schema.documents)

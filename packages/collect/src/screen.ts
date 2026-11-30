@@ -120,16 +120,24 @@ export interface ScreenOffer {
 
 const DAY_MS = 86_400_000;
 
+/**
+ * Every word of an excluded name in the employer's: « Deloitte » sets « Deloitte Digital » aside,
+ * never the reverse (an offer is never lost to a narrower name). The screen and the sending
+ * rules (ADR 0024) share it.
+ */
+export function excludedEmployer(
+  companies: readonly string[],
+  excludedNames: readonly string[],
+): boolean {
+  const excluded = excludedNames.map(employerWords).filter((words) => words.length);
+  const named = companies.map(employerWords);
+  return named.some((words) => excluded.some((rule) => rule.every((word) => words.includes(word))));
+}
+
 /** Why the offer is set aside, or null when it is kept. */
 export function screen(offer: ScreenOffer, profile: ScreenProfile): ExclusionReason | null {
   if (offer.manual) return null;
-  // Every word of an excluded name in the employer's: « Deloitte » sets « Deloitte Digital »
-  // aside, never the reverse (an offer is never lost to a narrower name).
-  const excluded = profile.excludedCompanies.map(employerWords).filter((words) => words.length);
-  const named = offer.companies.map(employerWords);
-  if (named.some((words) => excluded.some((rule) => rule.every((word) => words.includes(word))))) {
-    return 'excluded_company';
-  }
+  if (excludedEmployer(offer.companies, profile.excludedCompanies)) return 'excluded_company';
   if (offer.postedOn) {
     const age = (Date.parse(profile.today) - Date.parse(offer.postedOn)) / DAY_MS;
     if (age > profile.maxAgeDays) return 'too_old';

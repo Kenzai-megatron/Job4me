@@ -273,5 +273,26 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   await page.goto('/settings/mail?link=%3Cscript%3E');
   await expect(page.getByRole('heading', { name: 'Boîte mail', level: 1 })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // Settings > Envois (phase 5, lot 3a): test mode on and approval by default; the stop button
+  // in one gesture, sending again after a fresh check; rules within their bounds.
+  await page
+    .getByRole('navigation', { name: 'Pages des paramètres' })
+    .getByRole('link', { name: 'Envois' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Envois', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Mode test : tout part vers votre propre adresse')).toBeChecked();
+  await expect(page.getByLabel('Envoi automatique selon ces règles')).not.toBeChecked();
+  await expect(page.getByLabel('Score minimum')).toHaveValue('85');
+  const sendingState = page.getByRole('region', { name: 'État des envois' });
+  await sendingState.getByRole('button', { name: 'Arrêter tous les envois' }).click();
+  await expect(sendingState.getByRole('alert')).toContainText('Envois arrêtés depuis le');
+  await expectAccessible(page);
+  await sendingState.getByRole('button', { name: 'Reprendre les envois' }).click();
+  await expect(sendingState.getByRole('button', { name: 'Arrêter tous les envois' })).toBeVisible();
+  await page.getByLabel('Score minimum').fill('90');
+  await page.getByRole('button', { name: 'Enregistrer les règles' }).click();
+  await expect(page.getByRole('status')).toHaveText('Règles enregistrées.');
+  await expect(page.getByLabel('Score minimum')).toHaveValue('90');
   expect(problems).toEqual([]);
 });

@@ -6,6 +6,10 @@ import {
   mailLinkOutcomes,
   mailLinkings,
   mailTransports,
+  pieceProblems,
+  recipientReasons,
+  sendGates,
+  sendGuards,
   manualTransitions,
   aiUsages,
   benchmarkErrorCodes,
@@ -75,6 +79,10 @@ describe('translation files', () => {
       ...mailLinkings
         .filter((linking) => linking !== 'web' && linking !== 'command')
         .map((linking) => `mailbox.linkings.${linking}`),
+      ...sendGuards.map((guard) => `sending.guards.${guard}`),
+      ...sendGates.map((gate) => `sending.gates.${gate}`),
+      ...pieceProblems.map((problem) => `sending.pieces.${problem}`),
+      ...recipientReasons.map((reason) => `sending.recipientReasons.${reason}`),
     ];
     for (const key of expected) expect(french).toContain(key);
   });
