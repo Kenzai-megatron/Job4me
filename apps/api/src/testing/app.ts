@@ -15,6 +15,7 @@ export interface TestAppOptions extends BuildOptions {
   now?: () => Date;
   queue?: AppDeps['queue'];
   connectors?: AppDeps['connectors'];
+  mail?: AppDeps['mail'];
 }
 
 /** A fully wired API on a throwaway, migrated database (integration tests only). */
@@ -35,6 +36,7 @@ export async function createTestApp(options: TestAppOptions = {}) {
     ...(options.now ? { now: options.now } : {}),
     ...(options.queue ? { queue: options.queue } : {}),
     ...(options.connectors ? { connectors: options.connectors } : {}),
+    ...(options.mail ? { mail: options.mail } : {}),
   };
   const app = await buildApp(deps, options);
   await app.ready();

@@ -147,6 +147,19 @@ export const settingsSchema = z
       smtpHost: z.string().min(1),
       smtpPort: port,
       from: z.string().min(3).max(320),
+      /** The link with Google and the test sends (ADR 0023). */
+      gmail: z.object({
+        /** How long a link's single-use state stays valid. */
+        linkStateTtlMs: z
+          .number()
+          .int()
+          .min(60_000)
+          .max(30 * 60_000),
+        linkRequestsPerMinute: z.number().int().min(1).max(30),
+        /** Google's returns accepted per minute, from any address. */
+        callbackRequestsPerMinute: z.number().int().min(1).max(120),
+        testSendsPerHour: z.number().int().min(1).max(20),
+      }),
     }),
     push: z.object({
       vapidSubject: z
@@ -483,6 +496,11 @@ export interface Secrets {
   sourceKeys: Record<string, string | undefined>;
   vapidPublicKey: string | undefined;
   vapidPrivateKey: string | undefined;
+  /**
+   * The OAuth client of Mehdi's Google Cloud project, the JSON file the console downloads
+   * (ADR 0023): on the home machine only; empty or absent, no mailbox can be linked.
+   */
+  googleOAuthClient: string | undefined;
 }
 
 /** What the isolated extractor receives (ADR 0010): never the master key. */

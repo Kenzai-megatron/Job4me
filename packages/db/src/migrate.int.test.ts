@@ -55,6 +55,7 @@ describe('migrations', () => {
       'keyword_proposal_run',
       'language_level',
       'locality',
+      'mail_account',
       'master_cv',
       'offer',
       'offer_rating',
@@ -115,6 +116,7 @@ describe('migrations', () => {
       'document_version',
       'application',
       'application_event',
+      'mail_account',
     ]) {
       expect(guarded).toContain(table);
     }

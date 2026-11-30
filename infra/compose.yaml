@@ -94,12 +94,14 @@ services:
       JOB4ME_LISTEN_HOST: 0.0.0.0
       JOB4ME_IMPORT_KEY_FILE: /run/secrets/import_key
       JOB4ME_FILES_DIR: /var/lib/job4me/files
+      JOB4ME_GOOGLE_OAUTH_CLIENT_FILE: /run/secrets/google_oauth_client
     secrets:
       - db_app_password
       - master_key
       - import_key
       - vapid_public_key
       - vapid_private_key
+      - google_oauth_client
     volumes:
       # Imported files, encrypted (ADR 0010): a folder of this machine, owned by JOB4ME_UID.
       - ${JOB4ME_FILES_DIR:-../var/files}:/var/lib/job4me/files
@@ -211,6 +213,10 @@ secrets:
     file: ${JOB4ME_SECRETS_DIR:-../secrets}/vapid_public_key
   vapid_private_key:
     file: ${JOB4ME_SECRETS_DIR:-../secrets}/vapid_private_key
+  # Empty until the OAuth client of the Google Cloud project is written on the home machine
+  # (ADR 0023): no mailbox can be linked until then.
+  google_oauth_client:
+    file: ${JOB4ME_SECRETS_DIR:-../secrets}/google_oauth_client
 
 networks:
   # No route to the outside: the database is only reachable by the application.

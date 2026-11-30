@@ -45,6 +45,8 @@ function ensureSecrets(): Record<string, string> {
     serpapi_key: () => '',
     vapid_public_key: () => vapid.publicKey,
     vapid_private_key: () => vapid.privateKey,
+    // Left empty: the JSON file of the Google OAuth client, on the home machine (ADR 0023).
+    google_oauth_client: () => '',
   };
   const paths: Record<string, string> = {};
   for (const [name, generate] of Object.entries(values)) {
@@ -106,6 +108,7 @@ const lines = [
   `JOB4ME_FILES_DIR=${FILES_DIR}`,
   `JOB4ME_VAPID_PUBLIC_KEY_FILE=${secrets.vapid_public_key}`,
   `JOB4ME_VAPID_PRIVATE_KEY_FILE=${secrets.vapid_private_key}`,
+  `JOB4ME_GOOGLE_OAUTH_CLIENT_FILE=${secrets.google_oauth_client}`,
   // The demo source of the collection (no request at all): development only.
   ...(mode === 'dev' ? ['JOB4ME_COLLECT_DEMO_SOURCE=true'] : []),
 ];

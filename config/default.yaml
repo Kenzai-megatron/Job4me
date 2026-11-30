@@ -51,6 +51,14 @@ mail:
   smtpHost: 127.0.0.1
   smtpPort: 1025
   from: Job4me <job4me@example.invalid>
+  # The link with Google (ADR 0023): Gmail in production only, whatever this file says.
+  gmail:
+    # A link's single-use state lives 10 minutes.
+    linkStateTtlMs: 600000
+    linkRequestsPerMinute: 5
+    callbackRequestsPerMinute: 20
+    # « Envoyer un test » goes to Mehdi's own address.
+    testSendsPerHour: 5
 
 push:
   # VAPID contact: set your own mailto: or https: address in config/local.yaml.

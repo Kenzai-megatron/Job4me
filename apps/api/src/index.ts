@@ -3,6 +3,7 @@ import { ConfigError, loadConfig, loadSecrets } from '@job4me/config';
 import { connect, queueOptions } from '@job4me/db';
 import { PgBoss } from 'pg-boss';
 import { createLogger } from '@job4me/logger';
+import { parseGoogleClient } from '@job4me/mail';
 import { parseKey } from '@job4me/security';
 import { buildApp } from './app';
 import { deriveKeys } from './context';
@@ -38,6 +39,8 @@ async function main(): Promise<void> {
     queue: boss,
     vapidPublicKey: secrets.vapidPublicKey,
     webDistDir: process.env.JOB4ME_WEB_DIST,
+    // The environment picks the transport and Google's endpoints (production only, ADR 0023).
+    mail: { client: parseGoogleClient(secrets.googleOAuthClient) },
   });
 
   const shutdown = async (signal: string) => {

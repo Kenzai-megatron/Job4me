@@ -16,8 +16,11 @@ rules:
         - 'scripts/**'
         - '**/*.test.ts'
         - '**/testing/**'
-        # The polite client itself: the only place allowed to call fetch.
+        # The polite client itself: the only place allowed to call fetch for collection.
         - 'packages/collect/src/http.ts'
+        # Google's OAuth and Gmail endpoints for Mehdi's own mailbox (ADR 0023), not collection:
+        # fixed hosts, production only.
+        - 'packages/mail/src/google-http.ts'
     pattern-either:
       - pattern: fetch(...)
       - pattern: globalThis.fetch(...)

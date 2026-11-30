@@ -14,6 +14,12 @@ describe('maskUrl', () => {
     );
   });
 
+  it("masks the code and the state of Google's return (ADR 0023)", () => {
+    expect(maskUrl('/api/mail/oauth/callback?state=s3cr3t&code=4%2F0Ab&scope=gmail.send')).toBe(
+      '/api/mail/oauth/callback?state=[redacted]&code=[redacted]&scope=gmail.send',
+    );
+  });
+
   it('drops fragments, which carry enrollment tokens', () => {
     expect(maskUrl('/enroll#t=abcdef')).toBe('/enroll');
   });

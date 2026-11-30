@@ -1,3 +1,4 @@
+import { type MailLinkOutcome, mailLinkOutcomes } from '@job4me/contracts';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
@@ -20,6 +21,7 @@ import { MasterCvPage } from './routes/documents/MasterCvPage';
 import { ProfilePage } from './routes/profile/ProfilePage';
 import { SecurityPage } from './routes/settings/SecurityPage';
 import { AiPage } from './routes/settings/AiPage';
+import { MailPage } from './routes/settings/MailPage';
 import { ImportReviewPage } from './routes/profile/ImportReviewPage';
 import { OfferPage } from './routes/offers/OfferPage';
 import { OffersPage } from './routes/offers/OffersPage';
@@ -123,6 +125,16 @@ const aiRoute = createRoute({
   path: '/settings/ai',
   component: AiPage,
 });
+const mailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/settings/mail',
+  // Google's return lands here with its outcome (ADR 0023): only a known one is kept.
+  validateSearch: (search: Record<string, unknown>): { link?: MailLinkOutcome } => {
+    const link = mailLinkOutcomes.find((value) => value === search.link);
+    return link ? { link } : {};
+  },
+  component: MailPage,
+});
 
 const devRoutes = import.meta.env.DEV
   ? [
@@ -151,6 +163,7 @@ const routeTree = rootRoute.addChildren([
     importReviewRoute,
     securityRoute,
     aiRoute,
+    mailRoute,
   ]),
   ...devRoutes,
 ]);

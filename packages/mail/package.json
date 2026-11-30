@@ -1,0 +1,21 @@
+{
+  "name": "@job4me/mail",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mail of the applications: messages, transports (Gmail, Mailpit, simulated) and the link with Google (ADR 0023)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "nodemailer": "10.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@job4me/tooling": "workspace:*"
+  }
+}

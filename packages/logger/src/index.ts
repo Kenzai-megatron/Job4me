@@ -19,6 +19,8 @@ const SENSITIVE_PARAMS = new Set([
   'signature',
   'sig',
   't',
+  // The single-use state of a mail link (ADR 0023).
+  'state',
 ]);
 
 /** Masks secret query parameters and drops the fragment of a URL before it is logged. */
