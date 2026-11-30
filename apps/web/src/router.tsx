@@ -23,6 +23,7 @@ import { SecurityPage } from './routes/settings/SecurityPage';
 import { AiPage } from './routes/settings/AiPage';
 import { MailPage } from './routes/settings/MailPage';
 import { SendingPage } from './routes/settings/SendingPage';
+import { SubscriptionPage } from './routes/settings/SubscriptionPage';
 import { ImportReviewPage } from './routes/profile/ImportReviewPage';
 import { OfferPage } from './routes/offers/OfferPage';
 import { OffersPage } from './routes/offers/OffersPage';
@@ -141,6 +142,11 @@ const sendingRoute = createRoute({
   path: '/settings/sending',
   component: SendingPage,
 });
+const subscriptionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/settings/subscription',
+  component: SubscriptionPage,
+});
 
 const devRoutes = import.meta.env.DEV
   ? [
@@ -171,6 +177,7 @@ const routeTree = rootRoute.addChildren([
     aiRoute,
     mailRoute,
     sendingRoute,
+    subscriptionRoute,
   ]),
   ...devRoutes,
 ]);

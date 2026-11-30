@@ -4,6 +4,7 @@ import { Alert, Card } from '@job4me/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { usageQuery } from '../api/plans';
 import { summaryQuery } from '../api/summary';
 import { errorMessage } from '../components/errors';
 
@@ -19,11 +20,12 @@ const WEEK = ['topOffers', 'sent', 'replies', 'interviews', 'offers'] as const;
 
 /**
  * The summary of the week on the home page (phase 5 plan, section 6; ADR 0025): what waits for
- * Mehdi, what is scheduled, the quota, and what the week brought.
+ * Mehdi, what is scheduled, the quotas left (ADR 0026), and what the week brought.
  */
 export function WeekSummary() {
   const { t } = useTranslation();
   const query = useQuery(summaryQuery);
+  const usage = useQuery(usageQuery);
   const summary: WeeklySummary | undefined = query.data;
   const waiting = summary ? TO_DO.filter((key) => summary.toDo[key] > 0) : [];
 
@@ -83,10 +85,31 @@ export function WeekSummary() {
                   ))}
                 </ul>
               )}
-              <p className="text-sm text-muted">
-                {t('summary.quota', { sent: summary.quota.sent, quota: summary.quota.quota })}
-              </p>
             </section>
+            {usage.data ? (
+              <section aria-labelledby="home-quotas-title" className="flex flex-col gap-1">
+                <h3 id="home-quotas-title" className="font-semibold">
+                  {t('summary.quotasTitle')}
+                </h3>
+                <p className="text-sm">
+                  {usage.data.quotas
+                    .map((quota) =>
+                      t('summary.quotaItem', {
+                        label: t(`subscription.quotas.${quota.kind}`),
+                        used: quota.used,
+                        limit: quota.limit,
+                      }),
+                    )
+                    .join(' · ')}
+                </p>
+                <Link
+                  to="/settings/subscription"
+                  className="self-start text-sm font-medium text-accent underline underline-offset-4"
+                >
+                  {t('summary.quotasLink')}
+                </Link>
+              </section>
+            ) : null}
             <section aria-labelledby="home-week-numbers-title" className="flex flex-col gap-1">
               <h3 id="home-week-numbers-title" className="font-semibold">
                 {t('summary.weekTitle')}

@@ -334,13 +334,52 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
   await expect(page.getByRole('status')).toHaveText('Règles enregistrées.');
   await expect(page.getByLabel('Score minimum')).toHaveValue('90');
 
-  // The home page (phase 5, lot 4): the summary of the week and the state of the sending.
+  // Settings > Abonnement (phase 6, lot 1): Premium by default; the week's quotas count the two
+  // dossiers prepared above. Basic, by a simulated payment, leaves one dossier a week: over it.
+  await page
+    .getByRole('navigation', { name: 'Pages des paramètres' })
+    .getByRole('link', { name: 'Abonnement' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Abonnement', level: 1 })).toBeVisible();
+  const plan = page.getByRole('region', { name: 'Votre formule' });
+  await expect(plan).toContainText('Premium : 24,99 € TTC par mois, paiement simulé.');
+  const quotas = page.getByRole('region', { name: 'Quotas de la semaine' });
+  await expect(quotas.getByRole('progressbar', { name: 'Dossiers préparés' })).toHaveAttribute(
+    'aria-valuenow',
+    '2',
+  );
+  await expect(quotas).toContainText('2 sur 10');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Passer en Basic' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Passer en Basic ?' });
+  await expect(confirm).toContainText('aucune carte, aucun prélèvement');
+  await confirm.getByRole('button', { name: 'Passer en Basic' }).click();
+  await expect(page.getByRole('status')).toHaveText('Formule Basic en vigueur.');
+  await expect(plan).toContainText('Basic : 9,99 € TTC par mois, paiement simulé.');
+  await expect(quotas).toContainText('2 sur 1');
+  await expect(page.getByRole('region', { name: 'Changements de formule' })).toContainText(
+    'de Premium à Basic, 9,99 € TTC par mois, paiement simulé',
+  );
+  await expectAccessible(page);
+
+  // The home page (phase 5, lot 4): the summary of the week and the state of the sending; the
+  // quotas left (phase 6, lot 1).
   await page.getByRole('link', { name: 'Accueil' }).first().click();
   const week = page.getByRole('region', { name: 'Cette semaine' });
   await expect(week).toContainText('1 mail à approuver');
   await expect(week).toContainText('Aucun envoi programmé.');
   await expect(week).toContainText('1 candidature envoyée');
   await expect(page.getByRole('region', { name: 'État des envois' })).toBeVisible();
+  await expect(week).toContainText('Dossiers préparés : 2 sur 1');
   await expectAccessible(page);
+
+  // Back to Premium, the plan of every day.
+  await page.getByRole('link', { name: "Voir l'abonnement" }).click();
+  await page.getByRole('button', { name: 'Passer en Premium' }).click();
+  await page
+    .getByRole('dialog', { name: 'Passer en Premium ?' })
+    .getByRole('button', { name: 'Passer en Premium' })
+    .click();
+  await expect(page.getByRole('status')).toHaveText('Formule Premium en vigueur.');
   expect(problems).toEqual([]);
 });

@@ -196,9 +196,9 @@ Exigé par `CLAUDE.md` avant toute fonction de paiement ou d'agent IA ; il compl
 ## 12. Ordre de réalisation
 
 0. **Plan et ADR** : ce plan validé ; ADR 0026 (formules, quotas et plafonds), ADR 0027 (coach).
-1. **Formules et moteur de quotas** : configuration, abonnement et changement simulé, comptage par semaine, écran Abonnement, quotas restants sur l'accueil.
+1. **Formules et moteur de quotas** : configuration, abonnement et changement simulé, comptage par semaine, écran Abonnement, quotas restants sur l'accueil. Les quotas des dossiers et des envois, simples, y sont branchés dès ce lot.
 2. **Quotas et plafonds branchés** :
-   - quotas des dossiers, des envois (la formule remplace la valeur fixe de la phase 5) et des offres notées par l'IA ;
+   - quota des offres notées par l'IA ;
    - plafonds en euros par formule et plafond global, avec réservation ;
    - formule gardée sur chaque appel.
 3. **Sélection et postes** : offres proposées dans le quota, surplus en attente, notification, accueil ; postes susceptibles d'intéresser.

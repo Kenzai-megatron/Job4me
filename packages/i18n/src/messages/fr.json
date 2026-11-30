@@ -258,6 +258,7 @@
       "application.sent": "Candidature envoyée",
       "application.held": "Envoi remis à l’approbation",
       "application.to_verify": "Envoi à vérifier",
+      "subscription.changed": "Formule changée (paiement simulé)",
       "unknown": "Événement"
     }
   },

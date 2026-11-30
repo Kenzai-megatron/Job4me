@@ -181,7 +181,7 @@ describe('the quota of dossiers', () => {
   it('never lets requests at once take more than the quota', async () => {
     const { browser, userId } = await signedInBrowser(ctx, 'dossier-race');
     await browser.send('PUT', '/api/subscription', { plan: 'basic' });
-    const offers = [];
+    const offers: ManualOfferResponse['offer'][] = [];
     for (const title of ['Comptable A', 'Comptable B', 'Comptable C', 'Comptable D']) {
       offers.push(await offerFor(browser, userId, title));
     }
