@@ -21,13 +21,15 @@ import {
   type Transaction,
   withUser,
 } from '@job4me/db';
+import { nextInWindow, recipientOf, windowRules } from '@job4me/sending';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireSession } from '../auth/guards';
 import { loadOffers } from '../collect/offers';
-import { recipientOf, sendingOf } from '../sending/context';
+import { evaluationOf, sendingOf } from '../sending/evaluate';
+import { clock } from '../auth/clock';
 
 // Applications (phase 5 plan, sections 3 and 6; ADR 0025): one per dossier, followed from « dossier
 // prêt » to « archivée ». No mail leaves here: an application by a site is marked sent by Mehdi,
@@ -84,6 +86,17 @@ async function dossierStatusOf(tx: Transaction, userId: string, row: Application
   return (dossier?.status as DossierStatus | undefined) ?? null;
 }
 
+/** The application, locked until the transaction ends: the queue and Mehdi never cross. */
+async function lockedApplication(tx: Transaction, userId: string, id: string) {
+  const [row] = await tx
+    .select()
+    .from(schema.applications)
+    .where(and(eq(schema.applications.id, id), eq(schema.applications.userId, userId)))
+    .for('update');
+  if (!row) throw new HttpError(404, 'not_found');
+  return row;
+}
+
 async function applicationRow(tx: Transaction, userId: string, id: string) {
   const [row] = await tx
     .select()
@@ -114,6 +127,12 @@ async function loadApplication(
     dossierStatus,
     recipient: row.recipient,
     sending: await sendingOf(tx, deps, userId, row),
+    scheduledAt: row.scheduledAt?.toISOString() ?? null,
+    approvedAt: row.approvedAt?.toISOString() ?? null,
+    heldAt: row.heldAt?.toISOString() ?? null,
+    heldReasons: row.heldReasons ?? [],
+    sentTo: row.sentTo,
+    sentInTestMode: row.sentInTestMode,
     events: events.map((event) => ({
       fromStatus: event.fromStatus,
       toStatus: event.toStatus,
@@ -155,7 +174,7 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           // By mail when the offer gives an address, found by code (ADR 0024); else by its site.
           const recipient = await recipientOf(
             tx,
-            deps,
+            deps.config.settings,
             userId,
             dossier.offerId,
             dossier.offerCompany,
@@ -234,6 +253,106 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       },
     );
 
+    // « Approuver l'envoi » (decision D4): every guard checked now; the mail is scheduled after the
+    // cancellation delay, in the sending window, and the queue checks everything again then.
+    app.post(
+      '/api/applications/:id/approve',
+      { schema: { params: profileIdParamsSchema, response: { 200: applicationSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const now = clock(deps)();
+        return withUser(deps.db, userId, async (tx) => {
+          const row = await lockedApplication(tx, userId, request.params.id);
+          if (row.channel !== 'mail' || row.status !== 'awaiting_approval') {
+            throw new HttpError(409, 'status_not_allowed');
+          }
+          const { evaluation, rules } = await evaluationOf(tx, deps, userId, row);
+          if (evaluation.guards.length > 0) throw new HttpError(409, 'send_blocked');
+          const window = windowRules(rules).window;
+          const at = nextInWindow(
+            new Date(now.getTime() + rules.cancelDelayMinutes * 60_000),
+            window,
+          );
+          if (!at) throw new HttpError(409, 'send_blocked');
+          const [updated] = await tx
+            .update(schema.applications)
+            .set({
+              status: 'scheduled',
+              scheduledAt: at,
+              approvedAt: now,
+              heldAt: null,
+              heldReasons: null,
+              updatedAt: now,
+            })
+            .where(and(eq(schema.applications.id, row.id), eq(schema.applications.userId, userId)))
+            .returning();
+          await tx.insert(schema.applicationEvents).values({
+            userId,
+            applicationId: row.id,
+            fromStatus: row.status,
+            toStatus: 'scheduled',
+            actor: 'user',
+          });
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'application.approved',
+            outcome: 'success',
+            targetType: 'application',
+            targetId: row.id,
+            requestId: request.id,
+            metadata: {
+              scheduledAt: at.toISOString(),
+              testMode: rules.testMode,
+              gates: evaluation.gates.map((gate) => gate.name).join(','),
+            },
+          });
+          return loadApplication(tx, deps, userId, updated!);
+        });
+      },
+    );
+
+    // « Annuler » until the mail leaves: back to approval. Too late once the queue took it.
+    app.post(
+      '/api/applications/:id/cancel',
+      { schema: { params: profileIdParamsSchema, response: { 200: applicationSchema } } },
+      async (request) => {
+        const { userId } = requireSession(request);
+        const now = clock(deps)();
+        return withUser(deps.db, userId, async (tx) => {
+          const row = await lockedApplication(tx, userId, request.params.id);
+          if (row.status !== 'scheduled') throw new HttpError(409, 'status_not_allowed');
+          const [updated] = await tx
+            .update(schema.applications)
+            .set({
+              status: 'awaiting_approval',
+              scheduledAt: null,
+              approvedAt: null,
+              updatedAt: now,
+            })
+            .where(and(eq(schema.applications.id, row.id), eq(schema.applications.userId, userId)))
+            .returning();
+          await tx.insert(schema.applicationEvents).values({
+            userId,
+            applicationId: row.id,
+            fromStatus: 'scheduled',
+            toStatus: 'awaiting_approval',
+            actor: 'user',
+          });
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: userId,
+            action: 'application.cancelled',
+            outcome: 'success',
+            targetType: 'application',
+            targetId: row.id,
+            requestId: request.id,
+          });
+          return loadApplication(tx, deps, userId, updated!);
+        });
+      },
+    );
+
     // By mail to the offer's address, or through its site, while nothing is on its way.
     app.post(
       '/api/applications/:id/channel',
@@ -265,8 +384,9 @@ export function applicationRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           if (row.channel === channel) return loadApplication(tx, deps, userId, row);
           let recipient = row.recipient;
           if (channel === 'mail') {
-            recipient = (await recipientOf(tx, deps, userId, row.offerId, row.offerCompany))
-              .address;
+            recipient = (
+              await recipientOf(tx, deps.config.settings, userId, row.offerId, row.offerCompany)
+            ).address;
             if (!recipient) throw new HttpError(409, 'no_recipient');
           }
           const dossierStatus = await dossierStatusOf(tx, userId, row);

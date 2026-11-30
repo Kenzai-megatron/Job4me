@@ -140,6 +140,7 @@ services:
       JOB4ME_ADZUNA_APP_ID_FILE: /run/secrets/adzuna_app_id
       JOB4ME_ADZUNA_APP_KEY_FILE: /run/secrets/adzuna_app_key
       JOB4ME_SERPAPI_KEY_FILE: /run/secrets/serpapi_key
+      JOB4ME_GOOGLE_OAUTH_CLIENT_FILE: /run/secrets/google_oauth_client
     secrets:
       - db_app_password
       - master_key
@@ -150,6 +151,7 @@ services:
       - serpapi_key
       - vapid_public_key
       - vapid_private_key
+      - google_oauth_client
     networks:
       # Needs the Internet for push services today, job sources and APIs later.
       - internal

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { dossierStatuses } from './documents';
-import { applicationSendingSchema } from './sending';
+import { applicationSendingSchema, heldReasonSchema } from './sending';
 
 // The applications (phase 5 plan, sections 3 and 6; ADR 0025): one per offer, from its dossier,
 // its statuses those of the specification (section 7), each change kept in its history.
@@ -86,6 +86,15 @@ export const applicationSchema = applicationSummarySchema.extend({
   recipient: z.string().nullable(),
   /** What the sending rules say now, for an application by mail; null by the site. */
   sending: applicationSendingSchema.nullable(),
+  /** When the mail leaves, cancellable until then (ADR 0024). */
+  scheduledAt: z.string().nullable(),
+  approvedAt: z.string().nullable(),
+  /** Why the queue put it back to approval, and when. */
+  heldAt: z.string().nullable(),
+  heldReasons: z.array(heldReasonSchema),
+  /** Where the mail went: the employer, or Mehdi's own address in test mode. */
+  sentTo: z.string().nullable(),
+  sentInTestMode: z.boolean(),
   events: z.array(applicationEventSchema),
   /** The statuses Mehdi may move it to by hand. */
   next: z.array(z.enum(applicationStatuses)),

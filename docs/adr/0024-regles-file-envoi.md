@@ -46,3 +46,18 @@ Statut : acceptée le 29/11/2026 (plan de la phase 5, décision D4).
 - **Règles de Mehdi** (`send_rules`, une ligne par compte) : valeurs par défaut et bornes dans la configuration (`sending`), modifiées seulement après une nouvelle authentification. Le **bouton d'arrêt** se presse sans nouvelle authentification ; la reprise en demande une, et lève aussi une suspension.
 - **Statuts** : une candidature par mail dont le dossier est prêt attend l'approbation (« en attente d'approbation ») ; par le site, elle reste « dossier prêt ».
 - **Reste pour le lot 3b** : l'approbation et l'annulation, la file pg-boss avec le délai d'annulation, l'envoi par le worker (une seule fois, « à vérifier » après un plantage), le mode test à l'envoi, la suspension, les notifications et le bouton d'arrêt sur l'accueil.
+
+## Mise en œuvre (lot 3b de la phase 5, 30/11/2026) : approbation et file d'envoi
+
+- **Approuver l'envoi** (`POST /api/applications/:id/approve`) : toutes les gardes sont vérifiées à l'instant, puis le mail est programmé après le délai d'annulation, à la première heure ouverte de la fenêtre. Les portes fermées sont montrées à Mehdi avant qu'il approuve. **Annuler l'envoi** (`/cancel`) le remet en attente d'approbation tant que la file ne l'a pas pris.
+- **Bouton d'arrêt** : il remet aussitôt en attente chaque mail programmé, avec la raison ; il est aussi sur l'accueil.
+- **File** : le worker passe chaque minute (`sending.tickCron`), compte par compte, un mail à la fois, et c'est le seul code qui appelle le transport. Pour chaque mail dû :
+  - toutes les règles sont relues (les portes aussi pour un mail programmé sans Mehdi) ; une règle qui ne passe plus le remet en attente d'approbation, avec sa raison et une notification ;
+  - hors de la fenêtre, il est reporté à la prochaine ouverture ;
+  - au-delà de 3 mails en une heure, mode test compris, la file se **suspend** (notification ; la reprise demande une nouvelle authentification) ;
+  - « envoi en cours » est posé avant l'appel ; puis les pièces sont rendues des versions courantes (CV et lettre en PDF, en DOCX aussi si Mehdi l'a choisi), le jeton d'accès est demandé, et le mail part.
+- **Une seule fois** : un refus sûr (jeton, rendu, réponse 4xx de Gmail) remet le mail en attente ; un doute (délai dépassé, connexion perdue, erreur 5xx) le met « à vérifier ». Un mail resté « envoi en cours » plus de 10 minutes (`sending.staleSendingMinutes`) passe lui aussi « à vérifier ». La file ne renvoie jamais : Mehdi regarde ses mails envoyés et l'indique.
+- **Mode test** (par défaut) : le mail part vers l'adresse de Mehdi (la boîte liée, sinon celle du compte), l'objet commence par « [Test Job4me] » et la première ligne dit à qui il serait parti. Il ne compte pas dans le quota.
+- **Envoi automatique** : quand Mehdi l'active, un mail en attente qui passe toutes les règles est programmé seul, avec le même délai d'annulation et une notification. Un mail qu'une règle a retenu, ou que Mehdi a annulé, attend ensuite son approbation.
+- **Audit** : approbation, annulation, programmation, envoi en cours, envoi (mode test, transport, versions du CV, de la lettre et du mail, nombre de pièces), retenue avec ses raisons, « à vérifier », suspension.
+- **Partage** : l'évaluation des règles, les règles de Mehdi, les pièces, l'identité de l'en-tête et le jeton de la boîte sont dans `@job4me/sending` ; le rendu des documents est passé de l'API à `@job4me/render`, pour que le worker joigne les mêmes pièces que les exports.

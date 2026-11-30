@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { offers } from './collect-schema';
 import { dossiers } from './documents-schema';
 import { at, common, ownerPolicy } from './profile-schema';
@@ -27,6 +36,18 @@ export const applications = pgTable(
     followedUpAt: at('followed_up_at'),
     gmailMessageId: text('gmail_message_id'),
     gmailThreadId: text('gmail_thread_id'),
+    /** When Mehdi approved the mail (lot 3b); null for one the rules scheduled on their own. */
+    approvedAt: at('approved_at'),
+    /** Why the queue put the mail back to approval, and when (ADR 0024). */
+    heldAt: at('held_at'),
+    heldReasons: jsonb('held_reasons').$type<{ name: string; detail?: string }[]>(),
+    /** Set before the call to the transport: a mail found in this state may have left. */
+    sendingAt: at('sending_at'),
+    /** Where the mail went: the employer's address, or Mehdi's own in test mode. */
+    sentTo: text('sent_to'),
+    sentInTestMode: boolean('sent_in_test_mode').notNull().default(false),
+    /** The versions of the documents sent (ADR 0024: which versions of which documents). */
+    sentVersions: jsonb('sent_versions').$type<{ cv: number; letter: number; mail: number }>(),
   },
   (t) => [
     uniqueIndex('application_dossier_idx').on(t.dossierId),

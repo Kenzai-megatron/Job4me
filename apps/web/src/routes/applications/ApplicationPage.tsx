@@ -4,13 +4,41 @@ import { Alert, Button, Card, Spinner, TextField } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { applicationQuery } from '../../api/applications';
 import { api, ApiError } from '../../api/client';
 import { safeLink } from '../../api/collect';
 import { errorMessage } from '../../components/errors';
 
-/** By mail: the recipient found in the offer, what holds the mail and what Mehdi decides. */
+/** A rule, a gate or a reason of the queue, as one sentence. */
+function findingText(t: TFunction, finding: { name: string; detail?: string | undefined }): string {
+  const detail = finding.detail ?? '';
+  switch (finding.name) {
+    case 'pieces':
+      return t(`sending.pieces.${detail || 'not_ready'}`);
+    case 'company_contacted':
+      return t('sending.gates.company_contacted', { date: detail ? formatDateTime(detail) : '' });
+    case 'recipient_doubt':
+      return t('sending.gates.recipient_doubt', {
+        reason: t(`sending.recipientReasons.${detail || 'other_domain'}`),
+      });
+    case 'score':
+      return detail ? t('sending.gates.score', { detail }) : t('sending.gates.noScore');
+    case 'confidence':
+      return t('sending.gates.confidence');
+    case 'window':
+    case 'send_failed':
+      return t(`sending.held.${finding.name}`, { detail });
+    default:
+      return t(`sending.guards.${finding.name}`, { detail });
+  }
+}
+
+/**
+ * By mail: the recipient found in the offer, what holds the mail, what Mehdi decides, then the
+ * approval, the cancellation until it leaves, and where it went (ADR 0024).
+ */
 function SendingSection({
   application,
   onChange,
@@ -19,24 +47,23 @@ function SendingSection({
   onChange: (updated: Application) => void;
 }) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'channel' | 'approve' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sending = application.sending;
   const switchable = ['to_review', 'ready', 'awaiting_approval'].includes(application.status);
 
-  const switchTo = async (channel: 'mail' | 'site') => {
-    setBusy(true);
+  const call = async (action: 'channel' | 'approve' | 'cancel', path: string, body: object) => {
+    setBusy(action);
     setError(null);
     try {
-      onChange(
-        await api.post<Application>(`/api/applications/${application.id}/channel`, { channel }),
-      );
+      onChange(await api.post<Application>(path, body));
     } catch (caught) {
       setError(errorMessage(t, caught));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+  const base = `/api/applications/${application.id}`;
 
   if (!sending) {
     return switchable && application.recipient ? (
@@ -52,8 +79,8 @@ function SendingSection({
           <Button
             className="self-start"
             variant="secondary"
-            loading={busy}
-            onClick={() => void switchTo('mail')}
+            loading={busy === 'channel'}
+            onClick={() => void call('channel', `${base}/channel`, { channel: 'mail' })}
           >
             {t('sending.application.byMail')}
           </Button>
@@ -63,6 +90,8 @@ function SendingSection({
   }
 
   const { recipient } = sending;
+  const others = recipient.candidates.filter((address) => address !== recipient.address);
+  const waiting = application.status === 'awaiting_approval';
   return (
     <Card aria-labelledby="application-sending-title">
       <div className="flex flex-col gap-3">
@@ -77,63 +106,104 @@ function SendingSection({
             })}
           </p>
         ) : null}
-        {recipient.candidates.filter((address) => address !== recipient.address).length > 0 ? (
+        {others.length > 0 ? (
           <p className="text-sm text-muted">
-            {t('sending.application.others', {
-              addresses: recipient.candidates
-                .filter((address) => address !== recipient.address)
-                .join(', '),
+            {t('sending.application.others', { addresses: others.join(', ') })}
+          </p>
+        ) : null}
+        {application.status === 'scheduled' && application.scheduledAt ? (
+          <p className="text-sm font-medium">
+            {t('sending.application.scheduled', {
+              date: formatDateTime(application.scheduledAt),
             })}
           </p>
         ) : null}
-        {sending.testMode ? (
-          <p className="text-sm font-medium">{t('sending.application.testMode')}</p>
+        {application.status === 'sending' ? (
+          <p className="text-sm font-medium">{t('sending.application.sendingNow')}</p>
         ) : null}
-        {sending.guards.length > 0 ? (
-          <Alert tone="error">
-            <p>{t('sending.application.guardsTitle')}</p>
+        {application.sentAt && application.sentTo ? (
+          <p className="text-sm font-medium">
+            {t(
+              application.sentInTestMode
+                ? 'sending.application.sentTest'
+                : 'sending.application.sent',
+              {
+                date: formatDateTime(application.sentAt),
+                to: application.sentTo,
+              },
+            )}
+          </p>
+        ) : null}
+        {application.status === 'to_verify' ? (
+          <Alert tone="error">{t('sending.application.toVerify')}</Alert>
+        ) : null}
+        {waiting && application.heldAt && application.heldReasons.length > 0 ? (
+          <Alert tone="info">
+            <p>{t('sending.application.held', { date: formatDateTime(application.heldAt) })}</p>
             <ul className="mt-1 list-disc pl-5">
-              {sending.guards.map((guard, index) => (
-                <li key={`${guard.name}-${index}`}>
-                  {guard.name === 'pieces'
-                    ? t(`sending.pieces.${guard.detail ?? 'not_ready'}`)
-                    : t(`sending.guards.${guard.name}`, { detail: guard.detail ?? '' })}
-                </li>
+              {application.heldReasons.map((reason, index) => (
+                <li key={`${reason.name}-${index}`}>{findingText(t, reason)}</li>
               ))}
             </ul>
           </Alert>
         ) : null}
-        {sending.gates.length > 0 ? (
+        {sending.testMode && (waiting || application.status === 'scheduled') ? (
+          <p className="text-sm font-medium">{t('sending.application.testMode')}</p>
+        ) : null}
+        {waiting && sending.guards.length > 0 ? (
+          <Alert tone="error">
+            <p>{t('sending.application.guardsTitle')}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {sending.guards.map((guard, index) => (
+                <li key={`${guard.name}-${index}`}>{findingText(t, guard)}</li>
+              ))}
+            </ul>
+          </Alert>
+        ) : null}
+        {waiting && sending.gates.length > 0 ? (
           <div className="text-sm">
             <p className="font-medium">{t('sending.application.gatesTitle')}</p>
             <ul className="mt-1 list-disc pl-5">
               {sending.gates.map((gate) => (
-                <li key={gate.name}>
-                  {gate.name === 'company_contacted' && gate.detail
-                    ? t('sending.gates.company_contacted', { date: formatDateTime(gate.detail) })
-                    : gate.name === 'recipient_doubt'
-                      ? t(`sending.gates.recipient_doubt`, {
-                          reason: t(`sending.recipientReasons.${gate.detail ?? 'other_domain'}`),
-                        })
-                      : gate.name === 'score' && !gate.detail
-                        ? t('sending.gates.noScore')
-                        : t(`sending.gates.${gate.name}`, { detail: gate.detail ?? '' })}
-                </li>
+                <li key={gate.name}>{findingText(t, gate)}</li>
               ))}
             </ul>
           </div>
         ) : null}
-        <p className="text-sm text-muted">{t('sending.application.notYet')}</p>
         {error ? <Alert tone="error">{error}</Alert> : null}
-        {switchable ? (
-          <Button
-            className="self-start"
-            variant="secondary"
-            loading={busy}
-            onClick={() => void switchTo('site')}
-          >
-            {t('sending.application.bySite')}
-          </Button>
+        <div className="flex flex-wrap gap-3">
+          {waiting && sending.guards.length === 0 ? (
+            <Button
+              loading={busy === 'approve'}
+              disabled={busy !== null}
+              onClick={() => void call('approve', `${base}/approve`, {})}
+            >
+              {t('sending.application.approve')}
+            </Button>
+          ) : null}
+          {application.status === 'scheduled' ? (
+            <Button
+              variant="danger"
+              loading={busy === 'cancel'}
+              disabled={busy !== null}
+              onClick={() => void call('cancel', `${base}/cancel`, {})}
+            >
+              {t('sending.application.cancel')}
+            </Button>
+          ) : null}
+          {switchable ? (
+            <Button
+              variant="secondary"
+              loading={busy === 'channel'}
+              disabled={busy !== null}
+              onClick={() => void call('channel', `${base}/channel`, { channel: 'site' })}
+            >
+              {t('sending.application.bySite')}
+            </Button>
+          ) : null}
+        </div>
+        {waiting && sending.guards.length === 0 ? (
+          <p className="text-sm text-muted">{t('sending.application.approveHint')}</p>
         ) : null}
       </div>
     </Card>

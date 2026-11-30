@@ -150,6 +150,9 @@ importers:
       '@job4me/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@job4me/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@job4me/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -235,9 +238,18 @@ importers:
       '@job4me/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@job4me/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
+      '@job4me/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@job4me/security':
         specifier: workspace:*
         version: link:../../packages/security
+      '@job4me/sending':
+        specifier: workspace:*
+        version: link:../../packages/sending
       pg-boss:
         specifier: 12.38.2
         version: 12.38.2(@opentelemetry/api@1.10.0)
@@ -443,9 +455,24 @@ importers:
 
   packages/sending:
     dependencies:
+      '@job4me/collect':
+        specifier: workspace:*
+        version: link:../collect
+      '@job4me/config':
+        specifier: workspace:*
+        version: link:../config
       '@job4me/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@job4me/db':
+        specifier: workspace:*
+        version: link:../db
+      '@job4me/mail':
+        specifier: workspace:*
+        version: link:../mail
+      '@job4me/security':
+        specifier: workspace:*
+        version: link:../security
     devDependencies:
       '@job4me/tooling':
         specifier: workspace:*

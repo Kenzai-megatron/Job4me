@@ -189,6 +189,10 @@ export const settingsSchema = z
       freeMailDomains: z.array(z.string().min(3)).max(200),
       /** Excluded keywords Mehdi may keep, and their length. */
       maxExcludedKeywords: z.number().int().min(0).max(200),
+      /** How often the queue looks for due mails (cron, Brussels time). */
+      tickCron: z.string().min(9),
+      /** A mail left « envoi en cours » longer than this may have left: Mehdi checks it. */
+      staleSendingMinutes: z.number().int().min(1).max(1440),
     }),
     push: z.object({
       vapidSubject: z

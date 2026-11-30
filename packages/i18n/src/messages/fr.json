@@ -201,6 +201,14 @@
       "sending.rules_changed": "Règles d’envoi modifiées",
       "sending.stopped": "Envois arrêtés",
       "sending.resumed": "Envois repris",
+      "sending.suspended": "Envois suspendus (trop d’envois en une heure)",
+      "application.approved": "Envoi approuvé",
+      "application.cancelled": "Envoi annulé",
+      "application.scheduled": "Envoi programmé par les règles",
+      "application.sending": "Envoi en cours",
+      "application.sent": "Candidature envoyée",
+      "application.held": "Envoi remis à l’approbation",
+      "application.to_verify": "Envoi à vérifier",
       "unknown": "Événement"
     }
   },
@@ -219,7 +227,18 @@
     "silentBody": "{{sources}} : rien lu au dernier passage, ou bien moins que d'habitude. Ouvrez l'écran Sources.",
     "topTitle": "Nouvelles offres à 80 ou plus",
     "topBody_one": "{{count}} nouvelle offre notée {{threshold}} ou plus : ouvrez Job4me pour la voir.",
-    "topBody_other": "{{count}} nouvelles offres notées {{threshold}} ou plus : ouvrez Job4me pour les voir."
+    "topBody_other": "{{count}} nouvelles offres notées {{threshold}} ou plus : ouvrez Job4me pour les voir.",
+    "sendScheduledTitle": "Candidature programmée",
+    "sendScheduledBody": "{{title}} part le {{date}} : annulez-la d’ici là si besoin.",
+    "sendSentTitle": "Candidature envoyée",
+    "sendSentBody": "{{title}} est partie vers {{to}}.",
+    "sendTestBody": "{{title}} : mail de test envoyé vers votre propre adresse.",
+    "sendHeldTitle": "Envoi remis à votre approbation",
+    "sendHeldBody": "{{title}} : une règle ne passait plus au moment de l’envoi. Rien n’est parti.",
+    "sendSuspendedTitle": "Envois suspendus",
+    "sendSuspendedBody": "Plus de {{count}} envois en une heure : rien ne part plus. Reprenez depuis Paramètres > Envois.",
+    "sendVerifyTitle": "Candidature à vérifier",
+    "sendVerifyBody": "{{title}} est peut-être partie : regardez vos mails envoyés, puis indiquez-le dans Job4me."
   },
   "scores": {
     "band80": "postuler aujourd'hui",
@@ -275,10 +294,13 @@
     "mail_link_unavailable": "La liaison depuis cet écran n’est pas possible sur ce serveur.",
     "mail_link_invalid": "La liaison de la boîte n’est plus valide : liez-la à nouveau depuis Paramètres > Boîte mail.",
     "mail_send_failed": "Le service de mail a refusé l’envoi ou n’a pas répondu : réessayez plus tard.",
-    "no_recipient": "L’annonce ne donne aucune adresse : la candidature passe par le site."
+    "no_recipient": "L’annonce ne donne aucune adresse : la candidature passe par le site.",
+    "send_blocked": "Une règle bloque cet envoi : la liste est sur la fiche de la candidature."
   },
   "mail": {
     "testSubject": "Job4me : mail de test",
+    "testPrefix": "[Test Job4me] ",
+    "testNotice": "Mode test : ce mail aurait été envoyé à {{to}}. Rien n’est parti chez l’employeur.",
     "testBody": "Ce message vérifie le chemin des mails de Job4me, de bout en bout. Il ne part que vers votre propre adresse : aucune candidature n'a été envoyée et aucune action n'est nécessaire."
   },
   "profile": {
@@ -1276,6 +1298,10 @@
       "company_contacted": "cet employeur a déjà reçu une candidature le {{date}} ;",
       "recipient_doubt": "l’adresse n’est pas celle de l’employeur : {{reason}} ;"
     },
+    "held": {
+      "window": "la fenêtre d’envoi n’a aucune heure ouverte ;",
+      "send_failed": "l’envoi a échoué ({{detail}}) : rien n’est parti ;"
+    },
     "application": {
       "title": "Envoi par mail",
       "recipient": "Destinataire : {{address}} ({{reason}}).",
@@ -1283,7 +1309,15 @@
       "testMode": "Mode test : le mail partira vers votre propre adresse, pas vers l’employeur.",
       "guardsTitle": "Rien ne peut partir tant que :",
       "gatesTitle": "À vous de juger avant d’approuver :",
-      "notYet": "L’approbation et la file d’envoi arrivent avec le prochain lot : aucun mail ne part encore.",
+      "approve": "Approuver l’envoi",
+      "approveHint": "Le mail partira après le délai d’annulation, dans la fenêtre d’envoi ; tout sera vérifié à nouveau à son départ.",
+      "scheduled": "Programmée : part le {{date}}, annulable d’ici là.",
+      "cancel": "Annuler l’envoi",
+      "sendingNow": "Envoi en cours…",
+      "sent": "Envoyée le {{date}} à {{to}}.",
+      "sentTest": "Envoyée en mode test le {{date}}, vers votre adresse {{to}}.",
+      "toVerify": "L’envoi a peut-être eu lieu : regardez vos mails envoyés, puis indiquez ci-dessous s’il est parti. Rien n’est renvoyé sans vous.",
+      "held": "Remise à votre approbation le {{date}} :",
       "bySite": "Postuler par le site plutôt",
       "byMail": "Postuler par mail",
       "mailPossible": "L’annonce donne une adresse : {{address}}."

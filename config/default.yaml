@@ -83,6 +83,10 @@ sending:
   # Hypothèse: a fourth mail within an hour suspends the queue.
   suspendAbovePerHour: 3
   maxExcludedKeywords: 50
+  # The queue looks for due mails every minute, one account and one mail at a time.
+  tickCron: '* * * * *'
+  # A mail still « envoi en cours » after 10 minutes may have left: « à vérifier », never resent.
+  staleSendingMinutes: 10
   # Free and private mailboxes: an address there needs Mehdi's approval.
   freeMailDomains:
     - gmail.com

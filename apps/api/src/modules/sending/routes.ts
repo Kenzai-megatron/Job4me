@@ -1,11 +1,11 @@
 import { sendRulesSchema, sendRulesViewSchema } from '@job4me/contracts';
-import { recordAudit, withUser } from '@job4me/db';
+import { and, eq, recordAudit, schema, withUser } from '@job4me/db';
+import { mailsSentSince, rulesOf, writeRules } from '@job4me/sending';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { clock } from '../auth/clock';
 import { requireRecentAuth, requireSession } from '../auth/guards';
-import { mailsSentSince, rulesOf, writeRules } from './rules';
 
 // Settings > Envois (phase 5 plan, section 9; ADR 0024): Mehdi's rules, changed only after a fresh
 // identity check, and the stop button, one gesture, which only a fresh check lifts.
@@ -99,6 +99,33 @@ export function sendingRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           const current = await rulesOf(tx, userId, settings);
           if (current.stoppedAt) return;
           await writeRules(tx, userId, settings, { stoppedAt: now }, now);
+          // Every scheduled mail goes back to Mehdi's approval, with the reason.
+          const pulled = await tx
+            .update(schema.applications)
+            .set({
+              status: 'awaiting_approval',
+              scheduledAt: null,
+              approvedAt: null,
+              heldAt: now,
+              heldReasons: [{ name: 'stopped' }],
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(schema.applications.userId, userId),
+                eq(schema.applications.status, 'scheduled'),
+              ),
+            )
+            .returning({ id: schema.applications.id });
+          for (const { id } of pulled) {
+            await tx.insert(schema.applicationEvents).values({
+              userId,
+              applicationId: id,
+              fromStatus: 'scheduled',
+              toStatus: 'awaiting_approval',
+              actor: 'user',
+            });
+          }
           await recordAudit(tx, {
             actorType: 'user',
             actorUserId: userId,

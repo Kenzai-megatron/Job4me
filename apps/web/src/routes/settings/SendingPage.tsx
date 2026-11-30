@@ -20,8 +20,11 @@ import { SettingsTabs } from './SettingsTabs';
 
 const DAYS = ['1', '2', '3', '4', '5', '6', '7'];
 
-/** The stop button and the state of the queue: stopped, suspended, or sending. */
-function StopCard({ view }: { view: SendRulesView }) {
+/**
+ * The stop button and the state of the queue: stopped, suspended, or sending. On the home page
+ * too: one gesture stops everything (specification, section 7).
+ */
+export function StopCard({ view }: { view: SendRulesView }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const withReauth = useWithReauth();

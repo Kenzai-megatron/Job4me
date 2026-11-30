@@ -21,7 +21,10 @@
     "@job4me/i18n": "workspace:*",
     "@job4me/imports": "workspace:*",
     "@job4me/logger": "workspace:*",
+    "@job4me/mail": "workspace:*",
+    "@job4me/render": "workspace:*",
     "@job4me/security": "workspace:*",
+    "@job4me/sending": "workspace:*",
     "pg-boss": "12.38.2",
     "web-push": "4.0.0",
     "zod": "4.6.7"

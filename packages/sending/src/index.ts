@@ -1,3 +1,4 @@
+// Pure: the recipient, the window, the rules and the final check.
 export { checkPieces, type DocumentProblem, type DossierPieces } from './checks';
 export {
   chooseRecipient,
@@ -17,3 +18,22 @@ export {
   type SendRules,
 } from './rules';
 export { inWindow, nextInWindow, type SendWindow } from './window';
+// With the database: Mehdi's rules, the pieces, the identity of the header, the mailbox, and the
+// evaluation of an application.
+export {
+  type ApplicationEvaluation,
+  evaluateApplication,
+  offerTextOf,
+  recipientOf,
+  windowRules,
+} from './context';
+export { loadIdentity, NO_IDENTITY } from './identity';
+export {
+  accessTokenFor,
+  MailboxError,
+  mailboxOf,
+  refreshTokenAad,
+  refreshTokenOf,
+} from './mailbox';
+export { loadPieces, type Pieces } from './pieces';
+export { defaultRules, mailsSentSince, rulesOf, type StoredRules, writeRules } from './store';

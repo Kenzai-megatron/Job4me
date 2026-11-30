@@ -85,3 +85,12 @@ export const applicationSendingSchema = z.object({
   testMode: z.boolean(),
 });
 export type ApplicationSending = z.infer<typeof applicationSendingSchema>;
+
+/** Why the queue put a mail back to Mehdi's approval: a rule, the window, or a failed call. */
+export const heldReasonNames = [...sendGuards, ...sendGates, 'window', 'send_failed'] as const;
+export type HeldReasonName = (typeof heldReasonNames)[number];
+export const heldReasonSchema = z.object({
+  name: z.enum(heldReasonNames),
+  detail: z.string().optional(),
+});
+export type HeldReason = z.infer<typeof heldReasonSchema>;
