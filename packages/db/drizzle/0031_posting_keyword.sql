@@ -1,0 +1,2 @@
+ALTER TABLE "job_offer" ADD COLUMN "keyword" text;--> statement-breakpoint
+ALTER TABLE "job_offer" ADD CONSTRAINT "job_offer_keyword_check" CHECK ("job_offer"."keyword" is null or char_length("job_offer"."keyword") between 1 and 200);

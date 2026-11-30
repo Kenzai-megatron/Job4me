@@ -8,7 +8,15 @@ import {
   SourceSkipped,
 } from '@job4me/collect';
 import { loadConfig, type Settings } from '@job4me/config';
-import { connect, type DatabaseHandle, eq, readLocalities, schema, withUser } from '@job4me/db';
+import {
+  and,
+  connect,
+  type DatabaseHandle,
+  eq,
+  readLocalities,
+  schema,
+  withUser,
+} from '@job4me/db';
 import { createTestDatabase, type TestDatabase } from '@job4me/db/testing';
 import { createLogger } from '@job4me/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -441,6 +449,79 @@ describe('a collection pass', () => {
     expect(alpha).toMatchObject({ status: 'partial', errorCode: 'connector_error', readCount: 1 });
     expect(beta).toMatchObject({ status: 'failed', errorCode: 'invalid_response', readCount: 0 });
     expect(pages).toMatchObject({ status: 'succeeded', readCount: 2 });
+  });
+
+  it('keeps the keyword that first gave each posting, never rewritten (ADR 0028)', async () => {
+    const userId = await account([
+      ['comptable', true],
+      ['fiscaliste', false],
+    ]);
+    // Priority keywords come first: "comptable" gives id-0 and id-1, then "fiscaliste" gives
+    // them again with id-2.
+    const fetch = (url: string) =>
+      Promise.resolve(
+        url.includes('fiscaliste')
+          ? jobs('Fiscaliste', 'Fiscaliste junior', 'Fiscaliste senior')
+          : jobs('Comptable', 'Comptable junior'),
+      );
+    const first = await pass(userId, ['alpha']);
+    await runPass(deps([reader('alpha')], { fetch }), { userId, passId: first });
+    const keywordOf = async () =>
+      Object.fromEntries(
+        (await offersOf(userId)).map((offer) => [offer.externalId, offer.keyword]),
+      );
+    expect(await keywordOf()).toEqual({
+      'id-0': 'comptable',
+      'id-1': 'comptable',
+      'id-2': 'fiscaliste',
+    });
+
+    // A later pass where "fiscaliste" comes first keeps them; a posting stored without a keyword
+    // (before the measure) takes its next one.
+    await withUser(handle.db, userId, async (tx) => {
+      await tx
+        .update(schema.jobOffers)
+        .set({ keyword: null })
+        .where(and(eq(schema.jobOffers.userId, userId), eq(schema.jobOffers.externalId, 'id-1')));
+      for (const [keyword, priority] of [
+        ['comptable', false],
+        ['fiscaliste', true],
+      ] as const) {
+        await tx
+          .update(schema.searchKeywords)
+          .set({ priority })
+          .where(
+            and(
+              eq(schema.searchKeywords.userId, userId),
+              eq(schema.searchKeywords.keyword, keyword),
+            ),
+          );
+      }
+    });
+    const second = await pass(userId, ['alpha']);
+    await runPass(deps([reader('alpha')], { fetch }), { userId, passId: second });
+    expect(await keywordOf()).toEqual({
+      'id-0': 'comptable',
+      'id-1': 'fiscaliste',
+      'id-2': 'fiscaliste',
+    });
+  });
+
+  it('stores no keyword for a source without keywords', async () => {
+    const userId = await account();
+    const fixed = connector({
+      name: 'alpha',
+      family: 'fixed_list',
+      run: (context) => {
+        context.add([
+          { externalId: 'f-1', title: 'Comptable', url: 'https://jobs.example.org/f-1' },
+        ]);
+        return Promise.resolve();
+      },
+    });
+    const id = await pass(userId, ['alpha']);
+    await runPass(deps([fixed]), { userId, passId: id });
+    expect((await offersOf(userId)).map((offer) => offer.keyword)).toEqual([null]);
   });
 
   it('records one failing keyword out of several as a partial run', async () => {

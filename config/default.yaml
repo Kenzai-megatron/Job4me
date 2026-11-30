@@ -430,6 +430,14 @@ collect:
     history: 6
     minUsual: 10
     collapseRatio: 0.25
+  # Relevance by source and keyword (phase 7, ADR 0028): the last four weeks, week by week, on
+  # the Sources and Keywords screens. A source or a keyword running for 30 days without a single
+  # offer of 80 or more (scoring.alert.threshold) is flagged; Mehdi switches it off himself
+  # (decision D4). Hypothèse (specification, section 14): one offer of 80 or more a month.
+  relevance:
+    weeks: 4
+    flagDays: 30
+    minTop: 1
   manual:
     maxTextChars: 20000
     addsPerHour: 30

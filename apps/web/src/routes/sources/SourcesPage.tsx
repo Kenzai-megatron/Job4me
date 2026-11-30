@@ -1,4 +1,4 @@
-import type { CollectionPass, SourceSummary } from '@job4me/contracts';
+import type { CollectionPass, RelevanceWeek, SourceSummary } from '@job4me/contracts';
 import { formatDate, formatDateTime, formatNumber, localeFor } from '@job4me/i18n';
 import { Alert, Button, Card, CheckboxField } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,66 @@ function useDays() {
       : t('sources.days', {
           days: list.format(weekdays.map((day) => t(`sources.weekdays.${day}`))),
         });
+}
+
+/** "23/11": the Monday that starts a week, given as YYYY-MM-DD. */
+function useWeekLabel() {
+  const { i18n } = useTranslation();
+  const format = new Intl.DateTimeFormat(localeFor(i18n.language), {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: '2-digit',
+  });
+  return (start: string) => format.format(new Date(`${start}T00:00:00Z`));
+}
+
+/** The relevance of a source week by week (ADR 0028), the current week first. */
+function WeeksTable({ name, weeks }: { name: string; weeks: RelevanceWeek[] }) {
+  const { t } = useTranslation();
+  const label = useWeekLabel();
+  return (
+    <table className="w-full text-sm">
+      <caption className="sr-only">
+        {t('sources.weeks.caption', {
+          source: t(`sources.names.${name}`, { defaultValue: name }),
+        })}
+      </caption>
+      <thead>
+        <tr className="text-left text-muted">
+          <th scope="col" className="py-1 font-medium">
+            {t('sources.weeks.week')}
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            {t('sources.weeks.kept')}
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            {t('sources.weeks.scored')}
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            {t('sources.weeks.top')}
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            {t('sources.weeks.topOnly')}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {weeks.map((week) => (
+          <tr key={week.start} className="border-t border-line">
+            <th scope="row" className="py-1 text-left font-normal">
+              {week.current
+                ? t('sources.weeks.current', { date: label(week.start) })
+                : label(week.start)}
+            </th>
+            <td className="py-1 text-right">{formatNumber(week.kept)}</td>
+            <td className="py-1 text-right">{formatNumber(week.scored)}</td>
+            <td className="py-1 text-right font-semibold">{formatNumber(week.top)}</td>
+            <td className="py-1 text-right">{formatNumber(week.topOnly)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 function SourceCard({ source }: { source: SourceSummary }) {
@@ -128,18 +188,34 @@ function SourceCard({ source }: { source: SourceSummary }) {
             })}
           </p>
         ) : null}
+        {source.flag ? (
+          <p className="text-sm font-semibold text-danger">
+            {t('sources.flag', { count: source.flag.minTop, days: source.flag.days })}
+          </p>
+        ) : null}
         <p className="text-sm text-muted">
           {source.relevance.scored === 0
             ? t('sources.relevanceNone', { days: source.window.days })
-            : t('sources.relevance', {
-                percent: formatNumber(
-                  Math.round((100 * source.relevance.top) / source.relevance.scored),
-                ),
-                top: formatNumber(source.relevance.top),
-                scored: formatNumber(source.relevance.scored),
-                days: source.window.days,
-              })}
+            : [
+                t('sources.relevance', {
+                  percent: formatNumber(
+                    Math.round((100 * source.relevance.top) / source.relevance.scored),
+                  ),
+                  top: formatNumber(source.relevance.top),
+                  scored: formatNumber(source.relevance.scored),
+                  days: source.window.days,
+                }),
+                t('sources.relevanceOnly', { count: source.relevance.topOnly }),
+              ].join(', ')}
         </p>
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold text-accent">
+            {t('sources.weeks.title')}
+          </summary>
+          <div className="mt-2">
+            <WeeksTable name={source.name} weeks={source.relevance.weeks} />
+          </div>
+        </details>
         {source.runs.length > 1 ? (
           <details className="text-sm">
             <summary className="cursor-pointer font-semibold text-accent">
@@ -243,6 +319,20 @@ export function SourcesPage() {
                     read: formatNumber(source.alert.read ?? 0),
                     usual: formatNumber(source.alert.usual ?? 0),
                   })}
+                </li>
+              ) : null,
+            )}
+          </ul>
+        </Alert>
+      ) : null}
+
+      {data && data.sources.some((source) => source.flag) ? (
+        <Alert title={t('sources.flagBanner')}>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            {data.sources.map((source) =>
+              source.flag ? (
+                <li key={source.name}>
+                  {t(`sources.names.${source.name}`, { defaultValue: source.name })}
                 </li>
               ) : null,
             )}

@@ -598,7 +598,19 @@
       "sector": "Secteur",
       "motivations": "Motivations"
     },
-    "weightsTotal": "Total : {{total}} sur 100."
+    "weightsTotal": "Total : {{total}} sur 100.",
+    "keywordRelevance": {
+      "title": "Ce que rapportent vos mots-clés",
+      "intro": "Depuis le lundi {{date}} : les annonces gardées que chaque mot-clé a trouvées en premier, et celles notées 80 ou plus. Remplacez ceux qui ne rapportent rien.",
+      "notMeasured": "La mesure commence au prochain passage de collecte : chaque nouvelle annonce garde le mot-clé qui l'a trouvée.",
+      "brought_one": "{{count}} annonce",
+      "brought_other": "{{count}} annonces",
+      "top_one": "{{count}} notée 80 ou plus",
+      "top_other": "{{count}} notées 80 ou plus",
+      "sources": "par {{list}}",
+      "flag_one": "Aucune offre notée 80 ou plus en {{days}} jours : à remplacer ?",
+      "flag_other": "Moins de {{count}} offres notées 80 ou plus en {{days}} jours : à remplacer ?"
+    }
   },
   "imports": {
     "title": "Importer un CV ou LinkedIn",
@@ -860,7 +872,22 @@
     "quota": "Recherches restantes : {{remaining}} (au {{date}})",
     "relevance": "Pertinence sur {{days}} jours : {{percent}} % ({{top}} offres notées 80 ou plus sur {{scored}})",
     "history": "Passages récents",
-    "relevanceNone": "Pertinence sur {{days}} jours : aucune offre notée pour l'instant."
+    "relevanceNone": "Pertinence sur {{days}} jours : aucune offre notée pour l'instant.",
+    "relevanceOnly_one": "{{count}} trouvée nulle part ailleurs",
+    "relevanceOnly_other": "{{count}} trouvées nulle part ailleurs",
+    "flag_one": "Aucune offre notée 80 ou plus en {{days}} jours : à couper si rien ne change.",
+    "flag_other": "Moins de {{count}} offres notées 80 ou plus en {{days}} jours : à couper si rien ne change.",
+    "flagBanner": "Ces sources n'apportent plus d'offre notée 80 ou plus : à vous de décider si vous les coupez.",
+    "weeks": {
+      "title": "Semaine par semaine",
+      "caption": "Pertinence de {{source}} semaine par semaine",
+      "week": "Semaine du",
+      "current": "{{date}} (en cours)",
+      "kept": "Gardées",
+      "scored": "Notées",
+      "top": "80 ou plus",
+      "topOnly": "Seule ici"
+    }
   },
   "offers": {
     "title": "Offres",

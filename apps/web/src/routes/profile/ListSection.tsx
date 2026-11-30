@@ -177,12 +177,15 @@ export function ListSection({
   section,
   advice,
   extra,
+  after,
 }: {
   section: RubricSection;
   /** A line under the intro, such as the advised number of keywords. */
   advice?: string;
   /** Something more above the entries, such as the AI proposal of keywords. */
   extra?: ReactNode;
+  /** Something more below the entries, such as what each keyword brought. */
+  after?: ReactNode;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -317,6 +320,7 @@ export function ListSection({
           </Button>
         </div>
       )}
+      {after}
     </ProfileSection>
   );
 }

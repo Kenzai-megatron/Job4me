@@ -78,6 +78,9 @@ export async function runConnector(connector: Connector, options: RunOptions) {
   const warnings: CollectError[] = [];
   let read = 0;
   let quota: number | null = null;
+  // The keyword of each offer handed over, in order (ADR 0028).
+  const keywords: Array<string | null> = [];
+  let searching: string | null = null;
   const signal = new AbortController().signal;
   const http = new PoliteClient({
     source: connector.name,
@@ -109,7 +112,11 @@ export async function runConnector(connector: Connector, options: RunOptions) {
     log: createLogger({ name: 'test', level: 'silent' }),
     add(list, count) {
       offers.push(...list);
+      keywords.push(...list.map(() => searching));
       read += count ?? list.length;
+    },
+    searching(keyword) {
+      searching = keyword;
     },
     warn(error) {
       warnings.push(error);
@@ -124,5 +131,5 @@ export async function runConnector(connector: Connector, options: RunOptions) {
   } catch (caught) {
     error = caught;
   }
-  return { offers, read, warnings, quota, error, requests: http.requestCount };
+  return { offers, keywords, read, warnings, quota, error, requests: http.requestCount };
 }

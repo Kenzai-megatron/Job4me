@@ -1,4 +1,4 @@
-import type { Connector } from '../connector';
+import { type Connector, eachKeyword } from '../connector';
 import { localDate } from '../dates';
 import { fold } from '../text';
 
@@ -19,7 +19,7 @@ export const demoConnector: Connector = {
   secrets: [],
   run(context) {
     const day = localDate(context.now, context.timeZone);
-    for (const keyword of context.keywords) {
+    return eachKeyword(context, (keyword) => {
       const slug =
         fold(keyword)
           .replace(/[^a-z0-9]+/g, '-')
@@ -43,7 +43,7 @@ export const demoConnector: Connector = {
         });
         context.add(offers, offers.length);
       }
-    }
-    return Promise.resolve();
+      return Promise.resolve();
+    });
   },
 };

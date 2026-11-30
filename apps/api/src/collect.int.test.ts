@@ -845,13 +845,15 @@ describe('offers', () => {
       }
     });
     const listed = (await browser.get('/api/sources')).json<SourcesResponse>();
-    expect(listed.sources.find((source) => source.name === 'alpha')!.relevance).toEqual({
+    expect(listed.sources.find((source) => source.name === 'alpha')!.relevance).toMatchObject({
       scored: 4,
       top: 2,
+      topOnly: 2,
     });
-    expect(listed.sources.find((source) => source.name === 'pages')!.relevance).toEqual({
+    expect(listed.sources.find((source) => source.name === 'pages')!.relevance).toMatchObject({
       scored: 0,
       top: 0,
+      topOnly: 0,
     });
   });
 });
