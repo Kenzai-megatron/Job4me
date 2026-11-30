@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localTime, nextWeekStart, weekStart } from './index';
+import { localTime, monthStart, nextWeekStart, weekStart } from './index';
 
 describe('the week of the quotas', () => {
   it('starts on Monday at midnight, Brussels time', () => {
@@ -41,5 +41,20 @@ describe('the week of the quotas', () => {
       hour: 9,
       minute: 15,
     });
+  });
+
+  it('starts the month of the global cap on the first, at midnight, Brussels time', () => {
+    // 30 November 2026, winter time: 1 November, 00:00 (UTC+1).
+    expect(monthStart(new Date('2026-11-30T12:00:00Z')).toISOString()).toBe(
+      '2026-10-31T23:00:00.000Z',
+    );
+    // 15 October 2026, summer time: 1 October, 00:00 (UTC+2).
+    expect(monthStart(new Date('2026-10-15T12:00:00Z')).toISOString()).toBe(
+      '2026-09-30T22:00:00.000Z',
+    );
+    // 30 November at 23:30 UTC is already 1 December in Brussels.
+    expect(monthStart(new Date('2026-11-30T23:30:00Z')).toISOString()).toBe(
+      '2026-11-30T23:00:00.000Z',
+    );
   });
 });

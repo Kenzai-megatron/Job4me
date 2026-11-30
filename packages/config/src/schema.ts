@@ -301,11 +301,13 @@ export const settingsSchema = z
       }),
     }),
     ai: z.object({
-      /** Hypothèse (plan, decision P4): 2 $ per rolling week and 10 $ for the whole phase. */
-      caps: z.object({
-        weeklyUsd: z.number().min(0).max(1000),
-        totalUsd: z.number().min(0).max(10_000),
-      }),
+      /**
+       * The AI caps (ADR 0026): the week of an account against its plan's cap, and the month of
+       * every account together against this one (decision D4 of phase 6).
+       */
+      caps: z.object({ globalMonthlyEur: z.number().min(0).max(10_000) }),
+      /** Euros per dollar of Anthropic's prices, cautious (Hypothèse). */
+      eurPerUsd: z.number().min(0.5).max(2),
       timeoutMs: z.number().int().min(5000).max(600_000),
       maxRetries: z.number().int().min(0).max(5),
       /** Characters per token when estimating a request before sending it (low = cautious). */

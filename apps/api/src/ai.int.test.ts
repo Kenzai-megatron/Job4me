@@ -95,22 +95,29 @@ describe('AI usage', () => {
       ]),
     );
     const usage = (await alice.browser.get('/api/ai/usage')).json<AiUsageResponse>();
-    expect(usage.weekUsd).toBeCloseTo(0.252, 6);
-    expect(usage.totalUsd).toBeCloseTo(1.752, 6);
-    expect(usage.caps).toEqual(ctx.deps.config.settings.ai.caps);
+    // In euros, at the cautious rate of the configuration (ADR 0026); the week starts on Monday.
+    const rate = ctx.deps.config.settings.ai.eurPerUsd;
+    expect(usage.eurPerUsd).toBe(rate);
+    expect(usage.weekEur).toBeCloseTo(0.252 * rate, 6);
+    expect(usage.totalEur).toBeCloseTo(1.752 * rate, 6);
+    // The cap of the plan for the week, the global one for the month of every account.
+    expect(usage.plan).toBe('premium');
+    expect(usage.caps).toEqual({ weeklyEur: 3, monthlyEur: 15 });
+    expect(usage.monthEur).toBeGreaterThanOrEqual(usage.weekEur - 1e-9);
     // Spending by usage (phase 3 plan, section 10), in the order of the usages.
     expect(usage.byUsage.map((item) => item.usage)).toEqual([
       'cv_structuring',
       'keywords',
       'scoring_quick',
     ]);
-    expect(usage.byUsage[1]).toMatchObject({ weekUsd: 0, totalUsd: 1.5, calls: 1 });
-    expect(usage.byUsage[2]).toMatchObject({ weekUsd: 0.002, totalUsd: 0.002, calls: 1 });
+    expect(usage.byUsage[1]).toMatchObject({ weekEur: 0, calls: 1 });
+    expect(usage.byUsage[1]!.totalEur).toBeCloseTo(1.5 * rate, 6);
+    expect(usage.byUsage[2]!.weekEur).toBeCloseTo(0.002 * rate, 6);
     const structuring = usage.calls.find((call) => call.usage === 'cv_structuring');
     expect(structuring).toMatchObject({ inputTokens: 1000, cacheReadTokens: 100 });
     expect(Object.keys(usage.calls[0]!).sort()).toEqual([
       'cacheReadTokens',
-      'costUsd',
+      'costEur',
       'createdAt',
       'id',
       'inputTokens',
@@ -121,6 +128,8 @@ describe('AI usage', () => {
     ]);
 
     const theirs = (await bob.browser.get('/api/ai/usage')).json<AiUsageResponse>();
-    expect(theirs).toMatchObject({ weekUsd: 0, totalUsd: 0, byUsage: [], calls: [] });
+    expect(theirs).toMatchObject({ weekEur: 0, totalEur: 0, byUsage: [], calls: [] });
+    // The month of the global cap counts every account: Alice's calls of this week included.
+    expect(theirs.monthEur).toBeGreaterThanOrEqual(usage.weekEur - 1e-9);
   });
 });

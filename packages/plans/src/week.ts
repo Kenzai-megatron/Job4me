@@ -51,3 +51,41 @@ export function weekStart(now: Date, timeZone = 'Europe/Brussels'): Date {
 export function nextWeekStart(now: Date, timeZone = 'Europe/Brussels'): Date {
   return weekStart(new Date(weekStart(now, timeZone).getTime() + (7 * 24 + 2) * HOUR_MS), timeZone);
 }
+
+/** The offset of the time zone at a moment, in minutes: local time minus UTC. */
+function offsetAt(date: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value ?? 0);
+  const local = Date.UTC(
+    part('year'),
+    part('month') - 1,
+    part('day'),
+    part('hour'),
+    part('minute'),
+  );
+  return Math.round((local - Math.floor(date.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+/**
+ * The first day of the month of `now`, 00:00 in the time zone: the month of the global AI cap
+ * (decision D4 of phase 6). The changes of time never fall at midnight on the first.
+ */
+export function monthStart(now: Date, timeZone = 'Europe/Brussels'): Date {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value ?? 0);
+  const midnight = Date.UTC(part('year'), part('month') - 1, 1);
+  const guess = midnight - offsetAt(new Date(midnight), timeZone) * 60_000;
+  return new Date(midnight - offsetAt(new Date(guess), timeZone) * 60_000);
+}

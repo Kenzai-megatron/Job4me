@@ -10,9 +10,11 @@ import {
   QUEUES,
 } from '@job4me/contracts';
 import { and, count, desc, eq, gte, recordAudit, schema, sql, withUser } from '@job4me/db';
+import { currentPlan, eurOf, monthStart, weekStart } from '@job4me/plans';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
+import { clock } from '../auth/clock';
 import { requireSession } from '../auth/guards';
 import { toBenchmark } from './benchmarks';
 
@@ -20,7 +22,6 @@ import { toBenchmark } from './benchmarks';
 // proposal for the worker, and shows what the calls cost, never what they said.
 
 /** The weekly cap is over a rolling week. */
-const WEEK_MS = 7 * 86_400_000;
 
 type RunRow = typeof schema.keywordProposalRuns.$inferSelect;
 
@@ -113,8 +114,16 @@ export function aiRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request) => {
         const { userId } = requireSession(request);
         const calls = schema.aiCalls;
-        const since = new Date(Date.now() - WEEK_MS);
+        // The week of the plan's cap and the month of the global one (ADR 0026), Brussels time.
+        const now = clock(deps)();
+        const since = weekStart(now, settings.plans.timeZone);
+        const month = monthStart(now, settings.plans.timeZone);
+        const eur = (usd: number) => eurOf(settings, usd);
         return withUser(deps.db, userId, async (tx) => {
+          const plan = await currentPlan(tx, settings, userId);
+          const everyone = await tx.execute<{ total: number }>(
+            sql`select ai_spend_since(${month}) as total`,
+          );
           const [sums] = await tx
             .select({
               week: sql<number>`coalesce(sum(${calls.costUsd}) filter (where ${calls.createdAt} >= ${since}), 0)::float8`,
@@ -141,13 +150,19 @@ export function aiRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             .limit(20);
           const spend = new Map(perUsage.map((row) => [row.usage, row]));
           return {
-            weekUsd: sums?.week ?? 0,
-            totalUsd: sums?.total ?? 0,
-            caps: settings.ai.caps,
+            plan: plan.name,
+            weekEur: eur(sums?.week ?? 0),
+            monthEur: eur(Number(everyone.rows[0]?.total ?? 0)),
+            totalEur: eur(sums?.total ?? 0),
+            caps: {
+              weeklyEur: plan.aiWeeklyCapEur,
+              monthlyEur: settings.ai.caps.globalMonthlyEur,
+            },
+            eurPerUsd: settings.ai.eurPerUsd,
             byUsage: aiUsages.flatMap((usage) => {
               const row = spend.get(usage);
               return row
-                ? [{ usage, weekUsd: row.week, totalUsd: row.total, calls: row.calls }]
+                ? [{ usage, weekEur: eur(row.week), totalEur: eur(row.total), calls: row.calls }]
                 : [];
             }),
             calls: recent.map((call) => ({
@@ -158,7 +173,7 @@ export function aiRoutes(deps: AppDeps): FastifyPluginAsyncZod {
               inputTokens: call.inputTokens + call.cacheReadTokens + call.cacheWriteTokens,
               outputTokens: call.outputTokens,
               cacheReadTokens: call.cacheReadTokens,
-              costUsd: call.costUsd,
+              costEur: eur(call.costUsd),
               createdAt: call.createdAt.toISOString(),
             })),
           };

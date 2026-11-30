@@ -25,6 +25,7 @@ import {
   scoringContextOf,
   writeScores,
 } from './scoring';
+import { consumeMany } from '@job4me/plans';
 
 // The scoring by Claude (phase 3 plan, sections 7 bis, 8 and 11; ADR 0018), off by default
 // (decision D5). After a pass: the kept offers without a current Claude score, in turn from each
@@ -53,8 +54,10 @@ export interface ClaudeScoringOutcome {
   suspect: number;
   /** Offers left with their score without AI after a failed answer. */
   failed: number;
-  /** Offers beyond the per-pass cap: the next pass takes them. */
+  /** Offers beyond the per-pass cap or the week's quota: the next pass takes them. */
   waiting: number;
+  /** Of them, the offers beyond the week's quota of the plan (ADR 0026): scored from Monday. */
+  overQuota: number;
   /** Scores by Claude no longer current, back to the score without AI. */
   replaced: number;
 }
@@ -79,6 +82,7 @@ export function emptyOutcome(status: ClaudeScoringOutcome['status']): ClaudeScor
     suspect: 0,
     failed: 0,
     waiting: 0,
+    overQuota: 0,
     replaced: 0,
   };
 }
@@ -241,6 +245,20 @@ export async function analyse(session: Session, facts: OfferFacts): Promise<Anal
   return { ok: true, value: detailedResult(answer.value, session.claude.weights, settings) };
 }
 
+/** The offers the week's quota of the plan lets Claude score, in their order (ADR 0026). */
+async function allowedOffers(
+  deps: ClaudeScoringDeps,
+  userId: string,
+  ids: string[],
+  now: Date,
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const units = await withUser(deps.db, userId, (tx) =>
+    consumeMany(tx, deps.settings, userId, 'ai_scored_offer', ids, now),
+  );
+  return new Set(units.refs);
+}
+
 export async function scoreWithClaude(
   deps: ClaudeScoringDeps,
   userId: string,
@@ -297,7 +315,18 @@ export async function scoreWithClaude(
       ),
     (facts) => facts.sources[0] ?? '?',
   );
-  const selected = todo.slice(0, settings.quick.perPass);
+  // The plan's weekly quota of offers scored by the AI (ADR 0026), counted before the requests:
+  // an offer already counted this week passes again without a new unit (a failed batch is tried
+  // again at no cost); past the quota, the offers keep their score without AI until Monday.
+  const ranked = todo.slice(0, settings.quick.perPass);
+  const allowed = await allowedOffers(
+    deps,
+    userId,
+    ranked.map((facts) => facts.id),
+    now,
+  );
+  const selected = ranked.filter((facts) => allowed.has(facts.id));
+  outcome.overQuota = ranked.length - selected.length;
   outcome.waiting = todo.length - selected.length;
   const quickScores = new Map<string, number>();
   await scoreQuickly(session, selected, baseline, async (scored) => {
@@ -320,7 +349,16 @@ export async function scoreWithClaude(
     .sort(
       (a, b) => b.score - a.score || b.facts.firstSeenAt.getTime() - a.facts.firstSeenAt.getTime(),
     );
-  const analysed = candidates.slice(0, settings.detailed.perPass);
+  // An offer scored quickly this week is already counted; one scored an earlier week takes a unit.
+  const first = candidates.slice(0, settings.detailed.perPass);
+  const permitted = await allowedOffers(
+    deps,
+    userId,
+    first.map((item) => item.facts.id),
+    now,
+  );
+  const analysed = first.filter((item) => permitted.has(item.facts.id));
+  outcome.overQuota += first.length - analysed.length;
   outcome.waiting += candidates.length - analysed.length;
   for (const { facts } of analysed) {
     if (outcome.status === 'stopped') {

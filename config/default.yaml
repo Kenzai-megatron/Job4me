@@ -232,10 +232,15 @@ imports:
 # Claude API (plan, section 5; ADR 0009). The key is secrets/anthropic_api_key on the home
 # machine only: empty or absent, the AI is off and everything else keeps working.
 ai:
-  # Hypothèse (plan, decision P4): checked before every call, from the ai_call log.
+  # Checked before every call, the worst case reserved (ADR 0026): the week of the account
+  # against the cap of its plan (plans.*.aiWeeklyCapEur), and the month of every account together
+  # against the global cap.
   caps:
-    weeklyUsd: 2 # rolling 7 days
-    totalUsd: 10 # the whole of phase 1
+    # Decision D4 of phase 6: every account together, per calendar month, Brussels time.
+    globalMonthlyEur: 15
+  # Anthropic bills in dollars: the caps in euros are checked at this cautious rate (Hypothèse;
+  # a high rate counts each dollar for more euros). To adjust by hand.
+  eurPerUsd: 0.95
   timeoutMs: 120000
   maxRetries: 2
   # Cautious estimate of a request before it is sent (French text: about 3.5 characters a token).

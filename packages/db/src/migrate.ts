@@ -117,6 +117,16 @@ async function applyGrants(client: pg.Client): Promise<void> {
       await client.query(`REVOKE UPDATE, DELETE, TRUNCATE ON "${table}" FROM ${role}`);
     }
   }
+  // The global AI cap (ADR 0026): the runtime role may ask for the total spent by every account,
+  // never read their rows.
+  const spend = 'public.ai_spend_since(timestamp with time zone)';
+  const known = await client.query<{ name: string | null }>(
+    'select to_regprocedure($1)::text as name',
+    [spend],
+  );
+  if (known.rows[0]?.name) {
+    await client.query(`GRANT EXECUTE ON FUNCTION ${spend} TO ${role}`);
+  }
 }
 
 /** Applies pending migrations, then the role and grants. Idempotent. */

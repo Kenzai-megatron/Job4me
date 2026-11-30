@@ -12,6 +12,11 @@ function dollars(value: number): string {
   return `${formatNumber(Number(value.toFixed(value > 0 && value < 0.01 ? 4 : 2)))} $`;
 }
 
+/** Euros, the unit of the caps (ADR 0026): two decimals, or four below one cent. */
+function euros(value: number): string {
+  return `${formatNumber(Number(value.toFixed(value > 0 && value < 0.01 ? 4 : 2)))} €`;
+}
+
 /** The command of the home machine that measures the reference set (not a text to translate). */
 const BENCHMARK_COMMAND = 'pnpm stack:cli scoring:benchmark';
 
@@ -124,15 +129,22 @@ export function AiPage() {
                 {t('ai.spend')}
               </h2>
               <p>
-                {t('ai.week', { amount: dollars(data.weekUsd), cap: dollars(data.caps.weeklyUsd) })}
-              </p>
-              <p>
-                {t('ai.total', {
-                  amount: dollars(data.totalUsd),
-                  cap: dollars(data.caps.totalUsd),
+                {t('ai.week', {
+                  amount: euros(data.weekEur),
+                  cap: euros(data.caps.weeklyEur),
+                  plan: t(`subscription.plans.${data.plan}`),
                 })}
               </p>
-              <p className="text-sm text-muted">{t('ai.capsHint')}</p>
+              <p>
+                {t('ai.month', {
+                  amount: euros(data.monthEur),
+                  cap: euros(data.caps.monthlyEur),
+                })}
+              </p>
+              <p>{t('ai.total', { amount: euros(data.totalEur) })}</p>
+              <p className="text-sm text-muted">
+                {t('ai.capsHint', { rate: formatNumber(data.eurPerUsd) })}
+              </p>
             </div>
           </Card>
           <ReferenceSet />
@@ -148,8 +160,8 @@ export function AiPage() {
                       <span className="font-medium">{t(`ai.usages.${item.usage}`)}</span>
                       <span className="text-sm text-muted">
                         {t('ai.usageSpend', {
-                          week: dollars(item.weekUsd),
-                          total: dollars(item.totalUsd),
+                          week: euros(item.weekEur),
+                          total: euros(item.totalEur),
                           count: item.calls,
                         })}
                       </span>
@@ -181,7 +193,7 @@ export function AiPage() {
                             input: formatNumber(call.inputTokens),
                             output: formatNumber(call.outputTokens),
                           }),
-                          dollars(call.costUsd),
+                          euros(call.costEur),
                         ].join(' · ')}
                       </span>
                     </li>

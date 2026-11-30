@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { planNames } from './plans';
 import { importRunSchema } from './imports';
 import { cefrLevels, keywordLanguages, skillLevels } from './profile';
 
@@ -229,24 +230,34 @@ export const aiCallSchema = z.object({
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
   cacheReadTokens: z.number().int().min(0),
-  costUsd: z.number().min(0),
+  /** Anthropic's price in dollars, converted at the rate of the configuration (ADR 0026). */
+  costEur: z.number().min(0),
   createdAt: z.string(),
 });
 
 /** What one usage has cost (phase 3 plan, section 10: quick scoring, detailed analysis…). */
 export const aiUsageSpendSchema = z.object({
   usage: z.enum(aiUsages),
-  weekUsd: z.number().min(0),
-  totalUsd: z.number().min(0),
+  /** Since Monday 00:00, Brussels time, in euros. */
+  weekEur: z.number().min(0),
+  totalEur: z.number().min(0),
   /** Requests sent (not those a cap or a missing key held back). */
   calls: z.number().int().min(0),
 });
 export type AiUsageSpend = z.infer<typeof aiUsageSpendSchema>;
 
 export const aiUsageResponseSchema = z.object({
-  weekUsd: z.number().min(0),
-  totalUsd: z.number().min(0),
-  caps: z.object({ weeklyUsd: z.number(), totalUsd: z.number() }),
+  /** The plan whose weekly cap applies (ADR 0026). */
+  plan: z.enum(planNames),
+  /** The account, since Monday 00:00 (Brussels), in euros. */
+  weekEur: z.number().min(0),
+  /** Every account together since the first of the month, reservations under way included. */
+  monthEur: z.number().min(0),
+  /** The account, since its first call. */
+  totalEur: z.number().min(0),
+  caps: z.object({ weeklyEur: z.number(), monthlyEur: z.number() }),
+  /** Euros per dollar of Anthropic's prices, the cautious rate of the configuration. */
+  eurPerUsd: z.number(),
   /** Each usage that has a call, in the order of `aiUsages`. */
   byUsage: z.array(aiUsageSpendSchema),
   calls: z.array(aiCallSchema),

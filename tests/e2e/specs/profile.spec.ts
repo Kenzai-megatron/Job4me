@@ -283,7 +283,13 @@ test('fills the profile, follows its completeness and imports a CV', async ({ pa
     .getByRole('link', { name: 'IA' })
     .click();
   await expect(page.getByRole('heading', { name: 'IA', level: 1 })).toBeVisible();
-  await expect(page.getByText(/Sur 7 jours : 0 \$ sur un plafond de 2 \$/)).toBeVisible();
+  // In euros, the cap of the plan for the week and the global one for the month (ADR 0026).
+  await expect(
+    page.getByText('Cette semaine, depuis lundi : 0 € sur un plafond de 3 € (formule Premium)'),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/^Ce mois-ci, toute l'installation : 0 € sur un plafond de 15 €$/),
+  ).toBeVisible();
   await expectAccessible(page);
 
   // Settings > Mailbox (phase 5, lot 2): no Google client on these servers, nothing to link. The

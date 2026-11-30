@@ -102,6 +102,8 @@ describe('the plans', () => {
       { kind: 'mail', used: 0, limit: 1 },
       { kind: 'ai_scored_offer', used: 0, limit: 150 },
     ]);
+    // The AI spending against the caps of Basic and of the installation (ADR 0026).
+    expect(usage.ai).toMatchObject({ weekEur: 0, weeklyCapEur: 0.5, monthlyCapEur: 15 });
     expect(new Date(usage.nextReset).getTime()).toBeGreaterThan(now.getTime());
     expect(new Date(usage.weekStart).getTime()).toBeLessThanOrEqual(now.getTime());
 

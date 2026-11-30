@@ -54,3 +54,20 @@ Jusqu'ici, deux valeurs fixes en tenaient lieu :
 - **API** : `GET` et `PUT /api/subscription` (nouvelle authentification, `payment_unavailable` quand la configuration ferme le paiement simulé), `GET /api/usage`. « Préparer le dossier » consomme une unité par offre et répond `quota_reached` au-delà.
 - **Écrans** : Paramètres > Abonnement (formule, quotas de la semaine, formules, changement simulé, historique) et les quotas restants dans le résumé de l'accueil.
 - **Tests** : formule par défaut, changement après une nouvelle authentification, journal et audit, paiement fermé, un dossier compté une fois, refus au-delà du quota, quatre requêtes simultanées qui ne prennent jamais plus que le quota, remise à zéro le lundi, quota d'envois tiré de la formule, et le parcours de bout en bout.
+
+## Mise en œuvre (lot 2, 30/11/2026)
+
+- **Configuration** : `ai.caps.globalMonthlyEur` (15 €, décision D4) et `ai.eurPerUsd` (0,95, Hypothèse) remplacent les plafonds de la phase 1 (`weeklyUsd` sur 7 jours glissants, `totalUsd`).
+- **Réservation** (`apps/worker/src/ai/service.ts`) : avant chaque appel, sous un verrou consultatif unique pour toute l'installation, le pire cas est comparé à la semaine du compte (appels et réservations en cours) face au plafond de sa formule, et au mois de tous les comptes face au plafond global. S'il passe, il est réservé dans `ai_budget_hold`. L'appel journalisé (`ai_call`, avec la formule du moment) efface sa réservation dans la même transaction. Une réservation expire après le délai de toutes les tentatives du SDK, plus une minute.
+- **Plafond global** : la fonction `ai_spend_since` (SECURITY DEFINER, chemin de recherche figé) rend le total des appels de tous les comptes depuis le premier du mois, réservations en cours comprises, et jamais une ligne. Seul le rôle applicatif peut l'appeler.
+- **Quota des offres notées par l'IA** (`apps/worker/src/collect/claude.ts`) : les offres de la passe sont comptées avant les requêtes, dans leur ordre. Une offre déjà comptée cette semaine repasse sans nouvelle unité, et un lot en échec se retente donc sans frais. Au-delà du quota, les offres gardent leur score sans IA jusqu'au lundi (`overQuota` dans le compte rendu de la passe). L'analyse détaillée d'une offre notée une semaine précédente prend une unité.
+- **Écrans** : Paramètres > IA en euros (semaine depuis lundi et plafond de la formule, mois de l'installation et plafond global, coût par usage et par appel) ; Abonnement ajoute la dépense d'IA face aux deux plafonds.
+- **Conséquence** : chaque compte voit le total du mois de toute l'installation, ce qui est sans objet pour un seul compte. En cas d'ouverture, ce total ne serait montré qu'à l'administrateur.
+- **Tests** :
+  - formule gardée sur chaque appel ;
+  - plafond de Basic atteint alors que Premium laisse passer ;
+  - plafond global atteint par la dépense d'un autre compte ;
+  - trois appels simultanés pour la place d'un seul ;
+  - réservation expirée ignorée, réservation en cours comptée ;
+  - quota d'offres notées : trois sur cinq, aucune de plus la même semaine, les deux autres dès le lundi ;
+  - fonction du plafond global : le total sans les lignes.
