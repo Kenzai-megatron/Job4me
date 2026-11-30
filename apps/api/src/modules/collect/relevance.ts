@@ -123,8 +123,7 @@ export async function sourceFigures(
   // The week of a posting: the index of the latest Monday before its first sight. Grouped by
   // position, since the week's expression carries parameters.
   const cases = starts.map(
-    (start, index) =>
-      sql`when ${postings.firstSeenAt} >= ${timestamp(start)} then ${sql.raw(String(index))}`,
+    (start, index) => sql`when ${postings.firstSeenAt} >= ${timestamp(start)} then ${index}::int`,
   );
   const week = sql<number>`(case ${sql.join(cases, sql` `)} end)`;
   const weekly = await tx
