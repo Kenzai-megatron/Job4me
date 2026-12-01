@@ -1,6 +1,6 @@
 # Modèle de menaces
 
-Version de la phase 0 (22/11/2026), complétée à chaque phase (phase 3 : lignes 41 à 50). Il reprend la section 8 du plan de la phase 0, relie chaque menace à ses tests réels et sera complété avant chaque fonction de collecte, d'IA, de mail ou de paiement (`CLAUDE.md`).
+Version de la phase 0 (22/11/2026), complétée à chaque phase (phase 3 : lignes 41 à 50 ; phase 7 : lignes 83 à 88). Il reprend la section 8 du plan de la phase 0, relie chaque menace à ses tests réels et sera complété avant chaque fonction de collecte, d'IA, de mail ou de paiement (`CLAUDE.md`).
 
 ## Actifs
 
@@ -179,7 +179,20 @@ Détail et raisons dans la [revue de sécurité de la phase 6](review-phase-6.md
 - **Total du mois de toute l'installation visible par chaque compte** : sans objet pour un seul compte ; réservé à l'administrateur en cas d'ouverture.
 - **Conseil du coach reprenant une consigne d'offre** : aucun outil, aucune action hors liste, rien sans le geste de Mehdi.
 - **Lien en minuscules dans un brouillon de relance** : relu par Claude Haiku, lu par Mehdi avant adoption, envoyé par la file avec ses règles.
-- **Export des données du compte absent** : la conversation y entrera avec l'export ; elle s'efface d'un geste d'ici là.
+- **Export des données du compte absent** : clos le 01/12/2026, l'export existe et comprend la conversation (phase 7, lot 6).
+
+## Risques acceptés pour la phase 7
+
+Détail et raisons dans la [revue de sécurité de la phase 7](review-phase-7.md), constats 3 à 9.
+
+- **Liens de suivi d'un agrégateur** sur deux sites de niche : jamais ouverts par le serveur ; sources coupées par défaut.
+- **`Origin` et `Referer` des pages d'eFinancialCareers** envoyés à son API : ni cookie ni jeton, usage personnel.
+- **Identité en clair dans le fichier d'export** : aucun secret, vérification d'identité récente, rappel à l'écran.
+- **Compte supprimé encore présent dans les sauvegardes** jusqu'à leur rotation : dit par la commande, effacement manuel expliqué.
+- **Identifiant du compte supprimé dans le journal d'audit** : sans adresse ni contenu.
+- **Sites qui refusent les robots** (Workday depuis un centre de données, Hays, BOSA, financejobs.be) : jamais contournés.
+
+Relus avant l'usage réel : les plafonds de l'IA non atomiques (phases 1, 3 et 4) sont clos depuis la phase 6 (réservation du pire cas sous verrou, ADR 0026) ; l'export absent (phase 6) est clos par le lot 6 de la phase 7.
 
 ## Phase 2 (collecte), en cours
 
