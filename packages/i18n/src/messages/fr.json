@@ -490,7 +490,7 @@
       "basePostalCode": "4 chiffres.",
       "radiusKm": "Sans valeur : {{km}} km.",
       "tags": "Séparées par des virgules.",
-      "scoringInstructions": "Par exemple : « La comptabilité fiscale pure ne m'intéresse pas » ; « Néerlandais courant exigé : hors sujet ; néerlandais un atout : pertinent »."
+      "scoringInstructions": "Par exemple : « Les horaires de nuit ne m'intéressent pas » ; « Néerlandais courant exigé : hors sujet ; néerlandais un atout : pertinent »."
     },
     "options": {
       "contractTypes": {

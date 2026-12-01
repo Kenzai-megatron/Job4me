@@ -87,3 +87,20 @@ Références :
 ## Conclusion
 
 Aucun constat bloquant. Les constats 1 et 2 sont corrigés, les constats 3 à 9 acceptés et reportés au [modèle de menaces](threat-model.md), le constat 5 de la phase 6 est clos. Reste l'usage réel à la maison, quatre semaines, selon le [guide](../guide/usage-reel.md).
+
+## Mise à jour du 01/12/2026 : tous les métiers
+
+Mehdi testera plusieurs profils, de métiers différents : Robert Half et Michael Page cherchent désormais la page de chaque mot-clé prioritaire, et sont actifs par défaut (ADR 0028, dernière section). Plan de sécurité court :
+- **Menaces** :
+  - un mot-clé, écrit par Mehdi ou proposé par l'IA, qui détournerait l'adresse : autre chemin, requête ou fragment ;
+  - plus de requêtes par défaut : jusqu'à 10 pages par cabinet, deux fois par semaine ;
+  - les mots-clés prioritaires partent vers deux sites de plus.
+- **Contrôles** :
+  - l'adresse est tirée du mot-clé en lettres, chiffres et tirets seulement, par une fonction commune au VDAB et aux deux cabinets ; un mot-clé dont il ne reste rien n'est pas cherché ;
+  - hôtes inchangés, 3 s entre deux pages, un essai, 2 minutes au plus par passage, arrêt net au premier 403 ou 429, usage personnel seulement ;
+  - un 404 (Michael Page, mot-clé sans résultat) est sauté sans échec ; une source qui ne rend rien reste signalée muette ;
+  - les mots-clés sont des termes de métier, sans identité, déjà envoyés aux autres sources par mot-clé (Actiris, Forem, StepStone…).
+- **Tests** : « keeps a keyword inside its own path » (`../../en?q=1#x` reste dans son chemin, `***` n'est pas cherché) et « skips a keyword without results (404) » ; la collecte compte désormais 167 tests unitaires. Ligne 89 du [modèle de menaces](threat-model.md).
+- **Vérification réelle** (01/12/2026) : Robert Half, 17 offres pour « infirmier » et « développeur » ; Michael Page, 6 tuiles pour « développeur » et 404 pour « infirmier ».
+
+Aucun nouveau constat.

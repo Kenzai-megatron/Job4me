@@ -4,7 +4,7 @@ import { addDays, localDate, normalizeDate } from '../dates';
 import { CollectError } from '../errors';
 import { absoluteLink, parsePage, textOf } from '../html';
 import type { RawOffer } from '../offer';
-import { fold } from '../text';
+import { keywordSlug } from './slugs';
 
 // VDAB (docs/SOURCES.md, section 2.1): the public « jobs voor … » pages, one a priority keyword,
 // 28 offers each. Probed on 30/11/2026: `.product-tile` cards with the title, « <strong>employer
@@ -16,13 +16,6 @@ import { fold } from '../text';
 const BASE = 'https://www.vdab.be/vindeenjob';
 
 const params = z.object({});
-
-/** "Business controller" becomes "business-controller", the address of its page. */
-export function vdabSlug(keyword: string): string {
-  return fold(keyword)
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 export function vdabPage(html: string, context: ConnectorContext) {
   const $ = parsePage(html);
@@ -72,7 +65,7 @@ export const vdabConnector: Connector = {
     const today = localDate(context.now, context.timeZone);
     const cutoff = context.maxAgeDays === null ? null : addDays(today, -context.maxAgeDays);
     await eachKeyword(context, async (keyword) => {
-      const slug = vdabSlug(keyword);
+      const slug = keywordSlug(keyword);
       if (slug === '') return;
       let response;
       try {

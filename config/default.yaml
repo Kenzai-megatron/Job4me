@@ -563,11 +563,10 @@ collect:
       # Only "Bruxelles" and "Brussel" are understood, never "Brussels" (docs/SOURCES.md).
       params: { where: Bruxelles, pageSize: 50 }
     # Recruitment agencies (ADR 0028; docs/SOURCES.md, section 2.5): public pages, personal use,
-    # Tuesday and Friday, 3 s between two pages, one try. Robert Half and Michael Page read the
-    # pages of a trade, set here (finance, as in docs/SOURCES.md): off until set for the profile
-    # tested. Morgan Philips and Profile Group list every trade, sorted by the title filter.
-    # Hays is not read: its mobile site now sends to the main one, behind Cloudflare and drawn
-    # in JavaScript (30/11/2026).
+    # Tuesday and Friday, 3 s between two pages, one try, every trade. Robert Half and Michael Page
+    # read the search page of each priority keyword of the profile; Morgan Philips and Profile
+    # Group list every trade, sorted by the title filter. Hays is not read: its mobile site now
+    # sends to the main one, behind Cloudflare and drawn in JavaScript (30/11/2026).
     robert_half:
       weekdays: [2, 5]
       pauseMs: 3000
@@ -575,17 +574,15 @@ collect:
       retries: 0
       maxPages: 1
       cooldownHoursAfterBlock: 0
-      enabledByDefault: false
-      params: { pages: controleur-de-gestion }
+      enabledByDefault: true
     michael_page:
       weekdays: [2, 5]
       pauseMs: 3000
       budgetMs: 120000
       retries: 0
-      maxPages: 2
+      maxPages: 1
       cooldownHoursAfterBlock: 0
-      enabledByDefault: false
-      params: { categories: finance }
+      enabledByDefault: true
     morgan_philips:
       weekdays: [2, 5]
       pauseMs: 3000
@@ -602,10 +599,11 @@ collect:
       maxPages: 1
       cooldownHoursAfterBlock: 0
       enabledByDefault: true
-    # Niche sites of a trade (decision D2; docs/SOURCES.md, sections 2.4 and 2.7): those already
-    # documented, off by default, switched on when they fit the profile tested (finance, or
-    # libraries and archives for the VVBAD). financejobs.be is not read: Cloudflare challenge
-    # (30/11/2026). Personal use, Tuesday and Friday, 3 s between two requests, one try.
+    # Niche sites of one trade (decision D2; docs/SOURCES.md, sections 2.4 and 2.7): optional extras
+    # on top of the sources above, which serve every trade. Off by default, switched on when they
+    # fit the profile tested (finance, or libraries and archives for the VVBAD). financejobs.be is
+    # not read: Cloudflare challenge (30/11/2026). Personal use, Tuesday and Friday, 3 s between
+    # two requests, one try.
     efinancialcareers:
       weekdays: [2, 5]
       pauseMs: 3000

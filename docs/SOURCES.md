@@ -373,6 +373,9 @@ Pour un autre métier, chercher les sites spécialisés équivalents, et les mes
   - **Morgan Philips** : 10 offres par page, date « Publiée le : 30-11-26 », tous métiers.
   - **Profile Group** : `__NEXT_DATA__` toujours là, mais **6 offres seulement** sur la page d'accueil (sur 28) ; la pagination n'est pas dans l'adresse.
   - **Hays** : le site mobile **ne sert plus la page** ; il répond 301 vers `www.hays.be/recherche-emploi` (Cloudflare, rendu en JavaScript). Pas de lecture directe : Hays passe par Google Jobs et les agrégateurs.
+- **Sondé par Job4me le 01/12/2026** (recherche par mot-clé, tous métiers) :
+  - **Robert Half** : `…/emplois/belgium/<mot-clé>` sert n'importe quel mot, en 200 : « developpeur » 16 offres (Software Developer en tête, puis des métiers voisins), « infirmier » 1 offre administrative, un mot inconnu aucune. La liste sans mot-clé (`…/emplois/belgium`) répond 404.
+  - **Michael Page** : le formulaire de recherche (`/jobs?search=developpeur`) redirige (302) vers `/jobs/developpeur` : 6 tuiles, dont un seul développeur. Un mot sans résultat (« infirmier ») répond 404.
 - Randstad, Adecco, Accent, Start People, Unique, Robert Walters… : pas de lecture directe trouvée, mais **ils passent par Actiris** (et StepStone).
 
 ### 2.6 Pages carrière des employeurs (API publiques des logiciels de recrutement)

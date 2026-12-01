@@ -26,17 +26,18 @@ describe('a JavaScript string literal', () => {
 });
 
 describe('Robert Half', () => {
-  it('reads the offers preloaded in the page of a job, in Belgium only', async () => {
+  it('reads the search page of each keyword, any trade, in Belgium only', async () => {
     const { fetch, calls } = fakeNetwork(() => html(fixtureText('roberthalf-page.html')));
     const result = await runConnector(robertHalfConnector, {
       fetch,
-      params: { pages: 'controleur-de-gestion,comptable' },
+      keywords: ['Contrôleur de gestion', 'Développeur web'],
     });
     expect(result.error).toBeNull();
     expect(calls.map((call) => call.url)).toEqual([
       'https://www.roberthalf.com/be/fr/emplois/belgium/controleur-de-gestion',
-      'https://www.roberthalf.com/be/fr/emplois/belgium/comptable',
+      'https://www.roberthalf.com/be/fr/emplois/belgium/developpeur-web',
     ]);
+    expect(result.keywords.slice(0, 2)).toEqual(['Contrôleur de gestion', 'Contrôleur de gestion']);
     expect(result.read).toBe(6);
     expect(result.offers.slice(0, 2)).toEqual([
       {
@@ -61,6 +62,35 @@ describe('Robert Half', () => {
     expect(result.offers.some((offer) => offer.externalId === '000500003-nlnl')).toBe(false);
   });
 
+  it('skips a keyword without a page, without a failure', async () => {
+    const { fetch, calls } = fakeNetwork((url) =>
+      url.pathname.endsWith('/inconnu')
+        ? html('Not found', 404)
+        : html(fixtureText('roberthalf-page.html')),
+    );
+    const result = await runConnector(robertHalfConnector, {
+      fetch,
+      keywords: ['inconnu', 'comptable'],
+    });
+    expect(calls).toHaveLength(2);
+    expect(result.error).toBeNull();
+    expect(result.warnings).toEqual([]);
+    expect(result.offers).toHaveLength(2);
+  });
+
+  it('keeps a keyword inside its own path: letters, digits and hyphens only', async () => {
+    const { fetch, calls } = fakeNetwork(() => html(fixtureText('roberthalf-page.html')));
+    const result = await runConnector(robertHalfConnector, {
+      fetch,
+      keywords: ['../../en?q=1#x', '***'],
+    });
+    expect(result.error).toBeNull();
+    // Nothing is left of the second one: no request.
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://www.roberthalf.com/be/fr/emplois/belgium/en-q-1-x',
+    ]);
+  });
+
   it('refuses a page that no longer preloads its offers, never "0 offers"', () => {
     expect(() => robertHalfJobs('<html><body>Nouveau gabarit</body></html>')).toThrow(
       'invalid_response',
@@ -81,16 +111,16 @@ describe('Robert Half', () => {
 });
 
 describe('Michael Page', () => {
-  it('reads the tiles of a category, French and Dutch, once each', async () => {
+  it('reads the search page of each keyword, French and Dutch tiles, once each', async () => {
     const { fetch, calls } = fakeNetwork(() => html(fixtureText('michaelpage-page.html')));
     const result = await runConnector(michaelPageConnector, {
       fetch,
       maxPages: 1,
-      params: { categories: 'finance' },
+      keywords: ['Financial controller'],
     });
     expect(result.error).toBeNull();
     expect(calls.map((call) => call.url)).toEqual([
-      'https://www.michaelpage.be/jobs/finance?page=0',
+      'https://www.michaelpage.be/jobs/financial-controller?page=0',
     ]);
     expect(result.read).toBe(2);
     expect(result.offers).toEqual([
@@ -115,6 +145,26 @@ describe('Michael Page', () => {
     ]);
   });
 
+  it('skips a keyword without results (404), without a failure', async () => {
+    const { fetch, calls } = fakeNetwork((url) =>
+      url.pathname === '/jobs/infirmier'
+        ? html('Not found', 404)
+        : html(fixtureText('michaelpage-page.html')),
+    );
+    const result = await runConnector(michaelPageConnector, {
+      fetch,
+      maxPages: 1,
+      keywords: ['Infirmier', 'Financial controller'],
+    });
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://www.michaelpage.be/jobs/infirmier?page=0',
+      'https://www.michaelpage.be/jobs/financial-controller?page=0',
+    ]);
+    expect(result.error).toBeNull();
+    expect(result.warnings).toEqual([]);
+    expect(result.offers).toHaveLength(2);
+  });
+
   it('stops at an empty page', async () => {
     const { fetch, calls } = fakeNetwork((url) =>
       html(url.search === '?page=0' ? fixtureText('michaelpage-page.html') : '<html></html>'),
@@ -122,7 +172,7 @@ describe('Michael Page', () => {
     await runConnector(michaelPageConnector, {
       fetch,
       maxPages: 5,
-      params: { categories: 'finance' },
+      keywords: ['infirmier'],
     });
     expect(calls).toHaveLength(2);
   });

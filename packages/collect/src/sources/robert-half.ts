@@ -1,23 +1,26 @@
 import { z } from 'zod';
-import { type Connector, type ConnectorContext } from '../connector';
+import { type Connector, type ConnectorContext, eachKeyword } from '../connector';
 import { normalizeDate } from '../dates';
 import { CollectError } from '../errors';
 import { htmlText, jsStringAt } from '../html';
 import { parseJson } from '../http';
 import type { RawOffer } from '../offer';
-import { slugList, slugsOf } from './slugs';
+import { keywordSlug, pageOrNothing } from './slugs';
 
-// Robert Half (docs/SOURCES.md, section 2.5): the public page of a job in Belgium, 25 offers with
-// their salary and full description, preloaded in `initialResults = JSON.parse('…')`. The string
-// literal is decoded as data and never evaluated. Probed on 30/11/2026: data.jobs[] with
-// jobtitle, city ("Belgium" when only the postal code is known), postalcode, date_posted,
-// payrate_min, payrate_max, payrate_period, emptype, remote, description (HTML) and
-// job_detail_url. The job pages are set in the configuration. Personal use only.
+// Robert Half (docs/SOURCES.md, section 2.5): the search page of each priority keyword in Belgium
+// (/be/fr/emplois/belgium/<keyword>), any trade; 25 offers at most, with their salary and full
+// description, preloaded in `initialResults = JSON.parse('…')`. The string literal is decoded as
+// data and never evaluated. Probed on 30/11 and 01/12/2026 (« developpeur »: 16 offers, Software
+// Developer first): data.jobs[] with jobtitle, city ("Belgium" when only the postal code is
+// known), postalcode, date_posted, payrate_min, payrate_max, payrate_period, emptype, remote,
+// description (HTML) and job_detail_url; the results stray from the keyword, hence the title
+// filter. Any word answers 200, with no offer when nothing matches (« zzqxw », 01/12/2026); a
+// 404 would be skipped all the same. Personal use only.
 
 const BASE = 'https://www.roberthalf.com/be/fr/emplois/belgium';
 const MARKER = "initialResults = JSON.parse('";
 
-const params = z.object({ pages: slugList });
+const params = z.object({});
 
 const amount = z.union([z.string(), z.number()]).nullish();
 const job = z.object({
@@ -93,7 +96,7 @@ export function robertHalfOffer(item: Job, context: ConnectorContext): RawOffer 
 export const robertHalfConnector: Connector = {
   name: 'robert_half',
   access: 'public_page',
-  family: 'fixed_list',
+  family: 'keywords',
   keywordLevel: 'priority',
   personalUseOnly: true,
   titleFilter: true,
@@ -101,9 +104,11 @@ export const robertHalfConnector: Connector = {
   secrets: [],
   params,
   async run(context) {
-    const { pages } = params.parse(context.params);
-    for (const slug of slugsOf(pages)) {
-      const response = await context.http.getText(`${BASE}/${slug}`);
+    await eachKeyword(context, async (keyword) => {
+      const slug = keywordSlug(keyword);
+      if (slug === '') return;
+      const response = await pageOrNothing(context, `${BASE}/${slug}`);
+      if (response === null) return;
       const jobs = robertHalfJobs(response.text);
       context.add(
         // Belgium's page: an offer of another country is not kept.
@@ -112,6 +117,6 @@ export const robertHalfConnector: Connector = {
           .map((item) => robertHalfOffer(item, context)),
         jobs.length,
       );
-    }
+    });
   },
 };
