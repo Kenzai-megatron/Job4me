@@ -8,6 +8,7 @@ import { parseMasterKey } from '@job4me/security';
 import { deriveKeys } from '../context';
 import { PasswordTooWeakError } from '../modules/auth/users';
 import { auditTail, CliError, sessionsRevokeAll, userCreate, userEnrollLink } from './commands';
+import { deleteAccount, deletionPlan } from './delete';
 import { sendTestMail } from './mail';
 import { mailConnect } from './mail-connect';
 import { alertsProbe } from './alerts';
@@ -21,6 +22,8 @@ const HELP = `Utilisation : pnpm job4me <commande> [options]
 
   user:create --email <adresse> --name <nom>   crée le compte et affiche le lien d'enrôlement
   user:enroll-link --email <adresse>           nouveau lien d'enrôlement (anciens liens annulés)
+  user:delete --email <adresse>                supprime le compte et toutes ses données, après
+                                               avoir fait recopier son adresse (irréversible)
   sessions:revoke-all --email <adresse>        déconnecte toutes les sessions
   audit:tail [--limit 20]                      derniers événements du journal d'audit
   config:check                                 vérifie la configuration et les secrets
@@ -242,6 +245,50 @@ async function main(): Promise<void> {
         } finally {
           await boss.stop({ graceful: false });
         }
+        break;
+      }
+      case 'user:delete': {
+        // Typed by a person at the machine, never piped (ADR 0029).
+        if (!process.stdin.isTTY) {
+          throw new CliError(
+            "La suppression demande un terminal : l'adresse se recopie à la main.",
+          );
+        }
+        const plan = await deletionPlan(database.db, required(values.email, 'email'));
+        console.log(`Compte ${plan.email}, créé le ${plan.createdAt.toISOString().slice(0, 10)}.`);
+        console.log('Seront supprimés, avec tout le reste du compte :');
+        for (const { label, value } of plan.counts) console.log(`  ${value} ${label}`);
+        if (plan.mailbox) console.log("  l'accès à la boîte Gmail, révoqué chez Google d'abord");
+        console.log(
+          'Les sauvegardes chiffrées déjà faites gardent le compte jusqu’à leur rotation ' +
+            `(${config.settings.backups.keepDaily} jours, puis ${config.settings.backups.keepWeekly} semaines) : ` +
+            'effacez-les à la main si besoin (docs/guide/installation.md, section 8).',
+        );
+        const rl = createInterface({ input: process.stdin, output: process.stdout });
+        let typed: string;
+        try {
+          typed = await rl.question("Recopiez l'adresse du compte pour le supprimer : ");
+        } finally {
+          rl.close();
+        }
+        const result = await deleteAccount(
+          {
+            db: database.db,
+            keys: deriveKeys(secrets.masterKey),
+            google: googleFor(config.env),
+            filesDir: config.settings.files.dir,
+          },
+          plan,
+          typed,
+        );
+        console.log(
+          `Compte supprimé${result.files > 0 ? `, ${result.files} fichier(s) retiré(s)` : ''}` +
+            (plan.mailbox
+              ? result.revoked
+                ? ', accès Gmail révoqué.'
+                : ' ; Google n’a pas confirmé la révocation : retirez Job4me de votre compte Google (myaccount.google.com, Sécurité).'
+              : '.'),
+        );
         break;
       }
       case 'plans:cost': {

@@ -186,6 +186,14 @@
       "title": "Journal d'audit",
       "intro": "Les derniers événements de votre compte. Ce journal ne peut être ni modifié ni effacé.",
       "empty": "Aucun événement pour l'instant."
+    },
+    "data": {
+      "title": "Vos données",
+      "intro": "Un fichier JSON avec votre profil (identité comprise), vos mots-clés, vos notes d'offres, vos candidatures, vos documents et toutes leurs versions, la conversation du coach, vos règles et votre formule. Il ne contient aucun secret : ni mot de passe, ni code, ni clé de connexion, ni accès Gmail.",
+      "keepSafe": "Gardez ce fichier en lieu sûr : il contient votre identité et tout votre parcours.",
+      "export": "Exporter mes données",
+      "exported": "Export prêt : le fichier est enregistré par votre navigateur.",
+      "delete": "Pour supprimer le compte et toutes ses données, sur la machine de la maison : pnpm stack:cli user:delete --email <votre adresse>. La commande fait recopier l'adresse avant d'effacer quoi que ce soit."
     }
   },
   "reauth": {

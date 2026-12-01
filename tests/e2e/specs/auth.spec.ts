@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { Secret, TOTP } from 'otpauth';
 import { addVirtualAuthenticator, expectAccessible, state, watchConsole } from '../helpers';
@@ -89,6 +90,17 @@ test('shows the security settings with the audit log', async ({ page }) => {
   await expect(page.getByText('Chromium de test')).toBeVisible();
   await expect(page.getByText('8 codes disponibles')).toBeVisible();
   await expect(page.getByText('Code de secours utilisé').first()).toBeVisible();
+
+  // « Exporter mes données » (ADR 0029): a JSON file of the account, without any secret.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Exporter mes données' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^job4me-export-\d{4}-\d{2}-\d{2}\.json$/);
+  const text = readFileSync(await download.path(), 'utf8');
+  expect(JSON.parse(text)).toMatchObject({ format: 'job4me-export', account: { email } });
+  expect(text).not.toContain(password);
+  await expect(page.getByText('Export prêt')).toBeVisible();
   await expectAccessible(page);
 });
 

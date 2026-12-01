@@ -45,3 +45,26 @@ La spécification (sections 9 à 11) prévoit l'export et la suppression des don
 - Les sauvegardes chiffrées déjà faites gardent le compte jusqu'à leur rotation. La commande le dit avant de supprimer, et le guide indique comment effacer une sauvegarde à la main.
 - L'export est un instantané à garder en lieu sûr : il contient l'identité et tout le parcours de Mehdi. L'écran le rappelle avant le téléchargement.
 - Le jour où Job4me s'ouvrirait à d'autres, une suppression dans l'application, avec délai de grâce, devrait s'ajouter à la commande.
+
+## Mise en œuvre (lot 6, 01/12/2026)
+
+- **Export** (`POST /api/account/export`, `apps/api/src/modules/account/`) :
+  - une liste blanche de 29 parties, table par table et colonne par colonne (`EXPORTED`), et les tables laissées de côté avec leur raison (`EXCLUDED`) ;
+  - un test d'intégration lit dans la base toutes les tables portant `user_id`. Il échoue si l'une n'est ni exportée ni écartée, ou si une colonne d'une table exportée n'est ni écrite ni omise ;
+  - le compte n'y figure que par son adresse, son nom, sa langue et son fuseau ; l'identité est déchiffrée pour le fichier ;
+  - sont omis les identifiants Gmail des messages, les attentes et alertes de la collecte, et les états techniques des pages carrière.
+- **Une seule exportation par minute**, comptée dans le journal d'audit sous un verrou par compte. Une demande refusée faute de vérification récente ne compte pas : après la vérification, le nouvel essai passe. Les demandes elles-mêmes sont limitées à 10 par minute contre les abus (`account.exportPerMinute`, `account.attemptsPerMinute`).
+- **Réponse** : `Content-Disposition: attachment`, `Cache-Control: no-store`. L'audit note `account.exported` avec des métadonnées vides.
+- **Écran** : Paramètres > Sécurité, section « Vos données ». Le bouton passe par la vérification d'identité si elle est trop ancienne ; le navigateur enregistre `job4me-export-AAAA-MM-JJ.json`. La section rappelle de garder le fichier en lieu sûr et donne la commande de suppression.
+- **Suppression** : `pnpm stack:cli user:delete --email <adresse>` (`apps/api/src/cli/delete.ts`).
+  - La commande refuse de tourner sans terminal. Elle montre ce qui part (expériences, faits, mots-clés, candidatures, documents, messages du coach, fichiers, offres collectées, boîte Gmail) et rappelle la rotation des sauvegardes.
+  - Seule l'adresse recopiée exactement (espaces autour mis à part) confirme ; toute autre réponse ne supprime rien.
+  - Elle révoque le jeton Gmail chez Google, retire les fichiers téléversés du volume, puis supprime le compte dans une transaction : les clés étrangères emportent toutes ses lignes, tables en ajout seul comprises.
+  - L'audit gagne `account.deleted` (acteur `cli`, sans l'adresse, avec la révocation et le nombre de fichiers).
+- **Tests** :
+  - l'export contient profil, identité, mots-clés, candidatures et coach, et aucun secret (empreinte du mot de passe, jetons, passkeys, sessions, abonnement aux notifications), ni rien d'un autre compte ;
+  - vérification récente et limite par minute ;
+  - liste blanche complète ;
+  - suppression : refus sans l'adresse exacte, révocation Gmail, fichiers et lignes effacés, autre compte intact, audit sans l'adresse ;
+  - de bout en bout, le téléchargement du fichier depuis Paramètres > Sécurité.
+
