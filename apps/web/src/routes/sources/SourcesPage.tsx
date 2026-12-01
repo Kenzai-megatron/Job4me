@@ -8,7 +8,7 @@ import { api } from '../../api/client';
 import { employerPagesQuery, latestTestQuery, sourcesQuery } from '../../api/collect';
 import { errorMessage } from '../../components/errors';
 import { EmployerPagesCard } from './EmployerPages';
-import { RunSummary } from './RunSummary';
+import { RunSummary, useTally } from './RunSummary';
 
 /** The days of the scheduled passes ("mardi et vendredi"), "every day" when there are seven. */
 function useDays() {
@@ -49,16 +49,16 @@ function WeeksTable({ name, weeks }: { name: string; weeks: RelevanceWeek[] }) {
           <th scope="col" className="py-1 font-medium">
             {t('sources.weeks.week')}
           </th>
-          <th scope="col" className="py-1 text-right font-medium">
+          <th scope="col" className="py-1 pl-3 text-right font-medium">
             {t('sources.weeks.kept')}
           </th>
-          <th scope="col" className="py-1 text-right font-medium">
+          <th scope="col" className="py-1 pl-3 text-right font-medium">
             {t('sources.weeks.scored')}
           </th>
-          <th scope="col" className="py-1 text-right font-medium">
+          <th scope="col" className="py-1 pl-3 text-right font-medium">
             {t('sources.weeks.top')}
           </th>
-          <th scope="col" className="py-1 text-right font-medium">
+          <th scope="col" className="py-1 pl-3 text-right font-medium">
             {t('sources.weeks.topOnly')}
           </th>
         </tr>
@@ -71,10 +71,10 @@ function WeeksTable({ name, weeks }: { name: string; weeks: RelevanceWeek[] }) {
                 ? t('sources.weeks.current', { date: label(week.start) })
                 : label(week.start)}
             </th>
-            <td className="py-1 text-right">{formatNumber(week.kept)}</td>
-            <td className="py-1 text-right">{formatNumber(week.scored)}</td>
-            <td className="py-1 text-right font-semibold">{formatNumber(week.top)}</td>
-            <td className="py-1 text-right">{formatNumber(week.topOnly)}</td>
+            <td className="py-1 pl-3 text-right">{formatNumber(week.kept)}</td>
+            <td className="py-1 pl-3 text-right">{formatNumber(week.scored)}</td>
+            <td className="py-1 pl-3 text-right font-semibold">{formatNumber(week.top)}</td>
+            <td className="py-1 pl-3 text-right">{formatNumber(week.topOnly)}</td>
           </tr>
         ))}
       </tbody>
@@ -84,6 +84,7 @@ function WeeksTable({ name, weeks }: { name: string; weeks: RelevanceWeek[] }) {
 
 function SourceCard({ source }: { source: SourceSummary }) {
   const { t } = useTranslation();
+  const tally = useTally();
   const queryClient = useQueryClient();
   const days = useDays();
   const [busy, setBusy] = useState(false);
@@ -168,11 +169,13 @@ function SourceCard({ source }: { source: SourceSummary }) {
             : [
                 t('sources.window', {
                   days: source.window.days,
-                  runs: formatNumber(source.window.runs),
-                  read: formatNumber(source.window.read),
-                  kept: formatNumber(source.window.kept),
-                  fresh: formatNumber(source.window.fresh),
-                  merged: formatNumber(source.window.merged),
+                  counts: [
+                    tally('runs', source.window.runs),
+                    tally('read', source.window.read),
+                    tally('kept', source.window.kept),
+                    tally('fresh', source.window.fresh),
+                    tally('merged', source.window.merged),
+                  ].join(', '),
                 }),
                 source.window.failed > 0
                   ? t('sources.windowFailed', { count: source.window.failed })
@@ -199,6 +202,7 @@ function SourceCard({ source }: { source: SourceSummary }) {
             ? t('sources.relevanceNone', { days: source.window.days })
             : [
                 t('sources.relevance', {
+                  count: source.relevance.top,
                   percent: formatNumber(
                     Math.round((100 * source.relevance.top) / source.relevance.scored),
                   ),

@@ -164,7 +164,7 @@ test('adds an offer by hand, then tests the sources', async ({ page }) => {
     // The worker runs the demo source: one keyword, one page, three offers read, none stored;
     // the third one republishes the first (ADR 0016).
     await expect(test).toContainText('Réussie', { timeout: 30_000 });
-    await expect(test).toContainText('3 lues · 3 retenues · 2 inédites · 1 fusionnées');
+    await expect(test).toContainText('3 lues · 3 retenues · 2 inédites · 1 fusionnée');
     await expect(demo).toContainText('Réussie');
     await page.getByRole('link', { name: 'Offres' }).first().click();
     await expect(page.getByRole('listitem')).toHaveCount(1);

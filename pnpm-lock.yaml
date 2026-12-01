@@ -328,6 +328,9 @@ importers:
       '@job4me/config':
         specifier: workspace:*
         version: link:../config
+      '@job4me/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)

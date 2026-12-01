@@ -200,12 +200,12 @@ describe('audit log', () => {
   it('records events without personal data', async () => {
     await recordAudit(ctx.deps.db, {
       actorType: 'system',
-      action: 'test.recorded',
+      action: 'push.test_sent',
       outcome: 'success',
       metadata: { method: 'passkey' },
     });
     const rows = await ctx.deps.db.select().from(schema.auditLog);
-    expect(rows.some((row) => row.action === 'test.recorded')).toBe(true);
+    expect(rows.some((row) => row.action === 'push.test_sent')).toBe(true);
   });
 });
 
