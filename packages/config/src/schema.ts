@@ -578,6 +578,13 @@ export const settingsSchema = z
       yearsFrom: z.number().int().min(1000).max(9999),
       yearsTo: z.number().int().min(1000).max(9999),
     }),
+    /** The account's own data (ADR 0029): its export. */
+    account: z.object({
+      /** Exports made a minute per account, after a fresh sign-in. */
+      exportPerMinute: z.number().int().min(1).max(10),
+      /** Export requests a minute per account, refused ones included: against abuse. */
+      attemptsPerMinute: z.number().int().min(1).max(100),
+    }),
     backups: z.object({
       /** The most recent backups kept, then one a week for this many weeks (ADR 0012). */
       keepDaily: z.number().int().min(1).max(365),

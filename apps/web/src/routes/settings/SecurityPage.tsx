@@ -88,8 +88,63 @@ export function SecurityPage() {
       ) : null}
       <SessionsSection sessions={sessions.data?.sessions ?? []} onChange={refresh} />
       <NotificationsSection />
+      <DataSection />
       <AuditSection entries={audit.data?.entries ?? []} />
     </div>
+  );
+}
+
+/** The day of a moment in Brussels, YYYY-MM-DD: the name of the exported file. */
+function today(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Brussels',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+/**
+ * « Exporter mes données » (ADR 0029): after a fresh check, the account's data as a JSON file the
+ * browser saves; never a secret. The account is deleted by a command on the home machine only.
+ */
+function DataSection() {
+  const { t } = useTranslation();
+  const { busy, error, run } = useAction();
+  const [done, setDone] = useState(false);
+
+  const exportData = () =>
+    run(async () => {
+      setDone(false);
+      const data = await api.post<unknown>('/api/account/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `job4me-export-${today()}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setDone(true);
+    });
+
+  return (
+    <Section title={t('security.data.title')} intro={t('security.data.intro')}>
+      <p className="text-sm">{t('security.data.keepSafe')}</p>
+      <div>
+        <Button onClick={() => void exportData()} loading={busy}>
+          {t('security.data.export')}
+        </Button>
+      </div>
+      {done ? (
+        <p role="status" className="text-sm">
+          {t('security.data.exported')}
+        </p>
+      ) : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      <p className="text-sm text-muted">{t('security.data.delete')}</p>
+    </Section>
   );
 }
 

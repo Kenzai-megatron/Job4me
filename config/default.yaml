@@ -774,6 +774,12 @@ geo:
   # Four figures in this range are years, not postal codes (« 2026 »).
   yearsFrom: 2020
   yearsTo: 2035
+# The account's own data (ADR 0029): « Exporter mes données » after a sign-in of less than five
+# minutes, once a minute at most. The account is deleted by a command on the home machine only.
+account:
+  exportPerMinute: 1
+  attemptsPerMinute: 10
+
 backups:
   keepDaily: 14
   keepWeekly: 8
