@@ -1,6 +1,6 @@
 # Phase 7 : usage réel et mesure par source, plan détaillé
 
-Proposition du 30/11/2026, **validée par Mehdi le 30/11/2026** (section 15) : D1, D3 et D4 comme je les recommandais ; D2 (sites de niche) maintenant, à partir des sites déjà documentés. Sources :
+**Code réalisé le 01/12/2026** (section 16) ; reste l'usage réel de quatre semaines, selon le [guide](../guide/usage-reel.md). Proposition du 30/11/2026, **validée par Mehdi le 30/11/2026** (section 15) : D1, D3 et D4 comme je les recommandais ; D2 (sites de niche) maintenant, à partir des sites déjà documentés. Sources :
 - la spécification, sections 3, 5, 12, 13 et 14 ;
 - `docs/SOURCES.md`, sections 2.1 à 2.7, 4 et 6 ;
 - les ADR 0007 (accès distant par Tailscale), 0013 et 0014 (collecte) ;
@@ -162,3 +162,26 @@ Exigé par `CLAUDE.md` avant toute fonction de collecte ; il complétera le [mod
 | D3 | Export de tes données dans l'app, suppression du compte par commande sur la machine de la maison |
 | D4 | Une source sans offre de 80 ou plus en un mois est signalée ; c'est toi qui la coupes |
 | D5 | Sondage depuis cet environnement avec ton accord pour chaque hôte ; fusion des pull requests après une CI verte (reconduites) |
+
+## 16. Réalisation (30/11 et 01/12/2026)
+
+| Lot | Contenu | Pull request |
+| --- | --- | --- |
+| 0 | Plan validé, ADR 0028 et 0029 | [#63](https://github.com/Kenzai-megatron/Job4me/pull/63) |
+| 1 | Mot-clé de chaque annonce, pertinence par semaine et par mot-clé, signalisations | [#64](https://github.com/Kenzai-megatron/Job4me/pull/64) |
+| 2 | Pages carrière Workday, Greenhouse, Lever, et l'écran des pages suivies | [#65](https://github.com/Kenzai-megatron/Job4me/pull/65) |
+| 3 | Robert Half, Michael Page, Morgan Philips, Profile Group | [#66](https://github.com/Kenzai-megatron/Job4me/pull/66) |
+| 4 | Pages métier du VDAB, EU Careers, talent.brussels | [#67](https://github.com/Kenzai-megatron/Job4me/pull/67) |
+| 5 | eFinancialCareers, finance-vacatures.be, financejobsbelgium.be, VVBAD, coupés par défaut | [#68](https://github.com/Kenzai-megatron/Job4me/pull/68) |
+| 6 | Export des données, suppression par commande ; `cross-spawn` 7.1.2 | [#69](https://github.com/Kenzai-megatron/Job4me/pull/69) |
+| 7 | Revue de sécurité générale, modèle de menaces, guide de l'usage réel | cette clôture |
+
+**Écarts au plan**
+- **Sources non lues** : Hays, BOSA et financejobs.be protègent désormais leurs pages (Cloudflare, défi JavaScript). Ils ne sont pas contournés.
+- **Workday** n'a pas pu être vérifié depuis l'environnement de Claude (429) : à vérifier depuis la maison.
+- **Hypothèse 3** : une page carrière est enregistrée puis testée par le worker, et non testée avant d'être enregistrée, l'API n'appelant jamais un site. Une adresse fausse s'affiche « introuvable ».
+- **Pages métier du VDAB** : tirées des mots-clés prioritaires plutôt que choisies une à une. Une page inconnue est reconnue à sa redirection, jamais suivie.
+- **Robert Half et Michael Page** sont coupés par défaut : leur métier se règle dans `config/local.yaml`.
+- **Décision du 01/12/2026** : `cross-spawn` 7.1.2 installé avant la fin du délai de 7 jours, pour un avis critique ; l'exemption est retirée le 05/12/2026.
+
+**Hypothèse à revoir à l'usage** : une offre ouverte depuis plus de 60 jours sur une page carrière est mise de côté comme trop ancienne.

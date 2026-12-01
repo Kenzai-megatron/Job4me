@@ -66,3 +66,5 @@ Références : le [plan de sécurité de la phase 6](../plans/phase-6.md), secti
 ## Conclusion
 
 Aucun constat bloquant. Le constat 1 est corrigé ; les constats 2, 3, 4 et 6 sont acceptés et reportés au [modèle de menaces](threat-model.md) ; le constat 5 reste ouvert jusqu'à l'export des données. Reste la démonstration à la maison ([guide](../guide/demonstration-phase-6.md)) : chaque quota en Basic, une semaine en Premium avec la clé Claude, puis le coût de chaque formule.
+
+Mise à jour du 01/12/2026 : le constat 5 est clos par le lot 6 de la phase 7 (export des données, ADR 0029), voir la [revue de la phase 7](review-phase-7.md).
