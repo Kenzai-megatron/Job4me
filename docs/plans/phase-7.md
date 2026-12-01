@@ -181,7 +181,7 @@ Exigé par `CLAUDE.md` avant toute fonction de collecte ; il complétera le [mod
 - **Workday** n'a pas pu être vérifié depuis l'environnement de Claude (429) : à vérifier depuis la maison.
 - **Hypothèse 3** : une page carrière est enregistrée puis testée par le worker, et non testée avant d'être enregistrée, l'API n'appelant jamais un site. Une adresse fausse s'affiche « introuvable ».
 - **Pages métier du VDAB** : tirées des mots-clés prioritaires plutôt que choisies une à une. Une page inconnue est reconnue à sa redirection, jamais suivie.
-- **Robert Half et Michael Page** sont coupés par défaut : leur métier se règle dans `config/local.yaml`.
+- **Robert Half et Michael Page** : d'abord coupés, leur métier réglé dans `config/local.yaml` ; depuis le 01/12/2026, à la demande de Mehdi qui testera plusieurs métiers, ils cherchent la page de chaque mot-clé prioritaire et sont actifs par défaut. Seuls les sites de niche dépendent encore d'un métier (ADR 0028, dernière section).
 - **Décision du 01/12/2026** : `cross-spawn` 7.1.2 installé avant la fin du délai de 7 jours, pour un avis critique ; l'exemption est retirée le 05/12/2026.
 
 **Hypothèse à revoir à l'usage** : une offre ouverte depuis plus de 60 jours sur une page carrière est mise de côté comme trop ancienne.

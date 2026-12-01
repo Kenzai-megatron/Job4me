@@ -100,7 +100,7 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
   - **Michael Page** : les tuiles d'une catégorie, page par page, françaises et néerlandaises, sans date.
   - **Morgan Philips** : la liste de tous les métiers, trois pages.
   - **Profile Group** : les données de `<script id="__NEXT_DATA__">` lues par `scriptData`, sans exécuter le script ; seulement les six offres les plus récentes, la pagination n'étant pas dans l'adresse.
-- **Métier dans la configuration** : les pages de Robert Half (`pages`) et les catégories de Michael Page (`categories`) sont des listes de mots en minuscules séparés par des virgules, vérifiées au démarrage. Par défaut, la finance de `docs/SOURCES.md` ; ces deux sources sont donc **coupées par défaut**, en attendant le métier du profil testé. Morgan Philips et Profile Group couvrent tous les métiers et sont actifs, triés par le filtre de titre.
+- **Métier dans la configuration** (remplacé le 01/12/2026 par la recherche par mot-clé, voir la dernière section) : les pages de Robert Half (`pages`) et les catégories de Michael Page (`categories`) sont des listes de mots en minuscules séparés par des virgules, vérifiées au démarrage. Par défaut, la finance de `docs/SOURCES.md` ; ces deux sources sont donc **coupées par défaut**, en attendant le métier du profil testé. Morgan Philips et Profile Group couvrent tous les métiers et sont actifs, triés par le filtre de titre.
 - **Hays n'est pas lu** : son site mobile renvoie désormais vers le site principal, derrière Cloudflare et rendu en JavaScript. Ni contournement ni navigateur sans tête : ses offres arrivent par Google Jobs et les agrégateurs.
 - **Dates** : « Publiée le : 30-11-26 » se lit ; le normaliseur essaie désormais « publiée le » avant « publiée ».
 - **Vérification réelle** (30/11/2026) : Robert Half 25 offres valides sur 25, Michael Page 30 sur 30, Morgan Philips 10 sur 10, Profile Group 6 sur 6.
@@ -128,3 +128,19 @@ Les mesures de l'ami (`docs/SOURCES.md`, section 4) l'ont appris : la pertinence
 - **financejobs.be n'est pas lu** : défi Cloudflare.
 - **Vérification réelle** (30/11/2026) : eFinancialCareers 18 offres récentes sur 23, finance-vacatures.be 102 sur 105, financejobsbelgium.be 100 sur 103, VVBAD 6 sur 6.
 
+## Mise à jour du 01/12/2026 : tous les métiers
+
+Mehdi testera Job4me avec plusieurs profils, fictifs ou non, de métiers différents : aucune source ne doit dépendre d'un métier écrit dans la configuration.
+
+- **Robert Half et Michael Page cherchent par mot-clé**, comme le VDAB : la page de recherche de chaque mot-clé prioritaire du profil.
+  - L'adresse est tirée du mot-clé par `keywordSlug` (`packages/collect/src/sources/slugs.ts`), commun au VDAB et aux deux cabinets : lettres, chiffres et tirets seulement. Un mot-clé ne peut donc ni sortir de son chemin ni ajouter une requête ; un mot-clé dont il ne reste rien est sauté.
+  - Robert Half : `/be/fr/emplois/belgium/<mot-clé>`. Tout mot répond 200, sans offre quand rien ne correspond.
+  - Michael Page : `/jobs/<mot-clé>`, l'adresse où mène son formulaire de recherche. Un mot-clé sans résultat répond 404 : il est sauté, sans échec ni avertissement.
+  - Les résultats débordent du mot-clé (pour « développeur », Michael Page rend un développeur et cinq comptables) : le filtre de titre trie, comme pour les autres sources.
+  - Les offres gardent leur mot-clé (lot 1) : la mesure par mot-clé couvre désormais ces deux sources.
+- **Actives par défaut** : une page par mot-clé prioritaire (10 au plus), 3 s entre deux pages, 2 minutes au plus par passage, le mardi et le vendredi. Les paramètres `pages` et `categories` disparaissent.
+- **Ce qui dépend encore d'un métier** : seuls les sites de niche (eFinancialCareers, finance-vacatures.be, financejobsbelgium.be, VVBAD), coupés par défaut, à activer pour un profil qui leur correspond. Toutes les autres sources cherchent les mots-clés du profil, ou lisent tous les métiers et laissent trier le filtre de titre.
+- **Un métier qu'un cabinet ne couvre pas** (soins, enseignement…) n'y trouve rien ou presque : la source peut alors être signalée muette, et se coupe pour ce compte.
+- **Vérification réelle** (01/12/2026) :
+  - Robert Half : 17 offres pour « infirmier » et « développeur », aucune pour un mot inconnu ;
+  - Michael Page : 6 tuiles pour « développeur », 404 pour « infirmier ».

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { fakeNetwork, fixtureText, html, runConnector } from '../testing';
 import { euCareersConnector } from './eu-careers';
 import { talentBrusselsConnector } from './talent-brussels';
-import { vdabConnector, vdabSlug } from './vdab';
+import { keywordSlug } from './slugs';
+import { vdabConnector } from './vdab';
 
 // Public employment and the VDAB's job pages (ADR 0028; docs/SOURCES.md, section 2.1): pages
 // probed on 30/11/2026, their markup kept and their contents made up.
@@ -119,9 +120,9 @@ describe('VDAB', () => {
   });
 
   it('turns a keyword into the address of its page', () => {
-    expect(vdabSlug('Business Controller')).toBe('business-controller');
-    expect(vdabSlug('Contrôleur de gestion')).toBe('controleur-de-gestion');
-    expect(vdabSlug(' C++ / .NET ')).toBe('c-net');
-    expect(vdabSlug('***')).toBe('');
+    expect(keywordSlug('Business Controller')).toBe('business-controller');
+    expect(keywordSlug('Contrôleur de gestion')).toBe('controleur-de-gestion');
+    expect(keywordSlug(' C++ / .NET ')).toBe('c-net');
+    expect(keywordSlug('***')).toBe('');
   });
 });

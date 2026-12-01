@@ -36,25 +36,14 @@ L'écran **Sources** les montre toutes, avec leur interrupteur. Elles sont lues 
 | Source | Par défaut | Ce qu'il faut faire |
 | --- | --- | --- |
 | VDAB (pages métier) | active | rien : une page par mot-clé prioritaire ; un mot-clé sans page est ignoré |
+| Robert Half, Michael Page | actives | rien : la page de recherche de chaque mot-clé prioritaire, puis le filtre de titre |
 | EU Careers, talent.brussels | actives | rien : le filtre de titre trie |
 | Morgan Philips, Profile Group | actives | rien : le filtre de titre trie |
-| Robert Half, Michael Page | coupées | choisir le métier dans `config/local.yaml` (exemple ci-dessous), puis les activer dans Sources |
 | eFinancialCareers, finance-vacatures.be, financejobsbelgium.be | coupées | les activer si le profil testé est en finance |
 | VVBAD | coupée | l'activer si le profil testé est en bibliothèque, archives ou documentation |
 | Pages carrière (Workday, Greenhouse, Lever) | sautées tant qu'aucune page n'est suivie | ajouter les employeurs choisis (section 3) |
 
-Le métier de Robert Half et de Michael Page se règle dans `config/local.yaml`, jamais commité. Ce sont les mots de leurs adresses : `roberthalf.com/be/fr/emplois/belgium/<page>` et `michaelpage.be/jobs/<catégorie>`. Par exemple :
-
-```yaml
-collect:
-  sources:
-    robert_half:
-      params: { pages: 'comptable,controleur-de-gestion' }
-    michael_page:
-      params: { categories: 'finance' }
-```
-
-Chaque mot doit être une page qui existe : ouvre-la d'abord dans ton navigateur (`https://www.roberthalf.com/be/fr/emplois/belgium/comptable`, par exemple). Puis `pnpm stack:up`, et l'interrupteur de chacune dans Sources.
+**Tous les métiers sont couverts** : chaque source cherche les mots-clés du profil, ou lit toutes ses offres et laisse le filtre de titre garder celles du profil. Seuls les sites de niche du tableau dépendent d'un métier. Un cabinet qui ne couvre pas le métier testé (soins, enseignement…) ne trouvera rien ou presque : si l'écran Sources le signale muet, coupe-le pour ce compte. Pour essayer d'autres profils, vois la section 7.
 
 **Ne sont pas lus**, car ils refusent les robots : Hays, BOSA (travaillerpour.be) et financejobs.be. Leurs offres arrivent par Google Jobs, Actiris, le VDAB, le Forem ou les agrégateurs.
 
@@ -105,10 +94,38 @@ Dix minutes, le lundi par exemple :
 - Les offres mal jugées par le score, et les offres utiles mises de côté à tort.
 - Ce que tu as vu de Workday et des pages carrière suivies.
 
+## 7. Essayer d'autres profils
+
+Pour vérifier que Job4me sert d'autres métiers que le tien, crée **un compte de test par profil**, jamais sur ton propre compte : le profil, les mots-clés, les interrupteurs des sources, les offres et les candidatures sont propres à chaque compte.
+
+1. Crée le compte avec une adresse fictive en `example.org`. Comme pour le tien ([installation](installation.md), section 5), la commande demande un mot de passe puis affiche un lien d'enrôlement, valable 15 minutes :
+
+```bash
+pnpm stack:cli user:create --email test-infirmier@example.org --name "Test Infirmier"
+```
+
+2. Connecte-toi avec ce compte dans une fenêtre de navigation privée, pour garder ta session. Remplis le profil : métiers visés, ville de base, expériences, ou un CV **inventé** à importer, jamais celui d'une vraie personne. Puis **Profil > Mots-clés** : « Proposer avec l'IA », et vérifie les dix prioritaires.
+3. Dans **Sources**, sur ce compte : active les sites de niche qui collent au métier (finance, bibliothèques), coupe les autres.
+4. Lance un passage tout de suite, sans attendre le matin :
+
+```bash
+pnpm stack:cli sources:run --email test-infirmier@example.org
+```
+
+5. Regarde **Offres** et **Sources** : les offres doivent venir de plusieurs sources et coller au métier du profil.
+
+À savoir :
+- **Chaque compte actif a son propre passage chaque matin** : deux comptes, deux fois plus de requêtes vers les sites. Garde un seul compte de test à la fois, et supprime-le à la fin de l'essai (section 4) :
+
+```bash
+pnpm stack:cli user:delete --email test-infirmier@example.org
+```
+
+- L'import d'un CV, les mots-clés et la notation par Claude d'un compte de test comptent dans le **plafond mensuel commun à tous les comptes** (15 € par défaut, `ai.caps.globalMonthlyEur`). Son plafond de la semaine suit sa formule, à choisir dans **Paramètres > Abonnement** (paiement simulé).
+
 ## Hypothèses de la phase, à confirmer à l'usage
 
 - Seuil de signalisation : une offre de 80 ou plus par mois, jugée sur 30 jours (`collect.relevance`).
 - Quatre semaines affichées, semaines du lundi au dimanche à l'heure de Bruxelles.
 - Une offre de page carrière de plus de 60 jours mise de côté.
 - 10 descriptions lues au plus par employeur et par passage.
-- Robert Half et Michael Page réglés sur la finance tant que tu n'as pas choisi un métier.
