@@ -105,7 +105,7 @@ pnpm stack:cli user:create --email test-infirmier@example.org --name "Test Infir
 ```
 
 2. Connecte-toi avec ce compte dans une fenêtre de navigation privée, pour garder ta session. Remplis le profil : métiers visés, ville de base, expériences, ou un CV **inventé** à importer, jamais celui d'une vraie personne. Puis **Profil > Mots-clés** : « Proposer avec l'IA », et vérifie les dix prioritaires.
-3. Dans **Sources**, sur ce compte : active les sites de niche qui collent au métier (finance, bibliothèques), coupe les autres.
+3. Dans **Sources**, sur ce compte : active les sites de niche qui collent au métier (finance, bibliothèques) ; les autres restent coupés.
 4. Lance un passage tout de suite, sans attendre le matin :
 
 ```bash
