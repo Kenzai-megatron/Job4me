@@ -1,3 +1,4 @@
+import type { AuditAction } from '@job4me/contracts';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { Executor } from './client';
 import * as schema from './schema';
@@ -9,7 +10,7 @@ export type AuditActor = 'user' | 'cli' | 'system';
 export interface AuditEvent {
   actorType: AuditActor;
   actorUserId?: string | null;
-  action: string;
+  action: AuditAction;
   outcome: AuditOutcome;
   targetType?: string;
   targetId?: string;

@@ -3,6 +3,7 @@ import {
   applicationActors,
   applicationChannels,
   applicationStatuses,
+  auditActions,
   mailLinkOutcomes,
   mailLinkings,
   mailTransports,
@@ -48,6 +49,10 @@ describe('translation files', () => {
   it('name every plan and every quota of a week', () => {
     for (const name of planNames) expect(french).toContain(`subscription.plans.${name}`);
     for (const kind of quotaKinds) expect(french).toContain(`subscription.quotas.${kind}`);
+  });
+
+  it('name every action of the audit log, never a bare « Événement »', () => {
+    for (const action of auditActions) expect(french).toContain(`audit.actions.${action}`);
   });
 
   it('translate every error code the API can return', () => {

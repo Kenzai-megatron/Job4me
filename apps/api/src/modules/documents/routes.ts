@@ -1,4 +1,5 @@
 import {
+  type AuditAction,
   type CvContent,
   cvContentSchema,
   type DocumentContent,
@@ -150,7 +151,7 @@ export function documentRoutes(deps: AppDeps): FastifyPluginAsyncZod {
     tx: Transaction,
     userId: string,
     requestId: string,
-    action: string,
+    action: AuditAction,
     targetId: string,
   ) =>
     recordAudit(tx, {

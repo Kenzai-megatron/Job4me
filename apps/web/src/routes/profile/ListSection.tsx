@@ -257,7 +257,7 @@ export function ListSection({
               </li>
             ) : (
               <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex min-w-0 flex-1 basis-48 flex-col">
                   <span className="font-medium break-words">{line(item, section.title)}</span>
                   {section.detail ? (
                     <span className="text-sm text-muted">{line(item, section.detail)}</span>

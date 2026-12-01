@@ -14,6 +14,15 @@ export function useRunDetail() {
   };
 }
 
+export type TallyKind = 'runs' | 'read' | 'kept' | 'fresh' | 'merged';
+
+/** « 1 lue », « 30 lues »: each count with its own plural, never « 1 fusionnées ». */
+export function useTally() {
+  const { t } = useTranslation();
+  return (kind: TallyKind, count: number) =>
+    t(`sources.tally.${kind}`, { count, value: formatNumber(count) });
+}
+
 /**
  * Status, what was read and kept, the new announcements and the postings merged into one already
  * there, how long it took, and why when it did not succeed.
@@ -21,6 +30,7 @@ export function useRunDetail() {
 export function RunSummary({ run, withDate = true }: { run: SourceRun; withDate?: boolean }) {
   const { t } = useTranslation();
   const detail = useRunDetail()(run);
+  const tally = useTally();
   const counted = run.status !== 'skipped' && run.status !== 'running';
   return (
     <div className="flex flex-col gap-1">
@@ -30,12 +40,12 @@ export function RunSummary({ run, withDate = true }: { run: SourceRun; withDate?
         </Badge>
         {counted ? (
           <span className="text-sm">
-            {t('sources.counts', {
-              read: formatNumber(run.readCount),
-              kept: formatNumber(run.keptCount),
-              fresh: formatNumber(run.newCount),
-              merged: formatNumber(run.mergedCount),
-            })}
+            {[
+              tally('read', run.readCount),
+              tally('kept', run.keptCount),
+              tally('fresh', run.newCount),
+              tally('merged', run.mergedCount),
+            ].join(' · ')}
           </span>
         ) : null}
       </div>

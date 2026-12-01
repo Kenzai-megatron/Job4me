@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Config } from '@job4me/config';
-import type { ApplicationStatus, HeldReason } from '@job4me/contracts';
+import type { ApplicationStatus, AuditAction, HeldReason } from '@job4me/contracts';
 import {
   and,
   type ApplicationRow,
@@ -103,7 +103,7 @@ export async function move(
   values: Partial<typeof schema.applications.$inferInsert>,
   now: Date,
   audit: {
-    action: string;
+    action: AuditAction;
     outcome?: 'success' | 'failure';
     metadata?: Record<string, string | number | boolean | null>;
   },
