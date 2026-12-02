@@ -62,3 +62,9 @@ Statut : acceptée le 02/12/2026 (validation de Mehdi). Précise la décision D4
 | 6 | Perte de données (disque de la VM, VM supprimée, mise à jour ratée) | sauvegarde chaque nuit, rattrapée au démarrage ; copie hors de la VM par Mehdi ; test de restauration chaque mois | `pnpm stack:backup` puis `pnpm stack:restore-test` à l'installation |
 
 **Risque accepté** : sous le compte `Mehdi`, ces garde-fous n'arrêtent pas une commande délibérée (Bash, Docker, `sudo`). Une isolation réelle demanderait de faire tourner Claude Code sous un compte sans `sudo` ni `docker`, qui ne mettrait l'application à jour que par un script autorisé ; Mehdi peut la demander plus tard.
+
+## Mise en œuvre (02/12/2026)
+
+- **Tailscale reporté** (choix de Mehdi du 02/12/2026) : pour commencer, Job4me reste local. `pnpm setup:home --origin http://localhost:3000` accepte désormais une adresse locale, comme le chargement de la configuration en production ; le RP ID des passkeys est alors `localhost`.
+- **Accès depuis le PC** par un tunnel SSH, sans rien ouvrir sur le réseau : `ssh -p 2222 -L 3000:127.0.0.1:3000 Mehdi@127.0.0.1`, puis `http://localhost:3000` dans le navigateur du PC. Le téléphone n'y a pas accès tant que Tailscale n'est pas en place.
+- **Au passage à Tailscale** : `pnpm setup:home --force --origin https://job4me.<tailnet>.ts.net` (les secrets sont gardés), puis `pnpm stack:up` ; les passkeys créées sur `localhost` ne servent pas sur la nouvelle adresse (ADR 0003) : Mehdi les enregistre de nouveau par `pnpm stack:cli user:enroll-link`.
