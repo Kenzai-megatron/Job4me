@@ -52,8 +52,8 @@ git clone https://github.com/Kenzai-megatron/Job4me.git job4me
 | Claude | **Phase 7** : au bout des quatre semaines d'usage réel, analyser les retours de Mehdi, ajuster sources, mots-clés et seuils, puis clore la phase. | [usage réel](guide/usage-reel.md), section 6 |
 | Mehdi | Installer sur le serveur, déposer les clés, faire les vérifications de sécurité (Tailscale, en-têtes, restauration de sauvegarde). | [installation](guide/installation.md) ; [usage réel](guide/usage-reel.md), sections 0 et 1 |
 | Mehdi | Vérifier Workday (`pnpm stack:cli sources:test --source workday --email …`) et lancer la sonde LinkedIn. | [usage réel](guide/usage-reel.md), section 3 ; `docs/guide/demonstration-phase-2.md` |
-| Mehdi | Les démonstrations des phases 3 à 6. | `docs/guide/demonstration-phase-3.md` à `demonstration-phase-6.md` |
-| Mehdi | Quatre semaines d'usage réel, puis ses retours. Pour essayer d'autres métiers, un compte de test par profil. | [usage réel](guide/usage-reel.md), sections 5 à 7 |
+| Mehdi | Les démonstrations des phases 3 à 6, et celle de la phase 8 (espace Admin). | `docs/guide/demonstration-phase-3.md` à `demonstration-phase-6.md`, `demonstration-phase-8.md` |
+| Mehdi | Quatre semaines d'usage réel, puis ses retours. Pour essayer d'autres métiers, les profils de test de l'espace Admin (phase 8). | [usage réel](guide/usage-reel.md), sections 5 à 7 |
 | Mehdi | Confirmer ou changer les valeurs « Hypothèse » encore appliquées. | `docs/SPEC.md` section 16 ; [usage réel](guide/usage-reel.md), dernière section |
 
 Les valeurs « Hypothèse » encore appliquées :

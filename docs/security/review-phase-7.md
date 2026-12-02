@@ -82,7 +82,7 @@ Références :
   - les **plafonds de l'IA non atomiques** (phases 1, 3 et 4) sont clos depuis la phase 6 : le pire cas est réservé sous un verrou unique avant chaque appel (ADR 0026) ;
   - l'**export absent** (phase 6) est clos par le lot 6 ;
   - les autres restent valables tant que Job4me ne sert qu'à Mehdi, derrière Tailscale : existence du compte révélée par le verrouillage, limites par adresse, en-tête `Host`, abonnement push, caviardage imparfait, annonce piégée et score, envoi automatique coupé par défaut, total mensuel visible, conseil du coach.
-- **Avant toute ouverture à d'autres** (inchangé) : sources sous licence à la place des pages publiques, suppression dans l'application avec délai de grâce, total des dépenses réservé à l'administrateur, filtre sur l'en-tête `Host`, analyse d'impact.
+- **Avant toute ouverture à d'autres** (inchangé) : sources sous licence à la place des pages publiques, suppression dans l'application avec délai de grâce, total des dépenses réservé à l'administrateur, filtre sur l'en-tête `Host`, analyse d'impact ; depuis la [revue de la phase 8](review-phase-8.md), un seul administrateur par installation.
 
 ## Conclusion
 

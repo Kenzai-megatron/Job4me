@@ -1,6 +1,14 @@
 // Inline icons for the navigation: drawn with currentColor, hidden from screen readers.
 type IconName =
-  'home' | 'offers' | 'applications' | 'documents' | 'profile' | 'coach' | 'settings' | 'logout';
+  | 'home'
+  | 'offers'
+  | 'applications'
+  | 'documents'
+  | 'profile'
+  | 'coach'
+  | 'settings'
+  | 'logout'
+  | 'admin';
 
 const PATHS: Record<IconName, string> = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -12,6 +20,7 @@ const PATHS: Record<IconName, string> = {
   settings:
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2-1.2L14.5 3h-5l-.4 2.5a7.5 7.5 0 0 0-2 1.2l-2.4-.9-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2 1.2l.4 2.5h5l.4-2.5a7.5 7.5 0 0 0 2-1.2l2.4.9 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  admin: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM9 12l2 2 4-4',
 };
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {

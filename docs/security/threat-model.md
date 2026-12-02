@@ -120,6 +120,12 @@ Les tests cités tournent dans la CI : `unit`, `integration` (PostgreSQL 18), `e
 | 87 | Fuite par l'export des données (session volée, secret ou donnée d'un autre compte dans le fichier) | vérification d'identité de moins de 5 minutes ; une exportation par minute sous verrou ; liste blanche de tables et de colonnes, testée contre la base ; lecture sous RLS ; aucun secret ; `no-store` ; contenu jamais journalisé | `account.int` : « writes the account, identity included, never a secret, nor anything of another account », « names every table of an account » ; e2e : export depuis Paramètres |
 | 88 | Suppression du compte par erreur ou à distance | aucune route de suppression ; commande sur la machine de la maison, terminal exigé, adresse à recopier exactement ; jeton Gmail révoqué d'abord ; audit sans l'adresse | `account.int` : « asks for the address again, revokes Gmail, removes the files and the rows, keeps the audit » |
 | 89 | Requête détournée par un mot-clé glissé dans l'adresse d'une page de recherche (VDAB, Robert Half, Michael Page) | adresse tirée du mot-clé en lettres, chiffres et tirets seulement (`keywordSlug`), commune aux trois sources ; mot-clé dont il ne reste rien jamais cherché ; hôte fixe du connecteur, redirections revérifiées | `agencies` : « keeps a keyword inside its own path: letters, digits and hyphens only » ; `public` : « turns a keyword into the address of its page » |
+| 90 | Un compte non administrateur atteint l'espace Admin, ou un profil de test ouvre un compte | rôle `owner` vérifié côté serveur à chaque requête de `/api/admin/*`, sur le compte connecté ; profil de test sans moyen de connexion ; contrainte en base : pas de profil de test administrateur (ADR 0031) | `admin.int` : « is closed to anyone but the administrator », « refuses a test profile with the owner role in the database » |
+| 91 | Ouverture du vrai compte, ou fuite entre comptes pendant une bascule | seul un profil de test s'ouvre ; un seul identifiant effectif par requête, RLS sur le profil ouvert ; sécurité du compte (passkeys, sessions, journal) sur le compte connecté ; profil ouvert ignoré s'il n'est plus un profil de test actif, ou si le compte connecté n'est plus administrateur | `admin.int` : « opens a test profile: data pages work for it… », « never opens a real account… », « falls back to the own account once the opened profile is deleted » |
+| 92 | Candidature fictive envoyée à un vrai employeur | transport simulé pour tout profil de test dans le worker (candidatures et relances), quel que soit le transport du serveur ; liaison Gmail et mail de test refusés ; « Envoi simulé » sur la fiche | `send.int` : « never sends a mail for a test profile (ADR 0031)… » ; `admin.int` : « never links a mailbox nor sends a test mail from an opened test profile » |
+| 93 | Session volée qui crée, ouvre ou supprime des profils de test | vérification d'identité de moins de 5 minutes ; audit au nom de l'administrateur | `admin.int` : « needs a fresh check to create or delete », « never opens a real account, and needs a fresh check to open » |
+| 94 | Requêtes en rafale vers les sites (plusieurs profils) | pas de passage du matin pour les profils de test ; une collecte de profil de test à la fois ; une file de passages traitée un passage après l'autre | `collect.int` (worker) : « creates one scheduled pass per active account and queues it » (profil de test ignoré) ; `admin.int` : « collects a test profile on request, one at a time, never a real account » |
+| 95 | Suppression du mauvais compte depuis l'écran Admin | seuls les profils de test se suppriment ; nom à recopier ; le vrai compte reste une commande sur la machine (ADR 0029) | `admin.int` : « deletes a test profile once its name is typed again, never another account » ; bout en bout `admin` |
 
 ## Risques acceptés pour la phase 0
 
@@ -195,6 +201,20 @@ Détail et raisons dans la [revue de sécurité de la phase 7](review-phase-7.md
 - **Sites qui refusent les robots** (Workday depuis un centre de données, Hays, BOSA, financejobs.be) : jamais contournés.
 
 Relus avant l'usage réel : les plafonds de l'IA non atomiques (phases 1, 3 et 4) sont clos depuis la phase 6 (réservation du pire cas sous verrou, ADR 0026) ; l'export absent (phase 6) est clos par le lot 6 de la phase 7.
+
+## Risques acceptés pour la phase 8
+
+Détail et raisons dans la [revue de sécurité de la phase 8](review-phase-8.md), constats 2 à 6, 8 et 9.
+
+- **Actions d'un profil ouvert journalisées au nom du profil** : il n'a aucun moyen de connexion ; ouvrir et refermer sont au nom de l'administrateur.
+- **Journal de Paramètres > Sécurité limité au compte connecté** : les actions d'un profil de test restent en base.
+- **Collectes de profils de test relancées l'une après l'autre** : une à la fois, file traitée un passage après l'autre, pauses et arrêt au premier 403 ou 429.
+- **« Tester les sources » dans un profil ouvert** : un test à la fois par compte, demandes par heure limitées.
+- **Session volée de l'administrateur** : vérification d'identité récente pour ouvrir ; données fictives, rien n'est envoyé.
+- **Vraies données saisies dans un profil de test** : adresse imposée en `example.org`, rappel à l'écran.
+- **Plafond d'IA partagé** par tous les profils : plafond global mensuel.
+
+Ouvert jusqu'à une ouverture à d'autres (constat 1) : tout compte créé par `user:create` est administrateur.
 
 ## Risques acceptés pour la VM de la maison
 

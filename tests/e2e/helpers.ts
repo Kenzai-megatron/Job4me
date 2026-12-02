@@ -15,6 +15,8 @@ export interface State {
   profileLink: string;
   /** A third one, enrolled by the collection specs. */
   collectLink: string;
+  /** A fourth one, enrolled by the admin space specs (phase 8). */
+  adminLink: string;
 }
 
 export const state = (): State => JSON.parse(readFileSync(STATE_FILE, 'utf8')) as State;

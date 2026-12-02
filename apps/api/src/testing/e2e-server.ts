@@ -49,6 +49,12 @@ async function main() {
     name: 'Mehdi',
     password: E2E_PASSWORD,
   });
+  // A fourth one for the admin space specs (phase 8).
+  const admin = await userCreate(database.db, config, {
+    email: 'admin@example.org',
+    name: 'Mehdi',
+    password: E2E_PASSWORD,
+  });
   mkdirSync(dirname(stateFile), { recursive: true });
   writeFileSync(
     stateFile,
@@ -58,6 +64,7 @@ async function main() {
       password: E2E_PASSWORD,
       profileLink: profile.link,
       collectLink: collect.link,
+      adminLink: admin.link,
     }),
   );
 

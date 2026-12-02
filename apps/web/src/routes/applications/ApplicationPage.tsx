@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { applicationQuery } from '../../api/applications';
 import { api, ApiError } from '../../api/client';
 import { safeLink } from '../../api/collect';
+import { sessionQuery } from '../../api/queries';
 import { errorMessage } from '../../components/errors';
 import { CoachSection } from './CoachSection';
 
@@ -49,6 +50,8 @@ function SendingSection({
   onChange: (updated: Application) => void;
 }) {
   const { t } = useTranslation();
+  // A test profile (ADR 0031) sends nothing for real: its sends are simulated.
+  const simulated = Boolean(useQuery(sessionQuery).data?.acting);
   const [busy, setBusy] = useState<'channel' | 'approve' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sending = application.sending;
@@ -135,6 +138,9 @@ function SendingSection({
               },
             )}
           </p>
+        ) : null}
+        {application.sentAt && simulated ? (
+          <Alert tone="info">{t('sending.application.simulated')}</Alert>
         ) : null}
         {application.status === 'to_verify' ? (
           <Alert tone="error">{t('sending.application.toVerify')}</Alert>

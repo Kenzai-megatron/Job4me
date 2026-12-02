@@ -96,32 +96,20 @@ Dix minutes, le lundi par exemple :
 
 ## 7. Essayer d'autres profils
 
-Pour vérifier que Job4me sert d'autres métiers que le tien, crée **un compte de test par profil**, jamais sur ton propre compte : le profil, les mots-clés, les interrupteurs des sources, les offres et les candidatures sont propres à chaque compte.
+Pour vérifier que Job4me sert d'autres métiers que le tien, utilise les **profils de test de l'espace Admin** (phase 8, [démonstration](demonstration-phase-8.md)), jamais ton propre compte : le profil, les mots-clés, les interrupteurs des sources, les offres et les candidatures sont propres à chaque profil.
 
-1. Crée le compte avec une adresse fictive en `example.org`. Comme pour le tien ([installation](installation.md), section 5), la commande demande un mot de passe puis affiche un lien d'enrôlement, valable 15 minutes :
-
-```bash
-pnpm stack:cli user:create --email test-infirmier@example.org --name "Test Infirmier"
-```
-
-2. Connecte-toi avec ce compte dans une fenêtre de navigation privée, pour garder ta session. Remplis le profil : métiers visés, ville de base, expériences, ou un CV **inventé** à importer, jamais celui d'une vraie personne. Puis **Profil > Mots-clés** : « Proposer avec l'IA », et vérifie les dix prioritaires.
-3. Dans **Sources**, sur ce compte : active les sites de niche qui collent au métier (finance, bibliothèques) ; les autres restent coupés.
-4. Lance un passage tout de suite, sans attendre le matin :
-
-```bash
-pnpm stack:cli sources:run --email test-infirmier@example.org
-```
-
-5. Regarde **Offres** et **Sources** : les offres doivent venir de plusieurs sources et coller au métier du profil.
+1. **Admin > Nouveau profil de test** : un nom par métier ou par niveau (« Infirmier », « Comptable junior »). Son adresse, fictive en `example.org`, est choisie par Job4me.
+2. **Ouvrir ce profil** : un bandeau rappelle dans quel profil tu es. Remplis le profil : métiers visés, ville de base, expériences, ou un CV **inventé** à importer, jamais celui d'une vraie personne. Puis **Profil > Mots-clés** : « Proposer avec l'IA », et vérifie les dix prioritaires.
+3. Dans **Sources**, sur ce profil : active les sites de niche qui collent au métier (finance, bibliothèques) ; les autres restent coupés.
+4. **Admin > Lancer une collecte** sur ce profil : les profils de test n'ont pas de passage le matin.
+5. **Revenir à mon compte** (bandeau), puis rouvre le profil plus tard : regarde **Offres** et **Sources**. Les offres doivent venir de plusieurs sources et coller au métier du profil.
 
 À savoir :
-- **Chaque compte actif a son propre passage chaque matin** : deux comptes, deux fois plus de requêtes vers les sites. Garde un seul compte de test à la fois, et supprime-le à la fin de l'essai (section 4) :
-
-```bash
-pnpm stack:cli user:delete --email test-infirmier@example.org
-```
-
-- L'import d'un CV, les mots-clés et la notation par Claude d'un compte de test comptent dans le **plafond mensuel commun à tous les comptes** (15 € par défaut, `ai.caps.globalMonthlyEur`). Son plafond de la semaine suit sa formule, à choisir dans **Paramètres > Abonnement** (paiement simulé).
+- **Un profil de test n'envoie rien pour de vrai** : ses candidatures et relances suivent tout le parcours, mais l'envoi est simulé ; il ne peut pas lier de boîte Gmail.
+- **Une collecte de profil de test à la fois**, et les passages s'exécutent l'un après l'autre : jamais en même temps que le tien.
+- Supprime un profil de test à la fin de l'essai (**Admin > Supprimer**, nom à recopier).
+- Évite les comptes de test créés par `user:create` : un compte créé par la commande est **administrateur**, comme le tien (constat 1 de la [revue de la phase 8](../security/review-phase-8.md)).
+- L'import d'un CV, les mots-clés et la notation par Claude d'un profil de test comptent dans le **plafond mensuel commun à tous les comptes** (15 € par défaut, `ai.caps.globalMonthlyEur`). Son plafond de la semaine suit sa formule, à choisir dans **Paramètres > Abonnement** (paiement simulé), dans le profil ouvert.
 
 ## Hypothèses de la phase, à confirmer à l'usage
 
