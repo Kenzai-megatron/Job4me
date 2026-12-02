@@ -277,6 +277,8 @@
       "account.deleted": "Compte supprimé",
       "admin.test_profile_created": "Profil de test créé",
       "admin.test_profile_deleted": "Profil de test supprimé",
+      "admin.test_profile_opened": "Profil de test ouvert",
+      "admin.test_profile_closed": "Retour à mon compte",
       "push.subscribed": "Notifications activées sur un appareil",
       "profile.changed": "Profil modifié",
       "import.uploaded": "Fichier importé",

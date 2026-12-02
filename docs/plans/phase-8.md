@@ -32,7 +32,7 @@ Critères de fin : depuis l'écran Admin, Mehdi crée deux profils de test, ouvr
 - La session de Mehdi garde son identité ; elle reçoit en plus le compte « ouvert ». Toutes les requêtes travaillent alors pour ce compte : le même code, le même filtrage par compte et la même RLS qu'aujourd'hui, sans rien de neuf dans les modules.
 - Un bandeau permanent : « Tu regardes le profil Test Comptable — Revenir à mon compte ».
 - Seul l'administrateur ouvre un compte, et seulement un compte de test ; jamais l'inverse.
-- Ouvrir, revenir, et chaque action faite dans un profil ouvert sont au journal d'audit avec les deux identités.
+- Ouvrir et revenir sont au journal d'audit avec les deux identités ; une action faite dans un profil ouvert y est au nom du profil, qui n'a aucun moyen de connexion : elle vient forcément de l'administrateur, et l'événement d'ouverture fait le lien (mise en œuvre du lot 2).
 - La bascule se ferme avec la session (12 heures d'inactivité, 7 jours au plus).
 
 ## 5. Postuler depuis un profil de test (décision D2)

@@ -107,7 +107,13 @@ export function signInRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       { schema: { response: { 200: sessionStateSchema } } },
       async (request, reply) => {
         if (!request.session) ensurePreSession(request, reply);
-        const user = request.session ? await findUserById(deps.db, request.session.userId) : null;
+        const user = request.session
+          ? await findUserById(deps.db, request.session.realUserId)
+          : null;
+        const acting =
+          request.session && request.session.userId !== request.session.realUserId
+            ? await findUserById(deps.db, request.session.userId)
+            : null;
         return {
           authenticated: request.session !== null,
           csrfToken: csrfToken(deps.keys.csrf, bindingOf(request)),
@@ -119,6 +125,11 @@ export function signInRoutes(deps: AppDeps): FastifyPluginAsyncZod {
                   timeZone: user.timeZone,
                   isAdmin: user.role === 'owner' && !user.isTest,
                 },
+              }
+            : {}),
+          ...(acting
+            ? {
+                acting: { id: acting.id, displayName: acting.displayName },
               }
             : {}),
         };
@@ -379,9 +390,9 @@ export function signInRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       { schema: { response: { 200: okResponseSchema } } },
       async (request, reply) => {
         if (request.session) {
-          await revokeSession(deps.db, request.session.userId, request.session.id, now());
+          await revokeSession(deps.db, request.session.realUserId, request.session.id, now());
           await audit(deps, request, {
-            actorUserId: request.session.userId,
+            actorUserId: request.session.realUserId,
             action: 'auth.logout',
             outcome: 'success',
             targetType: 'session',

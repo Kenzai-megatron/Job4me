@@ -126,6 +126,56 @@ export function adminRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       },
     );
 
+    // « Ouvrir ce profil » (ADR 0031): the session works for the test profile until « Revenir ».
+    app.post(
+      '/api/admin/users/:id/open',
+      { schema: { params: adminUserIdParamsSchema } },
+      async (request, reply) => {
+        const { session, user: admin } = await requireAdmin(request, deps);
+        requireRecentAuth(request, deps);
+        const profile = await findTestProfile(deps, request.params.id);
+        await deps.db.transaction(async (tx) => {
+          await tx
+            .update(schema.sessions)
+            .set({ actingUserId: profile.id })
+            .where(eq(schema.sessions.id, session.id));
+          await recordAudit(tx, {
+            actorType: 'user',
+            actorUserId: admin.id,
+            action: 'admin.test_profile_opened',
+            outcome: 'success',
+            targetType: 'user',
+            targetId: profile.id,
+            requestId: request.id,
+            metadata: {},
+          });
+        });
+        return reply.status(204).send();
+      },
+    );
+
+    app.post('/api/admin/session/close', async (request, reply) => {
+      const { session, user: admin } = await requireAdmin(request, deps);
+      if (session.userId === session.realUserId) return reply.status(204).send();
+      await deps.db.transaction(async (tx) => {
+        await tx
+          .update(schema.sessions)
+          .set({ actingUserId: null })
+          .where(eq(schema.sessions.id, session.id));
+        await recordAudit(tx, {
+          actorType: 'user',
+          actorUserId: admin.id,
+          action: 'admin.test_profile_closed',
+          outcome: 'success',
+          targetType: 'user',
+          targetId: session.userId,
+          requestId: request.id,
+          metadata: {},
+        });
+      });
+      return reply.status(204).send();
+    });
+
     app.delete(
       '/api/admin/users/:id',
       { schema: { params: adminUserIdParamsSchema, body: adminDeleteTestUserRequestSchema } },
