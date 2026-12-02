@@ -22,6 +22,7 @@ import {
   MailError,
   type MailTransport,
   type OutgoingMail,
+  simulatedTransport,
 } from '@job4me/mail';
 import {
   fileName,
@@ -149,8 +150,24 @@ function hold(tx: Transaction, row: ApplicationRow, reasons: HeldReason[], now: 
   );
 }
 
+/**
+ * The mail of an account: a test profile (ADR 0031) never sends anything, whatever the server's
+ * transport; its mails stay in a simulated transport, and the follow-up goes on as after a send.
+ */
+export async function mailOf(
+  deps: SendDeps,
+  db: Database | Transaction,
+  userId: string,
+): Promise<SendDeps['mail']> {
+  const [user] = await db
+    .select({ isTest: schema.users.isTest })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  return user?.isTest ? { ...deps.mail, transport: simulatedTransport() } : deps.mail;
+}
+
 export async function mailboxReady(deps: SendDeps, tx: Transaction, userId: string) {
-  if (deps.mail.transport.kind !== 'gmail') return true;
+  if ((await mailOf(deps, tx, userId)).transport.kind !== 'gmail') return true;
   const box = await mailboxOf(tx, userId);
   return Boolean(box && !box.invalidAt);
 }
@@ -319,12 +336,13 @@ export async function sendOne(
   }
 
   const { row, rules, pieces } = prepared;
+  const outbox = await mailOf(deps, deps.db, userId);
   try {
     let from: OutgoingMail['from'];
     let auth: { accessToken: string } | undefined;
     let ownAddress: string;
     const { attachments, name } = await attachmentsOf(deps, userId, row, pieces, rules, now);
-    if (deps.mail.transport.kind === 'gmail') {
+    if (outbox.transport.kind === 'gmail') {
       const token = await accessTokenFor({
         db: deps.db,
         keys: deps.keys,
@@ -352,7 +370,7 @@ export async function sendOne(
     const subject = pieces.mail.content.subject.text;
     // Its own Message-ID, which a follow-up answers in the same thread (ADR 0025).
     const messageId = `<${randomUUID()}@${from.address.split('@')[1] ?? 'job4me.invalid'}>`;
-    const sent = await deps.mail.transport.send(
+    const sent = await outbox.transport.send(
       {
         from,
         to,
@@ -391,7 +409,7 @@ export async function sendOne(
           action: 'application.sent',
           metadata: {
             testMode: rules.testMode,
-            transport: deps.mail.transport.kind,
+            transport: outbox.transport.kind,
             approved: row.approvedAt !== null,
             cv: versions.cv,
             letter: versions.letter,

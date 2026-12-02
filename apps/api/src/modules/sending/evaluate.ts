@@ -3,6 +3,7 @@ import type { ApplicationRow, Transaction } from '@job4me/db';
 import { type ApplicationEvaluation, evaluateApplication, mailboxOf } from '@job4me/sending';
 import type { AppDeps } from '../../context';
 import { clock } from '../auth/clock';
+import { isTestProfile } from '../auth/guards';
 import { mailOf } from '../mail/account';
 
 // The API's side of the evaluation (ADR 0024): the transport of this server says whether a
@@ -10,6 +11,8 @@ import { mailOf } from '../mail/account';
 
 export async function mailboxReady(tx: Transaction, deps: AppDeps, userId: string) {
   if (mailOf(deps).transport.kind !== 'gmail') return true;
+  // A test profile's sends are simulated (ADR 0031): no mailbox is needed.
+  if (await isTestProfile(deps, userId)) return true;
   const row = await mailboxOf(tx, userId);
   return Boolean(row && !row.invalidAt);
 }

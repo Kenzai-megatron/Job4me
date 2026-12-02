@@ -62,6 +62,10 @@ export const errorCodes = [
   /** Only a test profile can be opened or deleted from the admin space (ADR 0031). */
   'not_a_test_profile',
   'confirmation_mismatch',
+  /** A test profile sends nothing for real and links no mailbox (ADR 0031). */
+  'test_profile_simulated',
+  /** One collection of a test profile at a time (ADR 0031). */
+  'test_collect_busy',
   'database_unavailable',
   'migrations_pending',
   'internal_error',

@@ -51,7 +51,7 @@ Les comptes de test gardent le plafond de leur formule, et tous partagent le pla
 
 - `user.is_test` (booléen, faux par défaut), contrainte : vrai seulement si le rôle est `member`.
 - `session.acting_user_id` (nullable, compte ouvert), contrainte : différent de `user_id`.
-- `application.simulated` (booléen) pour les envois simulés.
+- Pas de colonne pour l'envoi simulé (mise en œuvre du lot 3) : le moteur d'envoi passe par un transport simulé pour tout profil de test, et le journal note `transport: simulated` sur la candidature envoyée.
 - Migration par `drizzle-kit generate`, sans toucher aux données existantes.
 
 ## 9. Écrans et API

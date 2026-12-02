@@ -13,7 +13,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
-import { requireRecentAuth, requireSession } from '../auth/guards';
+import { refuseTestProfile, requireRecentAuth, requireSession } from '../auth/guards';
 import { clock } from '../auth/clock';
 import {
   accessTokenFor,
@@ -103,6 +103,7 @@ export function mailRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const { userId } = requireRecentAuth(request, deps);
+        await refuseTestProfile(deps, userId);
         if (!webClient(mailOf(deps))) throw new HttpError(409, 'mail_link_unavailable');
         const url = await startLink(deps, userId, clock(deps)(), {
           readAlerts: request.body.readAlerts,
@@ -179,6 +180,7 @@ export function mailRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const { userId } = requireSession(request);
+        await refuseTestProfile(deps, userId);
         const mail = mailOf(deps);
         const now = clock(deps)();
         const [user] = await withUser(deps.db, userId, (tx) =>

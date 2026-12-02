@@ -7,7 +7,20 @@ import {
   adminUsersResponseSchema,
   type AdminUser,
 } from '@job4me/contracts';
-import { and, asc, count, desc, eq, isNotNull, recordAudit, schema, withUser } from '@job4me/db';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  recordAudit,
+  schema,
+  withUser,
+} from '@job4me/db';
+import { availableConnectors } from '@job4me/collect';
 import { storagePath } from '@job4me/imports';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -15,6 +28,8 @@ import type { AppDeps } from '../../context';
 import { HttpError } from '../../errors';
 import { requireRecentAuth, requireSession } from '../auth/guards';
 import { findUserById } from '../auth/users';
+import { clock } from '../auth/clock';
+import { createPass, plannedSources, queuePass } from '../collect/passes';
 
 // The admin space (phase 8 plan; ADR 0031). Mehdi's account, the administrator, lists the accounts
 // of this machine and creates or deletes test profiles: accounts marked `is_test`, with an address
@@ -45,6 +60,8 @@ function testAddress(): string {
 }
 
 export function adminRoutes(deps: AppDeps): FastifyPluginAsyncZod {
+  const { settings } = deps.config;
+  const now = clock(deps);
   return async (app) => {
     app.get(
       '/api/admin/users',
@@ -175,6 +192,50 @@ export function adminRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       });
       return reply.status(204).send();
     });
+
+    // « Lancer une collecte » (ADR 0031): test profiles have no morning pass; one at a time.
+    app.post(
+      '/api/admin/users/:id/collect',
+      { schema: { params: adminUserIdParamsSchema } },
+      async (request, reply) => {
+        await requireAdmin(request, deps);
+        const profile = await findTestProfile(deps, request.params.id);
+        if (!deps.queue) throw new HttpError(503, 'internal_error');
+        const tests = await deps.db
+          .select({ id: schema.users.id })
+          .from(schema.users)
+          .where(eq(schema.users.isTest, true));
+        const since = new Date(now().getTime() - settings.collect.staleAfterMs);
+        for (const { id } of tests) {
+          const [pending] = await withUser(deps.db, id, (tx) =>
+            tx
+              .select({ id: schema.collectionPasses.id })
+              .from(schema.collectionPasses)
+              .where(
+                and(
+                  eq(schema.collectionPasses.userId, id),
+                  inArray(schema.collectionPasses.status, ['queued', 'running']),
+                  gte(schema.collectionPasses.createdAt, since),
+                ),
+              )
+              .limit(1),
+          );
+          if (pending) throw new HttpError(409, 'test_collect_busy');
+        }
+        const sources = plannedSources(deps.connectors ?? availableConnectors(settings));
+        const { pass } = await withUser(deps.db, profile.id, (tx) =>
+          createPass(tx, settings, {
+            userId: profile.id,
+            trigger: 'manual',
+            sources,
+            actor: 'user',
+            requestId: request.id,
+          }),
+        );
+        await queuePass(deps.queue, profile.id, pass.id);
+        return reply.status(202).send({ passId: pass.id });
+      },
+    );
 
     app.delete(
       '/api/admin/users/:id',
