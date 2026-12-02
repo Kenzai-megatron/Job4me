@@ -20,9 +20,10 @@ Version de la phase 0 (22/11/2026), complétée à chaque phase (phase 3 : ligne
 | Sites et API d'offres d'emploi | nulle | contenu non fiable (taille, format, liens, texte) ; atteints par le seul worker, par le client poli, vers les hôtes déclarés par chaque connecteur (ADR 0014) |
 | Conteneur `extract` | faible | lit les fichiers importés avec des bibliothèques complexes : ni Internet, ni clé maîtresse, rôle PostgreSQL limité à quelques colonnes des tables d'import, fichiers en lecture seule (ADR 0010) |
 | PostgreSQL | élevée | réseau Docker interne, sans route vers l'extérieur ni port publié |
-| Terminal de la machine | totale | racine de confiance : création du compte, liens d'enrôlement (ADR 0003) |
+| Terminal de la machine | totale | racine de confiance : création du compte, liens d'enrôlement (ADR 0003) ; depuis l'ADR 0030, c'est `vm-mehdi`, partagée avec Claude Code |
 | GitHub (code, CI) | moyenne | aucun secret en CI pendant la phase 0 |
 | Environnements de développement, dont Claude Code dans le cloud | faible | jamais de secret réel ni de donnée réelle de tiers |
+| Claude Code sur `vm-mehdi` | moyenne | même machine et même compte que l'application (ADR 0030) : règles de refus sur les secrets, les données et les commandes de développement ; seulement des contrôles sans base ; application mise à jour par `git pull` seulement |
 
 ## Menaces, contrôles et tests
 
@@ -194,6 +195,14 @@ Détail et raisons dans la [revue de sécurité de la phase 7](review-phase-7.md
 - **Sites qui refusent les robots** (Workday depuis un centre de données, Hays, BOSA, financejobs.be) : jamais contournés.
 
 Relus avant l'usage réel : les plafonds de l'IA non atomiques (phases 1, 3 et 4) sont clos depuis la phase 6 (réservation du pire cas sous verrou, ADR 0026) ; l'export absent (phase 6) est clos par le lot 6 de la phase 7.
+
+## Risques acceptés pour la VM de la maison
+
+Menaces, contrôles et tests dans le plan de sécurité de l'[ADR 0030](../adr/0030-vm-de-la-maison.md).
+
+- **Claude Code sur la machine de l'application** : sous le compte `Mehdi` (`sudo` sans mot de passe, groupe `docker`), les règles de refus n'arrêtent pas une commande délibérée. Une isolation réelle demanderait un compte dédié à Claude Code, sans `sudo` ni `docker`.
+- **Disque de la VM sans LUKS** : le chiffrement du disque du PC le remplace ; Mehdi vérifie qu'il est actif.
+- **Machine pas toujours allumée** : VM éteinte, le passage de collecte de 7 h 10 est perdu et les envois attendent ; la sauvegarde de la nuit est rattrapée au démarrage.
 
 ## Phase 2 (collecte), en cours
 
