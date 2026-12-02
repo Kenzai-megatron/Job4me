@@ -1,6 +1,6 @@
 # 0030 Job4me sur la VM de la maison, à côté de Claude Code
 
-Statut : proposée le 02/12/2026, en attente de la validation de Mehdi. Précise la décision D4 (une machine de la maison) et garde l'accès de l'ADR 0007 ; écarte le serveur Hostinger prévu par la [passation](../REPRISE.md), sections 5 et 6.
+Statut : acceptée le 02/12/2026 (validation de Mehdi). Précise la décision D4 (une machine de la maison) et garde l'accès de l'ADR 0007 ; écarte le serveur Hostinger prévu par la [passation](../REPRISE.md), sections 5 et 6.
 
 ## Contexte
 
