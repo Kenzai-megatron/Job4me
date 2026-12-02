@@ -18,7 +18,9 @@ test('creates, opens and deletes a test profile from the admin space', async ({ 
   await page.getByRole('link', { name: 'Admin' }).first().click();
   const title = page.getByRole('heading', { name: 'Espace administrateur', level: 1 });
   await expect(title).toBeVisible();
+  // The own account is listed, without any button: it is neither opened nor deleted from here.
   const own = page.getByRole('listitem').filter({ hasText: 'Votre compte' });
+  await expect(own).toBeVisible();
   await expect(own.getByRole('button')).toHaveCount(0);
 
   await page.getByRole('textbox', { name: 'Nom du profil' }).fill('Comptable junior');

@@ -43,6 +43,15 @@ export function AdminPage() {
     }
   };
 
+  /**
+   * Reads the list again after a change. A first reading still on its way predates the change,
+   * and an invalidation alone would only wait for it: it is cancelled first.
+   */
+  const reload = async () => {
+    await queryClient.cancelQueries({ queryKey: adminUsersQuery.queryKey });
+    await queryClient.invalidateQueries({ queryKey: adminUsersQuery.queryKey });
+  };
+
   const create = (event: FormEvent) => {
     event.preventDefault();
     const displayName = name.trim();
@@ -51,7 +60,7 @@ export function AdminPage() {
       await withReauth(() => api.post('/api/admin/users', { displayName }));
       setName('');
       setNotice(t('admin.created', { name: displayName }));
-      await queryClient.invalidateQueries({ queryKey: ['admin'] });
+      await reload();
     });
   };
 
@@ -67,7 +76,7 @@ export function AdminPage() {
     void run(async () => {
       await api.post(`/api/admin/users/${user.id}/collect`);
       setNotice(t('admin.collectStarted', { name: user.displayName }));
-      await queryClient.invalidateQueries({ queryKey: ['admin'] });
+      await reload();
     });
 
   const remove = () => {
@@ -81,7 +90,7 @@ export function AdminPage() {
       setNotice(t('admin.deleted', { name: user.displayName }));
       // The opened profile gone, the session is back on the own account.
       if (acting?.id === user.id) await queryClient.resetQueries();
-      else await queryClient.invalidateQueries({ queryKey: ['admin'] });
+      else await reload();
     });
   };
 
