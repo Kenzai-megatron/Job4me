@@ -3,6 +3,7 @@ import type { AppDeps } from '../../context';
 import { isTokenShaped, SESSION_COOKIE } from '../../cookies';
 import { authDurations, clock } from './clock';
 import { findLiveSession, touchSession } from './sessions';
+import { findUserById } from './users';
 
 /** Attaches the signed-in session to API requests that carry a valid session cookie. */
 export function registerSessionHook(app: FastifyInstance, deps: AppDeps): void {
@@ -14,9 +15,12 @@ export function registerSessionHook(app: FastifyInstance, deps: AppDeps): void {
     const now = clock(deps)();
     const session = await findLiveSession(deps.db, token, now);
     if (!session) return;
+    // An opened test profile (ADR 0031) counts only while it is still an active test profile.
+    const acting = session.actingUserId ? await findUserById(deps.db, session.actingUserId) : null;
+    const actingId = acting?.isTest && acting.status === 'active' ? acting.id : null;
     request.session = {
       id: session.id,
-      userId: session.userId,
+      userId: actingId ?? session.userId,
       realUserId: session.userId,
       authMethod: session.authMethod as 'passkey' | 'password_totp' | 'password_recovery',
       reauthenticatedAt: session.reauthenticatedAt,

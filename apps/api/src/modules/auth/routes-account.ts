@@ -69,7 +69,7 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
   };
 
   async function currentUser(session: SessionContext) {
-    const user = await findUserById(deps.db, session.userId);
+    const user = await findUserById(deps.db, session.realUserId);
     if (!user || user.status !== 'active') throw new HttpError(401, 'unauthenticated');
     return user;
   }
@@ -86,7 +86,7 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
     setSessionCookie(reply, token, addMs(session.createdAt, durations.absoluteMs));
     session.reauthenticatedAt = at;
     await audit(deps, request, {
-      actorUserId: session.userId,
+      actorUserId: session.realUserId,
       action: 'auth.reauth',
       outcome: 'success',
       metadata: { method },
@@ -150,13 +150,13 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
         const session = requireSession(request);
         const options = await authenticationOptions(
           settings,
-          await listPasskeys(deps.db, session.userId),
+          await listPasskeys(deps.db, session.realUserId),
         );
         await storeChallenge(deps.db, {
           purpose: 'reauth',
           challenge: options.challenge,
           binding: `session:${session.id}`,
-          userId: session.userId,
+          userId: session.realUserId,
           expiresAt: addMs(now(), durations.challengeMs),
         });
         return { options: { ...options } };
@@ -176,13 +176,13 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           purpose: 'reauth',
           binding: `session:${session.id}`,
           now: now(),
-          userId: session.userId,
+          userId: session.realUserId,
         });
-        const passkey = (await listPasskeys(deps.db, session.userId)).find(
+        const passkey = (await listPasskeys(deps.db, session.realUserId)).find(
           (candidate) => candidate.credentialId === response.id,
         );
         if (!challenge?.challenge || !passkey) {
-          await reauthFailure(request, session.userId, null);
+          await reauthFailure(request, session.realUserId, null);
           throw new HttpError(400, 'passkey_failed');
         }
         try {
@@ -199,7 +199,7 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
             now: now(),
           });
         } catch {
-          await reauthFailure(request, session.userId, null);
+          await reauthFailure(request, session.realUserId, null);
           throw new HttpError(400, 'passkey_failed');
         }
         return completeReauth(request, reply, session, 'passkey');
@@ -289,14 +289,14 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request) => {
         const session = requireSession(request);
         const confirmed = await confirmTotpSetup(deps.db, {
-          userId: session.userId,
+          userId: session.realUserId,
           totpKey: deps.keys.totp,
           code: request.body.code,
           window: settings.auth.totp.window,
           now: now(),
         });
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'totp.enabled',
           outcome: confirmed ? 'success' : 'failure',
         });
@@ -311,12 +311,12 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request) => {
         const session = requireRecentAuth(request, deps);
         const codes = await regenerateRecoveryCodes(deps.db, {
-          userId: session.userId,
+          userId: session.realUserId,
           recoveryKey: deps.keys.recovery,
           count: settings.auth.recoveryCodes.count,
         });
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'recovery_codes.generated',
           outcome: 'success',
           metadata: { count: codes.length },
@@ -359,7 +359,7 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           purpose: 'registration',
           binding: `session:${session.id}`,
           now: now(),
-          userId: session.userId,
+          userId: session.realUserId,
         });
         if (!challenge?.challenge) throw new HttpError(400, 'passkey_failed');
         let info: Awaited<ReturnType<typeof verifyRegistration>>;
@@ -372,19 +372,19 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
           );
         } catch {
           await audit(deps, request, {
-            actorUserId: session.userId,
+            actorUserId: session.realUserId,
             action: 'passkey.registered',
             outcome: 'failure',
           });
           throw new HttpError(400, 'passkey_failed');
         }
         const passkey = await storePasskey(deps.db, {
-          userId: session.userId,
+          userId: session.realUserId,
           name: request.body.name ?? userAgentLabel(request.headers['user-agent']) ?? 'Passkey',
           info,
         });
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'passkey.registered',
           outcome: 'success',
           targetType: 'passkey',
@@ -408,13 +408,13 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
         const session = requireSession(request);
         const passkey = await renamePasskey(
           deps.db,
-          session.userId,
+          session.realUserId,
           request.params.id,
           request.body.name,
         );
         if (!passkey) throw new HttpError(404, 'not_found');
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'passkey.renamed',
           outcome: 'success',
           targetType: 'passkey',
@@ -474,9 +474,9 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
         await deps.db
           .update(schema.users)
           .set({ passwordHash, updatedAt: now() })
-          .where(eq(schema.users.id, session.userId));
+          .where(eq(schema.users.id, session.realUserId));
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'password.changed',
           outcome: 'success',
         });
@@ -490,15 +490,15 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       async (request) => {
         const session = requireRecentAuth(request, deps);
         if (!request.body.enabled) {
-          const passkeys = await listPasskeys(deps.db, session.userId);
+          const passkeys = await listPasskeys(deps.db, session.realUserId);
           if (passkeys.length < 2) throw new HttpError(409, 'last_sign_in_method');
         }
         await deps.db
           .update(schema.users)
           .set({ passwordFallbackEnabled: request.body.enabled, updatedAt: now() })
-          .where(eq(schema.users.id, session.userId));
+          .where(eq(schema.users.id, session.realUserId));
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: request.body.enabled ? 'password_fallback.enabled' : 'password_fallback.disabled',
           outcome: 'success',
         });
@@ -512,7 +512,7 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       { schema: { response: { 200: sessionsResponseSchema } } },
       async (request) => {
         const session = requireSession(request);
-        const rows = await listLiveSessions(deps.db, session.userId, now());
+        const rows = await listLiveSessions(deps.db, session.realUserId, now());
         return {
           sessions: rows.map((row) => ({
             id: row.id,
@@ -531,11 +531,11 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       { schema: { params: idParamsSchema, response: { 200: okResponseSchema } } },
       async (request, reply) => {
         const session = requireSession(request);
-        const revoked = await revokeSession(deps.db, session.userId, request.params.id, now());
+        const revoked = await revokeSession(deps.db, session.realUserId, request.params.id, now());
         if (!revoked) throw new HttpError(404, 'not_found');
         if (request.params.id === session.id) clearSessionCookie(reply);
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'session.revoked',
           outcome: 'success',
           targetType: 'session',
@@ -550,9 +550,9 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       { schema: { response: { 200: revokedResponseSchema } } },
       async (request) => {
         const session = requireRecentAuth(request, deps);
-        const revoked = await revokeOtherSessions(deps.db, session.userId, session.id, now());
+        const revoked = await revokeOtherSessions(deps.db, session.realUserId, session.id, now());
         await audit(deps, request, {
-          actorUserId: session.userId,
+          actorUserId: session.realUserId,
           action: 'sessions.revoked_others',
           outcome: 'success',
           metadata: { count: revoked },
@@ -567,7 +567,7 @@ export function accountRoutes(deps: AppDeps): FastifyPluginAsyncZod {
       { schema: { querystring: auditQuerySchema, response: { 200: auditResponseSchema } } },
       async (request) => {
         const session = requireSession(request);
-        const rows = await listAuditForUser(deps.db, session.userId, {
+        const rows = await listAuditForUser(deps.db, session.realUserId, {
           limit: request.query.limit,
           ...(request.query.before ? { beforeId: request.query.before } : {}),
         });

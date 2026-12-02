@@ -131,4 +131,94 @@ describe('admin space', () => {
       ctx.deps.db.update(schema.users).set({ isTest: true }).where(eq(schema.users.id, userId)),
     ).rejects.toThrow();
   });
+
+  it("opens a test profile: data pages work for it, security pages stay the administrator's", async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'admin-open');
+    const identity = (fullName: string, email: string) => ({
+      fullName,
+      email,
+      phone: '+32 470 00 00 00',
+      commune: 'Ixelles',
+      drivingLicences: [],
+      transport: [],
+    });
+    expect(
+      (
+        await browser.send(
+          'PUT',
+          '/api/profile/identity',
+          identity('Personne Réelle', 'reelle@example.org'),
+        )
+      ).statusCode,
+    ).toBe(200);
+    const id = await createProfile(browser);
+
+    expect((await browser.post(`/api/admin/users/${id}/open`)).statusCode).toBe(204);
+    const state = (await browser.get('/api/auth/session')).json<{
+      user: { displayName: string; isAdmin: boolean };
+      acting: { id: string; displayName: string };
+    }>();
+    expect(state.acting).toEqual({ id, displayName: 'Test Comptable' });
+    expect(state.user).toMatchObject({ displayName: 'admin-open', isAdmin: true });
+
+    // The opened profile sees none of the real account's data, and writes its own.
+    const opened = (await browser.get('/api/profile/identity')).json<{ fullName: string }>();
+    expect(opened.fullName).not.toBe('Personne Réelle');
+    expect(
+      (
+        await browser.send(
+          'PUT',
+          '/api/profile/identity',
+          identity('Profil Fictif', 'fictif@example.org'),
+        )
+      ).statusCode,
+    ).toBe(200);
+    // Sessions and passkeys stay those of the administrator.
+    expect((await browser.get('/api/auth/sessions')).statusCode).toBe(200);
+
+    expect((await browser.post('/api/admin/session/close')).statusCode).toBe(204);
+    expect((await browser.get('/api/auth/session')).json()).not.toHaveProperty('acting');
+    const back = (await browser.get('/api/profile/identity')).json<{ fullName: string }>();
+    expect(back.fullName).toBe('Personne Réelle');
+
+    const audit = await ctx.deps.db
+      .select({ action: schema.auditLog.action, actor: schema.auditLog.actorUserId })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.targetId, id));
+    expect(audit.map((row) => row.action)).toEqual(
+      expect.arrayContaining(['admin.test_profile_opened', 'admin.test_profile_closed']),
+    );
+    expect(audit.every((row) => row.actor === userId)).toBe(true);
+  });
+
+  it('never opens a real account, and needs a fresh check to open', async () => {
+    const { browser } = await signedInBrowser(ctx, 'admin-open-real');
+    const other = await signedInBrowser(ctx, 'admin-open-other');
+    const real = await browser.post(`/api/admin/users/${other.userId}/open`);
+    expect(real.statusCode).toBe(403);
+    expect(real.json()).toMatchObject({ error: 'not_a_test_profile' });
+
+    const id = await createProfile(browser);
+    now = new Date(
+      Date.now() + (ctx.deps.config.settings.auth.session.reauthWindowMinutes + 1) * 60_000,
+    );
+    try {
+      const stale = await browser.post(`/api/admin/users/${id}/open`);
+      expect(stale.statusCode).toBe(403);
+      expect(stale.json()).toMatchObject({ error: 'reauth_required' });
+    } finally {
+      now = null;
+    }
+  });
+
+  it('falls back to the own account once the opened profile is deleted', async () => {
+    const { browser } = await signedInBrowser(ctx, 'admin-open-deleted');
+    const id = await createProfile(browser);
+    expect((await browser.post(`/api/admin/users/${id}/open`)).statusCode).toBe(204);
+    expect(
+      (await browser.send('DELETE', `/api/admin/users/${id}`, { confirmName: 'Test Comptable' }))
+        .statusCode,
+    ).toBe(204);
+    expect((await browser.get('/api/auth/session')).json()).not.toHaveProperty('acting');
+  });
 });

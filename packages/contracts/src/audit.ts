@@ -31,6 +31,8 @@ export const auditActions = [
   // Admin space and test profiles (ADR 0031).
   'admin.test_profile_created',
   'admin.test_profile_deleted',
+  'admin.test_profile_opened',
+  'admin.test_profile_closed',
   // Profile, imports and keywords.
   'profile.changed',
   'import.uploaded',

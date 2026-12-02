@@ -51,6 +51,7 @@ export async function findLiveSession(db: Executor, token: string, now: Date) {
       reauthenticatedAt: schema.sessions.reauthenticatedAt,
       createdAt: schema.sessions.createdAt,
       lastSeenAt: schema.sessions.lastSeenAt,
+      actingUserId: schema.sessions.actingUserId,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
