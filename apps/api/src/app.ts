@@ -1,3 +1,4 @@
+import { adminRoutes } from './modules/admin/routes';
 import { randomUUID } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -106,6 +107,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}) {
   await app.register(planRoutes(deps));
   await app.register(coachRoutes(deps));
   await app.register(coachDocumentRoutes(deps));
+  await app.register(adminRoutes(deps));
   if (!production) {
     app.get('/api/openapi.json', { schema: { hide: true } }, () => app.swagger());
   }

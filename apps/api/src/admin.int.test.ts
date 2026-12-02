@@ -1,0 +1,134 @@
+import { and, eq, schema } from '@job4me/db';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestApp } from './testing/app';
+import { signedInBrowser } from './testing/session';
+
+// The admin space (phase 8 plan, sections 3 and 11; ADR 0031): the administrator lists the
+// accounts, creates and deletes test profiles; nobody else reaches it, and nothing but a test
+// profile is ever deleted from it.
+
+let ctx: Awaited<ReturnType<typeof createTestApp>>;
+let now: Date | null = null;
+
+beforeAll(async () => {
+  ctx = await createTestApp({ now: () => now ?? new Date() });
+});
+
+afterAll(async () => {
+  await ctx?.close();
+});
+
+/** A signed-in account turned into an ordinary member. */
+async function member(label: string) {
+  const signed = await signedInBrowser(ctx, label);
+  await ctx.deps.db
+    .update(schema.users)
+    .set({ role: 'member' })
+    .where(eq(schema.users.id, signed.userId));
+  return signed;
+}
+
+async function createProfile(browser: Awaited<ReturnType<typeof signedInBrowser>>['browser']) {
+  const created = await browser.post('/api/admin/users', { displayName: 'Test Comptable' });
+  expect(created.statusCode).toBe(201);
+  return created.json<{ id: string }>().id;
+}
+
+describe('admin space', () => {
+  it('is closed to anyone but the administrator', async () => {
+    const { browser } = await member('admin-member');
+    for (const response of [
+      await browser.get('/api/admin/users'),
+      await browser.post('/api/admin/users', { displayName: 'Test' }),
+    ]) {
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchObject({ error: 'admin_required' });
+    }
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/admin/users' })).statusCode).toBe(401);
+    const state = (await browser.get('/api/auth/session')).json<{ user: { isAdmin: boolean } }>();
+    expect(state.user.isAdmin).toBe(false);
+  });
+
+  it('creates a test profile in example.org, without any means of sign-in, and lists it', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'admin-create');
+    const state = (await browser.get('/api/auth/session')).json<{ user: { isAdmin: boolean } }>();
+    expect(state.user.isAdmin).toBe(true);
+    const id = await createProfile(browser);
+
+    const [profile] = await ctx.deps.db.select().from(schema.users).where(eq(schema.users.id, id));
+    expect(profile).toMatchObject({ role: 'member', isTest: true, passwordHash: null });
+    expect(profile!.email).toMatch(/^test-[0-9a-f]{12}@example\.org$/);
+
+    const list = (await browser.get('/api/admin/users')).json<{
+      users: Array<{ id: string; isTest: boolean; isSelf: boolean; offers: number }>;
+    }>();
+    expect(list.users.find((user) => user.id === id)).toMatchObject({
+      isTest: true,
+      isSelf: false,
+      offers: 0,
+    });
+    expect(list.users.find((user) => user.id === userId)).toMatchObject({ isSelf: true });
+
+    const audit = await ctx.deps.db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.action, 'admin.test_profile_created'),
+          eq(schema.auditLog.targetId, id),
+        ),
+      );
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.actorUserId).toBe(userId);
+  });
+
+  it('deletes a test profile once its name is typed again, never another account', async () => {
+    const { browser } = await signedInBrowser(ctx, 'admin-delete');
+    const id = await createProfile(browser);
+
+    const wrong = await browser.send('DELETE', `/api/admin/users/${id}`, { confirmName: 'Autre' });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.json()).toMatchObject({ error: 'confirmation_mismatch' });
+
+    const other = await signedInBrowser(ctx, 'admin-other-real');
+    const real = await browser.send('DELETE', `/api/admin/users/${other.userId}`, {
+      confirmName: 'admin-other-real',
+    });
+    expect(real.statusCode).toBe(403);
+    expect(real.json()).toMatchObject({ error: 'not_a_test_profile' });
+
+    const done = await browser.send('DELETE', `/api/admin/users/${id}`, {
+      confirmName: 'Test Comptable',
+    });
+    expect(done.statusCode).toBe(204);
+    expect(
+      await ctx.deps.db.select().from(schema.users).where(eq(schema.users.id, id)),
+    ).toHaveLength(0);
+  });
+
+  it('needs a fresh check to create or delete', async () => {
+    const { browser } = await signedInBrowser(ctx, 'admin-stale');
+    const id = await createProfile(browser);
+    now = new Date(
+      Date.now() + (ctx.deps.config.settings.auth.session.reauthWindowMinutes + 1) * 60_000,
+    );
+    try {
+      for (const response of [
+        await browser.post('/api/admin/users', { displayName: 'Test' }),
+        await browser.send('DELETE', `/api/admin/users/${id}`, { confirmName: 'Test Comptable' }),
+      ]) {
+        expect(response.statusCode).toBe(403);
+        expect(response.json()).toMatchObject({ error: 'reauth_required' });
+      }
+    } finally {
+      now = null;
+    }
+  });
+
+  it('refuses a test profile with the owner role in the database', async () => {
+    const { userId } = await signedInBrowser(ctx, 'admin-constraint');
+    await expect(
+      ctx.deps.db.update(schema.users).set({ isTest: true }).where(eq(schema.users.id, userId)),
+    ).rejects.toThrow();
+  });
+});

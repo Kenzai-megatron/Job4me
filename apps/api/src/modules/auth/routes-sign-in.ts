@@ -117,6 +117,7 @@ export function signInRoutes(deps: AppDeps): FastifyPluginAsyncZod {
                   displayName: user.displayName,
                   locale: user.locale,
                   timeZone: user.timeZone,
+                  isAdmin: user.role === 'owner' && !user.isTest,
                 },
               }
             : {}),

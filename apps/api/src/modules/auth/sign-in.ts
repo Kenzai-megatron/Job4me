@@ -40,6 +40,7 @@ export async function signIn(
   request.session = {
     id: session.id,
     userId: input.userId,
+    realUserId: input.userId,
     authMethod: input.authMethod,
     reauthenticatedAt: now,
     createdAt: now,
