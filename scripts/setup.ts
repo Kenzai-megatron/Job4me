@@ -121,8 +121,13 @@ if (mode === 'home' && (values.origin || rewrite)) {
     process.exit(1);
   }
   const origin = new URL(values.origin);
-  if (origin.protocol !== 'https:' || origin.pathname !== '/') {
-    console.error('--origin must be an https address without path, as Tailscale serves it');
+  // Same rule as the configuration in production: https, or a local address that only the
+  // machine itself (or an SSH tunnel to it) can reach, before Tailscale is set up (ADR 0030).
+  const local = origin.hostname === 'localhost' || origin.hostname === '127.0.0.1';
+  if ((origin.protocol !== 'https:' && !local) || origin.pathname !== '/') {
+    console.error(
+      '--origin must be an https address without path, as Tailscale serves it, or http://localhost:3000',
+    );
     process.exit(1);
   }
   lines.push(`JOB4ME_PUBLIC_ORIGIN=${origin.origin}`, `JOB4ME_RP_ID=${origin.hostname}`);

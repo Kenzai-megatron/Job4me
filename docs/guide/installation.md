@@ -47,6 +47,8 @@ cd job4me && pnpm install
 pnpm setup:home --origin https://job4me.<ton-tailnet>.ts.net --contact mailto:<ton-adresse>
 ```
 
+Sans Tailscale pour l'instant, `pnpm setup:home --origin http://localhost:3000` installe Job4me en local : tu l'ouvres depuis ton PC par un tunnel SSH (ADR 0030, « Mise en œuvre »).
+
 La commande crée le dossier `secrets/` (lisible par toi seul) et le fichier `.env`, qui ne contient que des réglages et des chemins. Lance-la avec ton utilisateur habituel, pas avec `sudo` : les conteneurs tournent sous ton identité, pour lire les secrets sans les ouvrir à tous.
 
 **Recopie tout de suite le contenu des fichiers de `secrets/` dans ton gestionnaire de mots de passe**, une note sécurisée par fichier. Les plus précieux sont `master_key` (sans elle, les secrets TOTP et l'identité chiffrés en base deviennent illisibles) et `import_key` (sans elle, les CV importés et leur texte extrait le deviennent).
