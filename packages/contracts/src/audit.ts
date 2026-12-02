@@ -28,6 +28,9 @@ export const auditActions = [
   'account.deleted',
   'push.subscribed',
   'push.test_sent',
+  // Admin space and test profiles (ADR 0031).
+  'admin.test_profile_created',
+  'admin.test_profile_deleted',
   // Profile, imports and keywords.
   'profile.changed',
   'import.uploaded',

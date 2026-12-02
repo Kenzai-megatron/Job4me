@@ -42,11 +42,14 @@ export const users = pgTable(
     passwordHash: text('password_hash'),
     passwordFallbackEnabled: boolean('password_fallback_enabled').notNull().default(true),
     status: text('status').notNull().default('active'),
+    /** A test profile (phase 8, ADR 0031): no means of sign-in, opened from the admin space only. */
+    isTest: boolean('is_test').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('user_email_lower_idx').on(sql`lower(${t.email})`),
+    check('user_test_member_check', sql`not ${t.isTest} or ${t.role} = 'member'`),
     uniqueIndex('user_webauthn_user_handle_idx').on(t.webauthnUserHandle),
     check('user_role_check', sql`${t.role} in ('owner', 'member')`),
     check('user_status_check', sql`${t.status} in ('active', 'disabled')`),
@@ -97,9 +100,15 @@ export const sessions = pgTable(
     reauthenticatedAt: at('reauthenticated_at').notNull(),
     userAgentLabel: text('user_agent_label'),
     revokedAt: at('revoked_at'),
+    /** The test profile the administrator has opened (phase 8, ADR 0031); null for the own account. */
+    actingUserId: uuid('acting_user_id').references(() => users.id, { onDelete: 'set null' }),
   },
   (t) => [
     uniqueIndex('session_token_hash_idx').on(t.tokenHash),
+    check(
+      'session_acting_user_check',
+      sql`${t.actingUserId} is null or ${t.actingUserId} <> ${t.userId}`,
+    ),
     index('session_user_id_idx').on(t.userId),
     check(
       'session_auth_method_check',

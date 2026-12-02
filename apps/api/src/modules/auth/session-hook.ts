@@ -17,6 +17,7 @@ export function registerSessionHook(app: FastifyInstance, deps: AppDeps): void {
     request.session = {
       id: session.id,
       userId: session.userId,
+      realUserId: session.userId,
       authMethod: session.authMethod as 'passkey' | 'password_totp' | 'password_recovery',
       reauthenticatedAt: session.reauthenticatedAt,
       createdAt: session.createdAt,

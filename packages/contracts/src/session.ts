@@ -9,6 +9,8 @@ export const sessionStateSchema = z.object({
       displayName: z.string(),
       locale: z.string(),
       timeZone: z.string(),
+      /** The administrator sees the admin space (ADR 0031). */
+      isAdmin: z.boolean().optional(),
     })
     .optional(),
 });

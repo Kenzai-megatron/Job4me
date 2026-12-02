@@ -57,6 +57,11 @@ export const errorCodes = [
   'employer_page_limit',
   'employer_page_not_found',
   'offer_not_merged',
+  /** The admin space is the administrator's alone (ADR 0031). */
+  'admin_required',
+  /** Only a test profile can be opened or deleted from the admin space (ADR 0031). */
+  'not_a_test_profile',
+  'confirmation_mismatch',
   'database_unavailable',
   'migrations_pending',
   'internal_error',
