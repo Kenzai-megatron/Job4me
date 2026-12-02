@@ -2,6 +2,8 @@
 
 État au 02/12/2026, dernière fusion : PR #72.
 
+> **Mise à jour du 02/12/2026** : le compte Hostinger de Mehdi n'a pas de VPS. Job4me tourne donc sur `vm-mehdi`, la VM VirtualBox de son PC, à côté de Claude Code ([ADR 0030](adr/0030-vm-de-la-maison.md)). Les sections 5, 6 et 8 ci-dessous restent valables pour un VPS ; pour la VM, l'ADR 0030 les remplace.
+
 Ce document s'adresse au Claude qui reprend Job4me sur le serveur Hostinger de Mehdi. Tout le projet est dans ce dépôt. Ce document dit :
 - comment le récupérer ;
 - dans quel ordre le lire ;
