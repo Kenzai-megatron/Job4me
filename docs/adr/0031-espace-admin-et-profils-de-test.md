@@ -22,3 +22,12 @@ Statut : acceptée le 02/12/2026 (validation de Mehdi, [plan de la phase 8](../p
 - Une session porte deux identités : chaque module de sécurité lit l'identité réelle (`realUserId`), chaque module de données l'identité effective (`userId`).
 - Une session volée de l'administrateur donne accès aux profils de test, pas plus qu'à son propre compte ; la ré-authentification limite l'ouverture.
 - Le plan de sécurité court de la phase 8 (section 11) liste les menaces, contrôles et tests.
+
+## Mise en œuvre (02/12/2026)
+
+- Lots 1 à 4 : PR #76 à #79.
+- Pas de colonne pour l'envoi simulé : le worker passe par un transport simulé pour tout profil de test, le journal note `transport: simulated`, et la fiche de la candidature affiche « Envoi simulé ».
+- Une action faite dans un profil ouvert est journalisée au nom du profil ; ouvrir et refermer, au nom de l'administrateur ([revue de la phase 8](../security/review-phase-8.md), constat 2).
+- Le profil ouvert n'est retenu, à chaque requête, que pour un administrateur actif et un profil de test actif.
+- Les passages de collecte, ceux du matin comme ceux des profils de test, passent par une seule file que le worker traite un passage après l'autre.
+- Tout compte créé par `user:create` est administrateur : à revoir avant toute ouverture à d'autres (constat 1 de la revue).

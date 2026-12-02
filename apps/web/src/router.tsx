@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-router';
 import { sessionQuery } from './api/queries';
 import { AppShell } from './components/AppShell';
+import { AdminPage } from './routes/admin/AdminPage';
 import { EnrollPage } from './routes/EnrollPage';
 import { HomePage } from './routes/HomePage';
 import { LoginPage } from './routes/LoginPage';
@@ -154,6 +155,17 @@ const coachRoute = createRoute({
   component: CoachPage,
 });
 
+// The admin space (ADR 0031): the server refuses anyone else; the menu shows it to the owner only.
+const adminRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin',
+  component: AdminPage,
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session.user?.isAdmin) throw redirect({ to: '/' });
+  },
+});
+
 const devRoutes = import.meta.env.DEV
   ? [
       createRoute({
@@ -185,6 +197,7 @@ const routeTree = rootRoute.addChildren([
     sendingRoute,
     subscriptionRoute,
     coachRoute,
+    adminRoute,
   ]),
   ...devRoutes,
 ]);

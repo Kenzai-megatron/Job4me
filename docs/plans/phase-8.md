@@ -102,3 +102,12 @@ Une branche et une PR par lot, fusion après une CI verte. Sur `vm-mehdi`, seule
 | D2 | Envoi simulé pour les comptes de test : tout le parcours, rien ne part |
 | D3 | Collecte des comptes de test à la demande seulement, une à la fois |
 | D4 | Plan validé ; fusion des pull requests après une CI verte (reconduite) |
+
+## 15. Réalisation
+
+| Lot | Pull request | Contenu |
+| --- | --- | --- |
+| 1 | #76 | ADR 0031, migration, API Admin (liste, création, suppression) |
+| 2 | #77 | « Ouvrir ce profil » et retour, audit |
+| 3 | #78 | Envoi simulé, liaison Gmail refusée, collecte à la demande |
+| 4 | #79 | Écran Admin, bandeau, « Envoi simulé » sur la fiche, test de bout en bout, [revue de sécurité](../security/review-phase-8.md), [démonstration](../guide/demonstration-phase-8.md) |

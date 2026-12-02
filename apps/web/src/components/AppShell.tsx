@@ -1,10 +1,11 @@
-import { Logo } from '@job4me/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { Button, Logo } from '@job4me/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { clsx } from 'clsx';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
+import { sessionQuery } from '../api/queries';
 import { Icon, type IconName } from './icons';
 
 const SECTIONS: Array<{ to: string; key: string; icon: IconName }> = [
@@ -35,6 +36,16 @@ export function AppShell() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();
+  const session = useQuery(sessionQuery);
+  const isAdmin = session.data?.user?.isAdmin ?? false;
+  const acting = session.data?.acting ?? null;
+
+  /** Back from an opened test profile (ADR 0031): nothing of it stays in the cache. */
+  const closeActing = async () => {
+    await api.post('/api/admin/session/close').catch(() => undefined);
+    await queryClient.resetQueries();
+    await navigate({ to: '/admin' });
+  };
 
   const logout = async () => {
     await api.post('/api/auth/logout').catch(() => undefined);
@@ -87,6 +98,17 @@ export function AppShell() {
             <Icon name="coach" />
             {t('nav.coach')}
           </Link>
+          {isAdmin ? (
+            <Link
+              to="/admin"
+              activeProps={{ 'aria-current': 'page', className: 'bg-accent-soft text-accent' }}
+              inactiveProps={{ className: 'text-muted hover:text-ink' }}
+              className={linkClasses(false)}
+            >
+              <Icon name="admin" />
+              {t('nav.admin')}
+            </Link>
+          ) : null}
           <Link
             to="/settings/security"
             activeProps={{ 'aria-current': 'page', className: 'bg-accent-soft text-accent' }}
@@ -113,6 +135,15 @@ export function AppShell() {
             <Logo />
           </Link>
           <div className="flex items-center gap-1">
+            {isAdmin ? (
+              <Link
+                to="/admin"
+                aria-label={t('nav.admin')}
+                className="grid size-11 place-items-center rounded-md text-muted hover:bg-surface-muted hover:text-ink"
+              >
+                <Icon name="admin" />
+              </Link>
+            ) : null}
             <Link
               to="/coach"
               aria-label={t('nav.coach')}
@@ -137,6 +168,19 @@ export function AppShell() {
             </button>
           </div>
         </header>
+
+        {acting ? (
+          <div
+            role="region"
+            aria-label={t('admin.bannerLabel')}
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-accent-soft px-4 py-2 text-sm text-ink md:px-8"
+          >
+            <p>{t('admin.banner', { name: acting.displayName })}</p>
+            <Button variant="secondary" onClick={() => void closeActing()}>
+              {t('admin.back')}
+            </Button>
+          </div>
+        ) : null}
 
         {online ? null : (
           <p role="status" className="bg-surface-muted px-4 py-2 text-sm text-ink">
