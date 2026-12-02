@@ -1,3 +1,4 @@
+import type { Connector } from '@job4me/collect';
 import { and, eq, schema } from '@job4me/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp } from './testing/app';
@@ -9,9 +10,32 @@ import { signedInBrowser } from './testing/session';
 
 let ctx: Awaited<ReturnType<typeof createTestApp>>;
 let now: Date | null = null;
+const queued: Array<{ name: string; data: Record<string, unknown> }> = [];
+
+/** A source of this machine that never runs: the worker is not part of these tests. */
+const alpha: Connector = {
+  name: 'alpha',
+  access: 'api',
+  family: 'keywords',
+  keywordLevel: 'full',
+  personalUseOnly: false,
+  titleFilter: false,
+  hosts: ['api.example.org'],
+  secrets: [],
+  run: () => Promise.resolve(),
+};
 
 beforeAll(async () => {
-  ctx = await createTestApp({ now: () => now ?? new Date() });
+  ctx = await createTestApp({
+    now: () => now ?? new Date(),
+    queue: {
+      send: (name, data) => {
+        queued.push({ name, data });
+        return Promise.resolve('job');
+      },
+    },
+    connectors: [alpha],
+  });
 });
 
 afterAll(async () => {
@@ -220,5 +244,44 @@ describe('admin space', () => {
         .statusCode,
     ).toBe(204);
     expect((await browser.get('/api/auth/session')).json()).not.toHaveProperty('acting');
+  });
+
+  it('collects a test profile on request, one at a time, never a real account', async () => {
+    const { browser, userId } = await signedInBrowser(ctx, 'admin-collect');
+    const first = await createProfile(browser);
+    const second = await createProfile(browser);
+
+    const real = await browser.post(`/api/admin/users/${userId}/collect`);
+    expect(real.statusCode).toBe(403);
+    expect(real.json()).toMatchObject({ error: 'not_a_test_profile' });
+
+    const before = queued.length;
+    const started = await browser.post(`/api/admin/users/${first}/collect`);
+    expect(started.statusCode).toBe(202);
+    expect(queued.slice(before)).toEqual([
+      expect.objectContaining({
+        data: { userId: first, passId: started.json<{ passId: string }>().passId },
+      }),
+    ]);
+
+    for (const id of [first, second]) {
+      const busy = await browser.post(`/api/admin/users/${id}/collect`);
+      expect(busy.statusCode).toBe(409);
+      expect(busy.json()).toMatchObject({ error: 'test_collect_busy' });
+    }
+    expect(queued.length).toBe(before + 1);
+  });
+
+  it('never links a mailbox nor sends a test mail from an opened test profile', async () => {
+    const { browser } = await signedInBrowser(ctx, 'admin-mail');
+    const id = await createProfile(browser);
+    expect((await browser.post(`/api/admin/users/${id}/open`)).statusCode).toBe(204);
+    for (const response of [
+      await browser.post('/api/mail-account/link', {}),
+      await browser.post('/api/mail-account/test'),
+    ]) {
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchObject({ error: 'test_profile_simulated' });
+    }
   });
 });

@@ -1377,6 +1377,12 @@ describe('schedule and purge', () => {
 
   it('creates one scheduled pass per active account and queues it', async () => {
     const userId = await account();
+    // A test profile (ADR 0031) has no morning pass: it is collected on request only.
+    const testProfile = await account();
+    await handle.db
+      .update(schema.users)
+      .set({ role: 'member', isTest: true })
+      .where(eq(schema.users.id, testProfile));
     const sent: Array<{ userId: string; passId: string }> = [];
     const result = await schedulePasses(
       {
@@ -1399,6 +1405,7 @@ describe('schedule and purge', () => {
       tx.select().from(schema.collectionPasses).where(eq(schema.collectionPasses.id, mine.passId)),
     );
     expect(row).toMatchObject({ trigger: 'scheduled', status: 'queued', sources: ['alpha'] });
+    expect(sent.some((job) => job.userId === testProfile)).toBe(false);
   });
 
   it('deletes offers not seen for 90 days and pass logs older than a year', async () => {

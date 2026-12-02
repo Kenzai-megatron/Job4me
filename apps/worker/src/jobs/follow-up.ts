@@ -21,6 +21,7 @@ import {
   fill,
   HOUR_MS,
   mailboxReady,
+  mailOf,
   move,
   notify,
   type SendDeps,
@@ -247,6 +248,7 @@ export async function sendFollowUp(
   }
 
   const { row, rules, language, subject } = prepared;
+  const mail = await mailOf(deps, deps.db, userId);
   try {
     const identity = await withUser(deps.db, userId, (tx) =>
       loadIdentity(tx, deps.keys.identity, userId),
@@ -255,7 +257,7 @@ export async function sendFollowUp(
     let from: OutgoingMail['from'];
     let auth: { accessToken: string } | undefined;
     let ownAddress: string;
-    if (deps.mail.transport.kind === 'gmail') {
+    if (mail.transport.kind === 'gmail') {
       const token = await accessTokenFor({
         db: deps.db,
         keys: deps.keys,
@@ -290,7 +292,7 @@ export async function sendFollowUp(
       name,
       body: row.followUpBody,
     });
-    const sent = await deps.mail.transport.send(
+    const sent = await mail.transport.send(
       {
         from,
         to,
@@ -300,7 +302,7 @@ export async function sendFollowUp(
           : followUp.text,
         messageId: `<${randomUUID()}@${from.address.split('@')[1] ?? 'job4me.invalid'}>`,
         ...(row.messageIdHeader ? { inReplyTo: row.messageIdHeader } : {}),
-        ...(row.gmailThreadId && deps.mail.transport.kind === 'gmail'
+        ...(row.gmailThreadId && mail.transport.kind === 'gmail'
           ? { threadId: row.gmailThreadId }
           : {}),
       },

@@ -406,6 +406,8 @@
     "admin_required": "Cet espace est réservé à l’administrateur.",
     "not_a_test_profile": "Seul un profil de test peut être ouvert ou supprimé ici.",
     "confirmation_mismatch": "Le nom recopié ne correspond pas : rien n’a été supprimé.",
+    "test_collect_busy": "Une collecte d’un profil de test est déjà en cours : attends qu’elle se termine.",
+    "test_profile_simulated": "Un profil de test n’envoie rien pour de vrai et ne lie pas de boîte mail : ses envois sont simulés.",
     "payment_unavailable": "Le changement de formule est fermé : il faudrait un vrai paiement.",
     "offer_waiting": "Cette offre attend le quota de la semaine prochaine : elle sera proposée lundi si elle reste parmi les meilleures.",
     "coach_busy": "Le coach répond encore à votre message précédent.",

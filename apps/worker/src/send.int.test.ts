@@ -60,13 +60,14 @@ function depsWith(transport: MailTransport, now: Date, notes: string[] = []): Se
 }
 
 /** A fictitious candidate, an offer with its address and score, its dossier ready. */
-async function candidate() {
+async function candidate(options: { testProfile?: boolean } = {}) {
   const [user] = await handle.db
     .insert(schema.users)
     .values({
       email: `sending-${randomBytes(4).toString('hex')}@example.org`,
       displayName: 'Alex',
       webauthnUserHandle: randomBytes(32),
+      ...(options.testProfile ? { role: 'member', isTest: true } : {}),
     })
     .returning();
   const userId = user!.id;
@@ -251,6 +252,32 @@ describe('the sending queue', () => {
         mailsSentSince(tx, userId, new Date(MONDAY.getTime() - 3_600_000)),
       ),
     ).toBe(0);
+  });
+
+  it('never sends a mail for a test profile (ADR 0031): the send is simulated', async () => {
+    const { userId } = await candidate({ testProfile: true });
+    await withUser(handle.db, userId, (tx) =>
+      writeRules(tx, userId, config.settings, { testMode: false }, MONDAY),
+    );
+    const { applicationId } = await application(userId);
+    const server = simulatedTransport();
+    await tickFor(depsWith(server, MONDAY), userId);
+
+    // The server's transport (Gmail in production) is never called.
+    expect(server.sent).toHaveLength(0);
+    const { row, events } = await read(userId, applicationId);
+    expect(row.status).toBe('sent');
+    expect(events).toEqual(['sending', 'sent']);
+    const [audit] = await handle.db
+      .select({ metadata: schema.auditLog.metadata })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.action, 'application.sent'),
+          eq(schema.auditLog.targetId, applicationId),
+        ),
+      );
+    expect(audit?.metadata).toMatchObject({ transport: 'simulated' });
   });
 
   it('sends to the employer once test mode is off, and counts it', async () => {

@@ -43,7 +43,8 @@ export async function schedulePasses(deps: ScheduleDeps, now: Date = new Date())
   const accounts = await deps.db
     .select({ id: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.status, 'active'));
+    // Test profiles (ADR 0031) are collected on request only, from the admin space.
+    .where(and(eq(schema.users.status, 'active'), eq(schema.users.isTest, false)));
   for (const account of accounts) {
     const [pass] = await withUser(deps.db, account.id, (tx) =>
       tx
