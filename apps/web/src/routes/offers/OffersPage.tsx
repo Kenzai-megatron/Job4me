@@ -247,7 +247,7 @@ function OfferItem({ offer }: { offer: Offer }) {
   const explain = useScoreExplanation();
   const link = safeLink(offer.url);
   return (
-    <li className="flex flex-col gap-1 py-4">
+    <li className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 shadow-sm transition-shadow hover:border-line-strong hover:shadow-md">
       {offer.score ? (
         <div className="flex flex-wrap items-center gap-2">
           <OfferScoreBadge score={offer.score} />
@@ -405,16 +405,16 @@ export function OffersPage() {
         </p>
       ) : null}
       {items.length > 0 ? (
-        <Card aria-labelledby="offers-list-title">
+        <section aria-labelledby="offers-list-title">
           <h2 id="offers-list-title" className="sr-only">
             {t('offers.list')}
           </h2>
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="grid gap-4 md:grid-cols-2">
             {items.map((offer) => (
               <OfferItem key={offer.id} offer={offer} />
             ))}
           </ul>
-        </Card>
+        </section>
       ) : null}
       {offers.hasNextPage ? (
         <div>

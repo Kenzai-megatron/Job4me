@@ -33,9 +33,12 @@ function TopOffers() {
         {top.isSuccess && offers.length === 0 ? (
           <p className="text-sm">{t('home.topEmpty')}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col gap-3">
             {offers.slice(0, TOP_SHOWN).map((offer) => (
-              <li key={offer.id} className="flex flex-col gap-1 py-3">
+              <li
+                key={offer.id}
+                className="flex flex-col gap-1 rounded-lg border border-line bg-surface-muted p-3 transition-colors hover:border-line-strong"
+              >
                 {offer.score ? <OfferScoreBadge score={offer.score} /> : null}
                 <Link
                   to="/offers/$offerId"
@@ -112,8 +115,10 @@ export function HomePage() {
         </Alert>
       ) : null}
       {sending.data ? <StopCard view={sending.data} /> : null}
-      <WeekSummary />
-      <TopOffers />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <WeekSummary />
+        <TopOffers />
+      </div>
     </div>
   );
 }

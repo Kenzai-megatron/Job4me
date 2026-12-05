@@ -300,7 +300,7 @@ export function Card({
 }) {
   return (
     <Tag
-      className={clsx('rounded-lg border border-line bg-surface p-4 sm:p-6', className)}
+      className={clsx('rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-6', className)}
       {...rest}
     >
       {children}
