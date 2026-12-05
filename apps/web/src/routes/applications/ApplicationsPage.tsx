@@ -1,6 +1,6 @@
 import { type ApplicationStatus, applicationStatuses } from '@job4me/contracts';
 import { formatDateTime } from '@job4me/i18n';
-import { Alert, Card, Spinner } from '@job4me/ui';
+import { Alert, Card, Spinner, tile, tileGrid } from '@job4me/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -47,12 +47,9 @@ export function ApplicationsPage() {
                   count: byStatus.get(status)?.length ?? 0,
                 })}
               </h2>
-              <ul className="flex flex-col divide-y divide-line">
+              <ul className={tileGrid}>
                 {(byStatus.get(status) ?? []).map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                  >
+                  <li key={item.id} className={tile}>
                     <div className="flex flex-col gap-1">
                       <span className="font-semibold">{item.offerTitle}</span>
                       <span className="text-sm text-muted">

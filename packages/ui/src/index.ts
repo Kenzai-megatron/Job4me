@@ -13,6 +13,8 @@ export {
   Spinner,
   TextAreaField,
   TextField,
+  tile,
+  tileGrid,
   type AlertTone,
   type ButtonProps,
   type ButtonVariant,
