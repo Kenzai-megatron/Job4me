@@ -122,7 +122,7 @@ export function AiPage() {
       <SettingsTabs />
       {usage.isError ? <Alert tone="error">{errorMessage(t, usage.error)}</Alert> : null}
       {data ? (
-        <>
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <Card aria-labelledby="ai-spend-title">
             <div className="flex flex-col gap-3">
               <h2 id="ai-spend-title" className="text-lg font-semibold">
@@ -171,7 +171,7 @@ export function AiPage() {
               </div>
             </Card>
           ) : null}
-          <Card aria-labelledby="ai-calls-title">
+          <Card aria-labelledby="ai-calls-title" className="lg:col-span-2">
             <div className="flex flex-col gap-3">
               <h2 id="ai-calls-title" className="text-lg font-semibold">
                 {t('ai.calls')}
@@ -202,7 +202,7 @@ export function AiPage() {
               )}
             </div>
           </Card>
-        </>
+        </div>
       ) : null}
     </div>
   );

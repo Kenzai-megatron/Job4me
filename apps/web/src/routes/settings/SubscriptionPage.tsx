@@ -256,7 +256,7 @@ export function SubscriptionPage() {
         </p>
       ) : null}
       {view && current ? (
-        <>
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <Card aria-labelledby="subscription-current-title">
             <div className="flex flex-col gap-2">
               <h2 id="subscription-current-title" className="text-lg font-semibold">
@@ -316,7 +316,7 @@ export function SubscriptionPage() {
 
           <CostsCard />
 
-          <Card aria-labelledby="subscription-history-title">
+          <Card aria-labelledby="subscription-history-title" className="lg:col-span-2">
             <div className="flex flex-col gap-2">
               <h2 id="subscription-history-title" className="text-lg font-semibold">
                 {t('subscription.historyTitle')}
@@ -339,7 +339,7 @@ export function SubscriptionPage() {
               )}
             </div>
           </Card>
-        </>
+        </div>
       ) : null}
       <Dialog
         open={choice !== null}
