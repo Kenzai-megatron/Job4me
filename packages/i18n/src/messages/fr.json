@@ -456,6 +456,25 @@
   "profile": {
     "title": "Profil",
     "intro": "La seule source de vérité de Job4me : chaque ligne d'un CV ou d'une lettre viendra de ce que vous écrivez ici.",
+    "groups": {
+      "nav": "Parties du profil",
+      "search": {
+        "title": "Ma recherche",
+        "intro": "Ce que Job4me cherche pour vous : où, quels métiers, avec quels mots-clés."
+      },
+      "career": {
+        "title": "Mon parcours",
+        "intro": "Expériences, compétences, langues et formations : la matière de vos CV et de vos lettres."
+      },
+      "me": {
+        "title": "Moi",
+        "intro": "Votre identité, vos motivations, et l'import d'un CV ou d'un profil LinkedIn."
+      },
+      "filters": {
+        "title": "Notation et filtres",
+        "intro": "Comment Job4me note les offres, et celles qu'il écarte d'office."
+      }
+    },
     "completeness": {
       "title": "Complétude",
       "percent": "Profil complet à {{percent}} %",
