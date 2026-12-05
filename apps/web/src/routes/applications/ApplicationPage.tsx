@@ -433,89 +433,95 @@ export function ApplicationPage() {
             </div>
           </div>
 
-          <SendingSection
-            application={application}
-            onChange={(updated) => {
-              queryClient.setQueryData(applicationQuery(id).queryKey, updated);
-              void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
-            }}
-          />
+          {/* Two columns on a computer: the steps on the left, actions and history on the right. */}
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="flex min-w-0 flex-col gap-6">
+              <SendingSection
+                application={application}
+                onChange={(updated) => {
+                  queryClient.setQueryData(applicationQuery(id).queryKey, updated);
+                  void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
+                }}
+              />
 
-          <FollowUpSection
-            application={application}
-            onChange={(updated) => {
-              queryClient.setQueryData(applicationQuery(id).queryKey, updated);
-              void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
-            }}
-          />
+              <FollowUpSection
+                application={application}
+                onChange={(updated) => {
+                  queryClient.setQueryData(applicationQuery(id).queryKey, updated);
+                  void queryClient.invalidateQueries({ queryKey: ['applications', 'list'] });
+                }}
+              />
 
-          <CoachSection application={application} />
+              <CoachSection application={application} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              <Card aria-labelledby="application-actions-title">
+                <div className="flex flex-col gap-3">
+                  <h2 id="application-actions-title" className="text-lg font-semibold">
+                    {t('applications.actionsTitle')}
+                  </h2>
+                  {application.status === 'to_review' && application.dossierStatus === 'draft' ? (
+                    <p className="text-sm text-muted">{t('applications.draftHint')}</p>
+                  ) : null}
+                  {application.status === 'ready' && application.dossierStatus === 'draft' ? (
+                    <Alert tone="info">{t('applications.backToDraft')}</Alert>
+                  ) : null}
+                  {application.channel === 'site' && application.status === 'ready' ? (
+                    <p className="text-sm text-muted">{t('applications.siteHint')}</p>
+                  ) : null}
+                  {error ? <Alert tone="error">{error}</Alert> : null}
+                  {application.next.length === 0 ? (
+                    <p className="text-sm text-muted">{t('applications.noAction')}</p>
+                  ) : (
+                    <>
+                      <TextField
+                        label={t('applications.note')}
+                        hint={t('applications.noteHint')}
+                        value={note}
+                        maxLength={500}
+                        onChange={(event) => setNote(event.target.value)}
+                      />
+                      <div className="flex flex-wrap gap-3">
+                        {application.next.map((status) => (
+                          <Button
+                            key={status}
+                            variant={status === 'archived' ? 'secondary' : 'primary'}
+                            loading={busy === status}
+                            disabled={busy !== null}
+                            onClick={() => void move(status)}
+                          >
+                            {t(`applications.moves.${status}`)}
+                          </Button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </Card>
 
-          <Card aria-labelledby="application-actions-title">
-            <div className="flex flex-col gap-3">
-              <h2 id="application-actions-title" className="text-lg font-semibold">
-                {t('applications.actionsTitle')}
-              </h2>
-              {application.status === 'to_review' && application.dossierStatus === 'draft' ? (
-                <p className="text-sm text-muted">{t('applications.draftHint')}</p>
-              ) : null}
-              {application.status === 'ready' && application.dossierStatus === 'draft' ? (
-                <Alert tone="info">{t('applications.backToDraft')}</Alert>
-              ) : null}
-              {application.channel === 'site' && application.status === 'ready' ? (
-                <p className="text-sm text-muted">{t('applications.siteHint')}</p>
-              ) : null}
-              {error ? <Alert tone="error">{error}</Alert> : null}
-              {application.next.length === 0 ? (
-                <p className="text-sm text-muted">{t('applications.noAction')}</p>
-              ) : (
-                <>
-                  <TextField
-                    label={t('applications.note')}
-                    hint={t('applications.noteHint')}
-                    value={note}
-                    maxLength={500}
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    {application.next.map((status) => (
-                      <Button
-                        key={status}
-                        variant={status === 'archived' ? 'secondary' : 'primary'}
-                        loading={busy === status}
-                        disabled={busy !== null}
-                        onClick={() => void move(status)}
-                      >
-                        {t(`applications.moves.${status}`)}
-                      </Button>
+              <Card aria-labelledby="application-history-title">
+                <div className="flex flex-col gap-3">
+                  <h2 id="application-history-title" className="text-lg font-semibold">
+                    {t('applications.historyTitle')}
+                  </h2>
+                  <ol className="flex flex-col divide-y divide-line">
+                    {[...application.events].reverse().map((event, index) => (
+                      <li key={`${event.at}-${index}`} className="flex flex-col gap-1 py-2 text-sm">
+                        <span>
+                          {t('applications.eventLine', {
+                            date: formatDateTime(event.at),
+                            status: t(`applications.statuses.${event.toStatus}`),
+                            actor: t(`applications.actors.${event.actor}`),
+                          })}
+                        </span>
+                        {event.note ? <span className="text-muted">{event.note}</span> : null}
+                      </li>
                     ))}
-                  </div>
-                </>
-              )}
+                  </ol>
+                </div>
+              </Card>
             </div>
-          </Card>
-
-          <Card aria-labelledby="application-history-title">
-            <div className="flex flex-col gap-3">
-              <h2 id="application-history-title" className="text-lg font-semibold">
-                {t('applications.historyTitle')}
-              </h2>
-              <ol className="flex flex-col divide-y divide-line">
-                {[...application.events].reverse().map((event, index) => (
-                  <li key={`${event.at}-${index}`} className="flex flex-col gap-1 py-2 text-sm">
-                    <span>
-                      {t('applications.eventLine', {
-                        date: formatDateTime(event.at),
-                        status: t(`applications.statuses.${event.toStatus}`),
-                        actor: t(`applications.actors.${event.actor}`),
-                      })}
-                    </span>
-                    {event.note ? <span className="text-muted">{event.note}</span> : null}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </Card>
+          </div>
         </>
       ) : null}
     </div>
