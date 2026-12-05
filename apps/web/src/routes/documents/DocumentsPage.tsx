@@ -1,6 +1,6 @@
 import type { MasterCv } from '@job4me/contracts';
 import { formatDateTime } from '@job4me/i18n';
-import { Alert, Button, Card } from '@job4me/ui';
+import { Alert, Button, Card, tile, tileGrid } from '@job4me/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -64,12 +64,9 @@ export function DocumentsPage() {
               </Link>
             </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-line">
+            <ul className={tileGrid}>
               {items.map((item) => (
-                <li
-                  key={item.targetJobId}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
+                <li key={item.targetJobId} className={tile}>
                   <div className="flex flex-col gap-1">
                     <span className="font-semibold">{item.targetJob}</span>
                     <span className="text-sm text-muted">
@@ -117,12 +114,9 @@ export function DocumentsPage() {
           {dossiers.isSuccess && dossiers.data.dossiers.length === 0 ? (
             <p className="text-sm">{t('documents.noDossier')}</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-line">
+            <ul className={tileGrid}>
               {(dossiers.data?.dossiers ?? []).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
+                <li key={item.id} className={tile}>
                   <div className="flex flex-col gap-1">
                     <span className="font-semibold">{item.offerTitle}</span>
                     <span className="text-sm text-muted">

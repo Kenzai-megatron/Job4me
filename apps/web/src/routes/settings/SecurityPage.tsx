@@ -75,20 +75,23 @@ export function SecurityPage() {
       </div>
       <SettingsTabs />
       {security.isError ? <Alert tone="error">{errorMessage(t, security.error)}</Alert> : null}
-      {security.data ? (
-        <>
-          <PasskeysSection passkeys={security.data.passkeys} onChange={refresh} />
-          <TotpSection enabled={security.data.totpEnabled} onChange={refresh} />
-          <RecoverySection remaining={security.data.recoveryCodesRemaining} onChange={refresh} />
-          <PasswordSection
-            fallbackEnabled={security.data.password.fallbackEnabled}
-            onChange={refresh}
-          />
-        </>
-      ) : null}
-      <SessionsSection sessions={sessions.data?.sessions ?? []} onChange={refresh} />
-      <NotificationsSection />
-      <DataSection />
+      {/* Two columns of cards on a computer; the audit log, a long list, takes the full width. */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        {security.data ? (
+          <>
+            <PasskeysSection passkeys={security.data.passkeys} onChange={refresh} />
+            <TotpSection enabled={security.data.totpEnabled} onChange={refresh} />
+            <RecoverySection remaining={security.data.recoveryCodesRemaining} onChange={refresh} />
+            <PasswordSection
+              fallbackEnabled={security.data.password.fallbackEnabled}
+              onChange={refresh}
+            />
+          </>
+        ) : null}
+        <SessionsSection sessions={sessions.data?.sessions ?? []} onChange={refresh} />
+        <NotificationsSection />
+        <DataSection />
+      </div>
       <AuditSection entries={audit.data?.entries ?? []} />
     </div>
   );

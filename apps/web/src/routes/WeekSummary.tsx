@@ -52,9 +52,14 @@ export function WeekSummary() {
               {waiting.length === 0 ? (
                 <p className="text-sm">{t('summary.nothingToDo')}</p>
               ) : (
-                <ul className="list-disc pl-5 text-sm">
+                <ul className="grid gap-2 sm:grid-cols-2">
                   {waiting.map((key) => (
-                    <li key={key}>{t(`summary.toDo.${key}`, { count: summary.toDo[key] })}</li>
+                    <li
+                      key={key}
+                      className="rounded-lg border border-line bg-accent-soft px-3 py-2 text-sm font-medium"
+                    >
+                      {t(`summary.toDo.${key}`, { count: summary.toDo[key] })}
+                    </li>
                   ))}
                 </ul>
               )}

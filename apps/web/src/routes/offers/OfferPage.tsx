@@ -443,61 +443,67 @@ export function OfferPage() {
             ) : null}
           </div>
 
-          <DossierSection
-            key={`dossier-${data.id}`}
-            offerId={data.id}
-            waiting={data.proposal === 'waiting'}
-          />
+          {/* Two columns on a computer: the offer on the left, what to do with it on the right. */}
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="flex min-w-0 flex-col gap-6 lg:order-2">
+              <DossierSection
+                key={`dossier-${data.id}`}
+                offerId={data.id}
+                waiting={data.proposal === 'waiting'}
+              />
 
-          <RatingSection key={data.id} offer={data} />
-
-          <Card aria-labelledby="offer-description-title">
-            <h2 id="offer-description-title" className="mb-2 text-lg font-semibold">
-              {t('offer.description')}
-            </h2>
-            <p className="whitespace-pre-line text-sm">
-              {data.description || t('offer.noDescription')}
-            </p>
-          </Card>
-
-          <Card aria-labelledby="offer-postings-title">
-            <div className="flex flex-col gap-1">
-              <h2 id="offer-postings-title" className="text-lg font-semibold">
-                {t('offer.postings', { count: data.postings.length })}
-              </h2>
-              {data.postings.length > 1 ? (
-                <p className="text-sm text-muted">{t('offer.postingsHint')}</p>
-              ) : null}
+              <RatingSection key={data.id} offer={data} />
             </div>
-            {detached ? (
-              <p role="status" className="mt-3 text-sm">
-                {t('offer.detached')}{' '}
-                <Link
-                  to="/offers/$offerId"
-                  params={{ offerId: detached.id }}
-                  className="font-semibold text-accent underline underline-offset-4"
-                >
-                  {t('offer.seeDetached')}
-                </Link>
-              </p>
-            ) : null}
-            {error ? (
-              <div className="mt-3">
-                <Alert tone="error">{error}</Alert>
-              </div>
-            ) : null}
-            <ul className="flex flex-col divide-y divide-line">
-              {data.postings.map((posting) => (
-                <PostingItem
-                  key={posting.id}
-                  posting={posting}
-                  canUnmerge={data.postings.length > 1}
-                  busy={busy === posting.id}
-                  onUnmerge={() => void unmerge(posting.id)}
-                />
-              ))}
-            </ul>
-          </Card>
+            <div className="flex min-w-0 flex-col gap-6 lg:order-1">
+              <Card aria-labelledby="offer-description-title">
+                <h2 id="offer-description-title" className="mb-2 text-lg font-semibold">
+                  {t('offer.description')}
+                </h2>
+                <p className="whitespace-pre-line text-sm">
+                  {data.description || t('offer.noDescription')}
+                </p>
+              </Card>
+
+              <Card aria-labelledby="offer-postings-title">
+                <div className="flex flex-col gap-1">
+                  <h2 id="offer-postings-title" className="text-lg font-semibold">
+                    {t('offer.postings', { count: data.postings.length })}
+                  </h2>
+                  {data.postings.length > 1 ? (
+                    <p className="text-sm text-muted">{t('offer.postingsHint')}</p>
+                  ) : null}
+                </div>
+                {detached ? (
+                  <p role="status" className="mt-3 text-sm">
+                    {t('offer.detached')}{' '}
+                    <Link
+                      to="/offers/$offerId"
+                      params={{ offerId: detached.id }}
+                      className="font-semibold text-accent underline underline-offset-4"
+                    >
+                      {t('offer.seeDetached')}
+                    </Link>
+                  </p>
+                ) : null}
+                {error ? (
+                  <div className="mt-3">
+                    <Alert tone="error">{error}</Alert>
+                  </div>
+                ) : null}
+                <ul className="flex flex-col divide-y divide-line">
+                  {data.postings.map((posting) => (
+                    <PostingItem
+                      key={posting.id}
+                      posting={posting}
+                      canUnmerge={data.postings.length > 1}
+                      busy={busy === posting.id}
+                      onUnmerge={() => void unmerge(posting.id)}
+                    />
+                  ))}
+                </ul>
+              </Card>
+            </div>
+          </div>
         </>
       ) : null}
     </div>

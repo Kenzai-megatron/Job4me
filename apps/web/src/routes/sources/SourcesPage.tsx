@@ -372,9 +372,11 @@ export function SourcesPage() {
       {data && data.sources.length === 0 ? (
         <p className="text-muted">{t('sources.empty')}</p>
       ) : null}
-      {data?.sources.map((source) => (
-        <SourceCard key={source.name} source={source} />
-      ))}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        {data?.sources.map((source) => (
+          <SourceCard key={source.name} source={source} />
+        ))}
+      </div>
     </div>
   );
 }
