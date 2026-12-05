@@ -14,6 +14,7 @@ import { foremConnector } from './sources/forem';
 import { googleJobsConnector } from './sources/google-jobs';
 import { greenhouseConnector } from './sources/greenhouse';
 import { jobijobaConnector } from './sources/jobijoba';
+import { linkedinConnector } from './sources/linkedin';
 import { jobrapidoConnector } from './sources/jobrapido';
 import { leverConnector } from './sources/lever';
 import { michaelPageConnector } from './sources/michael-page';
@@ -57,6 +58,7 @@ const CONNECTORS: readonly Connector[] = [
   financeJobsBelgiumConnector,
   vvbadConnector,
   jobijobaConnector,
+  linkedinConnector,
   jobrapidoConnector,
   talentConnector,
   emailAlertsConnector,

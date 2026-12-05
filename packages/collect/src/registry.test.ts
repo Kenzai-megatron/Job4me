@@ -34,6 +34,7 @@ describe('connectors', () => {
       'financejobs_belgium',
       'vvbad',
       'jobijoba',
+      'linkedin',
       'jobrapido',
       'talent',
       // Mehdi's own alerts, last: read only once he grants the read-only scope (ADR 0025).
@@ -61,6 +62,7 @@ describe('connectors', () => {
       'google_jobs',
       'stepstone',
       'jobijoba',
+      'linkedin',
       'jobrapido',
       'talent',
       'workday',

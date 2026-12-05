@@ -142,3 +142,9 @@ Exigé par `CLAUDE.md` avant toute fonction de collecte ; il complétera le [mod
 | D4 | Alerte « source muette » par notification sur le téléphone et bandeau sur l'écran Sources |
 | D5 | Offres supprimées 90 jours après leur dernière vue |
 | D6 | Claude fusionne chaque pull request après une CI verte |
+
+## 15. Lot 4 : LinkedIn « invité » (05/12/2026)
+
+- Sonde lancée depuis la VM de la maison (ADR 0030, décision D1) : deux réponses 200, 10 cartes complètes par page, aucune offre commune entre `start=0` et `start=10` ([fiche](../SOURCES.md)).
+- Connecteur `linkedin` : page par page (la page 1 de chaque mot-clé, puis les pages 2), pagination par 10, offres des 7 derniers jours (`maxAgeDays`), lien d'offre sans chaîne de suivi, pas de description. Arrêt de toute la source au premier 403 ou 429, puis 24 h sans appel (configuration). Coupé en mode commercial.
+- Reste : le lot 6, clôture de la phase 2.
